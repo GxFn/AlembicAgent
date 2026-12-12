@@ -2,12 +2,12 @@
 schemaVersion: 1
 diagramId: 03-runtime-full-source-review
 topic: "03"
-title: Runtime与PCV当前全文深读
+title: Runtime与PCV全文审阅记录
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/AgentEventBus.ts
@@ -52,16 +52,19 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:72e2567c40c66def6520ebb5ccbbc3839dca23d381b6d26b25467ff289253e56
+sourceFingerprint: sha256:272e589f6af341d3788a60fd8780daf89c3c6aef172efdebbffb151d09b8f1bf
 testEvidence: anchored
 externalContracts:
   - Core只经公开包合同消费；本页不审阅或验收Core内部与外部宿主。
 reviewRecord: evidence/reviews/source-full-v6.json
 generatedBy: manual-review
 ---
-# Runtime 与 PCV：当前全文阅读及失败边界
 
-本轮从当前工作树逐段完整读取 15 个文件，逐文件前后 SHA256 一致。共 8,868 行正文；Atlas 按末尾换行后的空行计为 8,883 行。下文 90 段覆盖每个文件的 1..lineCount，没有以 v4 全文或 v5 差异替代本轮读取。全文深度与 L3 失败语义是两个维度，都不等于运行覆盖率。
+# Runtime 与 PCV：全文阅读记录及失败边界
+
+想知道某次工具结果为何没有出现在回复里，先查真实工具历史，再看供模型使用的投影。PCV 记录证据关联，缺少关联本身不会把一次已完成操作改判为失败。
+
+v6 从当时的工作树逐段完整读取 15 个文件，逐文件前后 SHA256 一致。共 8,868 行正文；Atlas 按末尾换行后的空行计为 8,883 行。下文 90 段覆盖每个文件的 1..lineCount，没有以 v4 全文或 v5 差异替代本轮读取。全文深度与 L3 失败语义是两个维度，都不等于运行覆盖率。
 
 本页只把已读断言标作“已定位”，没有运行产品测试、真实 provider、OS sandbox 或外部宿主。测试的替身/真实边界在末尾逐条列明。工具的确认回执、模型历史、PCV 摘要、诊断与宿主持久化是不同事实，任何一个已写入都不自动证明其余步骤完成。
 

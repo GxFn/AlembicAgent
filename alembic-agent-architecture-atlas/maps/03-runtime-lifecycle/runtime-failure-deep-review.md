@@ -4,10 +4,10 @@ diagramId: 03-runtime-failure-deep-review
 topic: "03"
 title: Runtime失败路径逐文件深读
 viewType: recovery
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/AgentRuntime.ts
@@ -50,7 +50,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:f724c74bd26ea842c8051fd50791119913c817c9e7dd8181ce5a3a12ed92f6c4
+sourceFingerprint: sha256:5bdcf39983a5d8e6149afecf4d12f153f038309899fc5052545426720946093e
 testEvidence: anchored
 externalContracts:
   - Core仅作为公开包合同；本页不审阅、修改或验收Core内部。
@@ -60,9 +60,11 @@ generatedBy: mixed
 
 # Runtime、工具后处理与缓存：逐文件深读
 
+先找到最后一条已确认回执，再判断错误发生在哪侧。处理器已经返回时，后续观察步骤失败也要保留真实结果。不能通过再次执行来补一条通知。
+
 本页保留 v4 全文记录与匹配旧 blob 差异复核形成的失败闭环；v6对Runtime、PCV及相关15文件的当前全文重读另见[连续区间与断言记录](full-source-review.md)。重复缓存的既有复核材料仍在本页，不把它误算进这15个文件。默认执行链、手工管道和直接reactLoop有不同约束；确认回执、观察通知、实例统计、资源scope也不能合并成一个状态。
 
-[循环与预算专题](overview.md) · [当前全文深读](full-source-review.md) · [阶段门深读](../02-service-orchestration/stage-failures-and-prompts.md) · [终端失败分支](../06-tool-execution/terminal-failures-and-contracts.md) · [执行记录](../../evidence/scoped-execution.json)
+[循环与预算专题](overview.md) · [v6 全文阅读记录](full-source-review.md) · [阶段门深读](../02-service-orchestration/stage-failures-and-prompts.md) · [终端失败分支](../06-tool-execution/terminal-failures-and-contracts.md) · [执行记录](../../evidence/scoped-execution.json)
 
 ## 一次execute进入工具回合
 

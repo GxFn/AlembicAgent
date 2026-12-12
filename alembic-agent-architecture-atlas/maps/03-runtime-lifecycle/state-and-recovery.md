@@ -4,10 +4,10 @@ diagramId: 03-state-and-recovery
 topic: "03"
 title: 运行状态、取消与恢复
 viewType: state
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/AgentRuntime.ts
@@ -16,13 +16,14 @@ sourcePaths:
   - src/agent/service/AgentService.ts
   - src/shared/operation.ts
 testPaths:
+  - test/agent-lifecycle.test.ts
   - alembic-agent-architecture-atlas/test/pilot.test.ts
   - test/agent-state-snapshot-copy.test.ts
 contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:ac818c0d471c6788ff60a6634b8261aa69d995ee50a3ce5e598023ca7260d021
+sourceFingerprint: sha256:4ba85b80faf64bc338f5f0eb95c3890d747b4f9aaf73218284180c1c191fe545
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -31,6 +32,8 @@ generatedBy: mixed
 ---
 
 # 运行状态、取消与恢复
+
+先问运行有没有开始。如果没有，检查输入、配置、装配和预检。运行开始后再核对状态、回执与费用。取消只说明这次等待结束，尚未确认的写入仍要读回。
 
 本图是 Service 请求状态的解释流程，包含一个临时运行节点。它不是新增的持久状态机，也不代表 Pipeline outcome、ToolResultEnvelope.status 或 Core lifecycle。
 
@@ -71,8 +74,8 @@ stateDiagram-v2
 | E-STATE-03 | `src/agent/service/AgentService.ts#inferRunStatus` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`；断言已定位，实际执行见页面证据。 | success 是 Service 解释；不自动要求每个工具信封 success。 |
 | E-STATE-04 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:cancel-after%3A%20confirmed%20receipt%20survives%20interruption%20before%20the%20next%20turn`；断言已定位，实际执行见页面证据。 | 已确认回执保留；不是撤销已发生操作。 |
 | E-STATE-05 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:timeout%3A%20owned%20deadline%20returns%20a%20timeout%20without%20fabricating%20a%20receipt`；断言已定位，实际执行见页面证据。 | 使用运行 owner 绑定的快照；迟到结果不接纳。 |
-| E-STATE-06 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` | 未覆盖：本图新增样板没有执行这个整次运行分支；仅按源码解释。 | policy_rejected 使 Service blocked；工具 allowlist 拒绝不是同一层。 |
-| E-STATE-07 | `src/agent/service/AgentService.ts#AgentService.run` | 未覆盖：本图新增样板没有执行这个整次运行分支；仅按源码解释。 | 仅 runtime.execute 内异常经 Service 投影，compile/build 失败保持 reject。 |
+| E-STATE-06 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` | `test/agent-lifecycle.test.ts#case:reports%20policy%20rejection%20as%20blocked%20without%20calling%20the%20provider`。运行策略拒绝时服务返回 blocked，模型调用次数为零。 | policy_rejected 使 Service blocked；工具 allowlist 拒绝不是同一层。 |
+| E-STATE-07 | `src/agent/service/AgentService.ts#AgentService.run` | `test/agent-lifecycle.test.ts#case:a%20real%20post-execution%20failure%20preserves%20already%20confirmed%20tool%20receipts%20in%20the%20service%20result`。后置策略抛错后服务返回 error，已确认的工具结果仍存在，执行器仅调用一次。 | 仅 runtime.execute 内异常经 Service 投影，compile/build 失败保持 reject。 |
 
 <a id="scenario-cancel-timeout"></a>
 

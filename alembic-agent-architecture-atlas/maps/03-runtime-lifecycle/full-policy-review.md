@@ -2,12 +2,12 @@
 schemaVersion: 1
 diagramId: 03-full-policy-review
 topic: "03"
-title: 策略、预算与诊断：当前全文审阅
+title: 策略、预算与诊断：全文审阅记录
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/context/ContextWindow.ts
@@ -38,7 +38,7 @@ contractPaths:
   - package.json
   - tsconfig.json
 refreshTriggers: []
-sourceFingerprint: sha256:a2ea55e294faf8b2db23ebf8d96b68766a1216695ed07106c38769d8b011501f
+sourceFingerprint: sha256:920a2d1cd74c9fd1295a57f41a85d4670b468fbb643c4f4c57cc5d134572b834
 testEvidence: anchored
 externalContracts:
   - Core仅作为公开包合同；本页不审阅、修改或验收Core内部。
@@ -46,11 +46,13 @@ reviewRecord: evidence/reviews/source-full-v6.json
 generatedBy: mixed
 ---
 
-# 策略、预算与诊断：当前全文审阅
+# 策略、预算与诊断：全文审阅记录
+
+这里有两种容易混淆的限制。阶段预算先影响上下文压缩，运行级退出由控制器和策略决定。独立的 AgentState 仍可直接使用，运行时内部只保留自己的阶段快照。
 
 本页把预算压力、退出判断、运行级质量警告、独立状态机和诊断聚合分开。尤其注意：报错前的usage、phase或台账可能已经改变。
 
-本页完整重读 10 个源文件、3205 个库存行，不再沿用“只看差异”的深度。段落范围含末尾换行产生的空行。全文阅读不等于分支覆盖，未定位的故障注入明确保留；本轮仅更新 Atlas。全体53文件的逐段、分支和断言身份见[结构化复核记录](../../evidence/reviews/source-full-v6.json)。
+v6 审阅时完整重读 10 个源文件、3205 个库存行，不再沿用“只看差异”的深度。段落范围含末尾换行产生的空行。全文阅读不等于分支覆盖，未定位的故障注入明确保留；当次仅更新 Atlas。全体53文件的逐段、分支和断言身份见[结构化复核记录](../../evidence/reviews/source-full-v6.json)。
 
 ## 压缩信号、退出判断与副作用分层
 
@@ -126,7 +128,7 @@ flowchart LR
 
 ## Policy.ts
 
-`src/agent/policies/Policy.ts` · 63 库存行（末尾空行计入）；本轮全文读取，同步三阶段策略合同与默认放行基类。
+`src/agent/policies/Policy.ts` · 63 库存行（末尾空行计入）；v6 全文读取，同步三阶段策略合同与默认放行基类。
 
 行为链：before/during/after 返回独立决策；无配置改写链。
 
@@ -147,7 +149,7 @@ flowchart LR
 
 ## BudgetPolicy.ts
 
-`src/agent/policies/BudgetPolicy.ts` · 121 库存行（末尾空行计入）；本轮全文读取，运行级轮次、时长和累计input策略。
+`src/agent/policies/BudgetPolicy.ts` · 121 库存行（末尾空行计入）；v6 全文读取，运行级轮次、时长和累计input策略。
 
 行为链：按轮次→时长→累计input顺序首个拒绝，结构化code由ExitController解释。
 
@@ -172,7 +174,7 @@ flowchart LR
 
 ## PolicyEngine.ts
 
-`src/agent/policies/PolicyEngine.ts` · 233 库存行（末尾空行计入）；本轮全文读取，同步策略顺序与工具安全组合。
+`src/agent/policies/PolicyEngine.ts` · 233 库存行（末尾空行计入）；v6 全文读取，同步策略顺序与工具安全组合。
 
 行为链：生命周期按注册顺序首拒；所有SafetyPolicy都参与工具校验。
 
@@ -201,7 +203,7 @@ flowchart LR
 
 ## QualityGatePolicy.ts
 
-`src/agent/policies/QualityGatePolicy.ts` · 75 库存行（末尾空行计入）；本轮全文读取，显式注入时的运行级阈值质量提示。
+`src/agent/policies/QualityGatePolicy.ts` · 75 库存行（末尾空行计入）；v6 全文读取，显式注入时的运行级阈值质量提示。
 
 行为链：长度→无持久化提交时文件引用→toolCalls数量→customValidator，汇总reason。
 
@@ -226,7 +228,7 @@ flowchart LR
 
 ## SafetyPolicy.ts
 
-`src/agent/policies/SafetyPolicy.ts` · 132 库存行（末尾空行计入）；本轮全文读取，发送者、命令、词法路径与审批配置。
+`src/agent/policies/SafetyPolicy.ts` · 132 库存行（末尾空行计入）；v6 全文读取，发送者、命令、词法路径与审批配置。
 
 行为链：sender预检；命令复用terminal规则后叠加独立RegExp；code范围由Engine使用。
 
@@ -252,7 +254,7 @@ flowchart LR
 
 ## AgentState.ts
 
-`src/agent/runtime/AgentState.ts` · 249 库存行（末尾空行计入）；本轮全文读取，独立保留的同步状态机（不是Runtime当前phase实现）。
+`src/agent/runtime/AgentState.ts` · 249 库存行（末尾空行计入）；v6 全文读取，独立保留的同步状态机（不是Runtime当前phase实现）。
 
 行为链：精确/通配转换→guard→更新phase/data→action→history→两个同步事件。
 
@@ -278,7 +280,7 @@ flowchart LR
 
 ## BudgetController.ts
 
-`src/agent/runtime/BudgetController.ts` · 721 库存行（末尾空行计入）；本轮全文读取，每reactLoop的阶段input压力、压缩和工具展示配额。
+`src/agent/runtime/BudgetController.ts` · 721 库存行（末尾空行计入）；v6 全文读取，每reactLoop的阶段input压力、压缩和工具展示配额。
 
 行为链：共享累加器减构造基线→预检→L1/L4请求→异步压缩→统计；退出由调用方执行。
 
@@ -318,7 +320,7 @@ flowchart LR
 
 ## ExitController.ts
 
-`src/agent/runtime/ExitController.ts` · 752 库存行（末尾空行计入）；本轮全文读取，三个已接线检查点与保留的独立公开判定。
+`src/agent/runtime/ExitController.ts` · 752 库存行（末尾空行计入）；v6 全文读取，三个已接线检查点与保留的独立公开判定。
 
 行为链：before:abort→有效timeout→tracker→无tracker迭代→policy；afterLLM空响应；afterTools迭代。
 
@@ -359,7 +361,7 @@ flowchart LR
 
 ## DiagnosticsCollector.ts
 
-`src/agent/runtime/DiagnosticsCollector.ts` · 591 库存行（末尾空行计入）；本轮全文读取，可合并的诊断/效率副本。
+`src/agent/runtime/DiagnosticsCollector.ts` · 591 库存行（末尾空行计入）；v6 全文读取，可合并的诊断/效率副本。
 
 行为链：merge坏字段保留好同级→聚合计数→callId去重→toJSON结构副本。
 
@@ -390,7 +392,7 @@ flowchart LR
 
 ## SystemPromptBuilder.ts
 
-`src/agent/runtime/SystemPromptBuilder.ts` · 268 库存行（末尾空行计入）；本轮全文读取，稳定系统提示与宿主可用工具说明。
+`src/agent/runtime/SystemPromptBuilder.ts` · 268 库存行（末尾空行计入）；v6 全文读取，稳定系统提示与宿主可用工具说明。
 
 行为链：persona描述/缓存目录/capability动态context/语言→可选预算→宿主不可用工具说明。
 

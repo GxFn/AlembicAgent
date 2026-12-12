@@ -4,10 +4,10 @@ diagramId: 03-runtime-lifecycle-calls
 topic: "03"
 title: 循环、预算与取消 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/profiles/presets/index.ts
@@ -32,7 +32,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:5cd5547d3ebd0ab114ac71beea77c337fa0ec3770f88782a59733c5af2b52df6
+sourceFingerprint: sha256:71b12d5faee05b776ba474445ff6011282ad37d80c8a8ae78e2e130b6ac18dfb
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -42,17 +42,17 @@ generatedBy: mixed
 
 # 循环、预算与取消 · 真实调用
 
-Runtime的执行边界用runOperation约束策略；reactLoop持有LoopContext并依次退出检查、输入准备/预算与压缩、provider、工具或文本处理、finalize。预算区分run累计与loop/stage基线；取消/超时先确定终态并传播signal，已确认工具回执保留，未合作任务的迟到输出不接纳。资源按run/view释放，不能将scope释放或abort理解为外部写入回滚。
+按轮次看三个时点。开头能否继续，调用前是否压缩，离开时怎样释放本次读取视图。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md) · [当前全文与失败边界](full-source-review.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。测试表区分精确断言与执行状态；是否运行及其输入指纹见页面证据。
 
-## 调用接缝 1
+## 交接 · runtime/AgentRuntime · executeRun、operation · runOperation
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · runtime/AgentRuntime · executeRun、operation · runOperation
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["runtime/AgentRuntime.ts · executeRun"]
   n1["operation.ts · runOperation"]
@@ -88,11 +88,11 @@ flowchart TB
 | E-T03-C1-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.shouldExit` → `src/agent/runtime/ExitController.ts#ExitController.checkBeforeIteration` | `test/exit-controller-runtime-timeout.test.ts#case:%E7%AD%96%E7%95%A5%E8%B6%85%E6%97%B6%2050ms%E3%80%81%E9%98%B6%E6%AE%B5%20600s%EF%BC%9A%E9%80%80%E5%87%BA%E5%8E%9F%E5%9B%A0%E4%B8%BA%20stage_timeout%EF%BC%8CtimedOutStages%20%E9%9D%9E%E7%A9%BA%EF%BC%8C%E4%B8%8D%E5%86%8D%E5%8F%91%E5%BC%BA%E5%88%B6%E6%91%98%E8%A6%81`；真实Runtime，policy timeout=50ms、stage=600000ms、provider工具轮有延迟；断言cancelReason=stage_timeout、timedOutStages非空、forced_summary_suppressed、无policy_stop且timedOut=true。断言已定位，实际执行见页面证据。 | 传当前LoopContext与run累计tokenUsage；检查顺序abort→有效超时→tracker→无tracker轮数→policy，首次token超限且tracker未终结可给一次SUMMARIZE机会。 |
 | E-T03-C1-04 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.prepareIteration` → `src/agent/runtime/BudgetController.ts#BudgetController.checkBeforeLLMCall` | `test/BudgetController.test.ts#case:measures%20a%20micro-stage%20budget%20against%20in-stage%20input%2C%20not%20the%20run-level%20cumulative%20input`；run累计input=300000的新微阶段，对比est/12000而非(300000+est)/12000；断言action=normal、ratio<0.75、工具quota=6000/15、run累计不变。此测试直接调用BudgetController，无provider。断言已定位，实际执行见页面证据。 | 每轮先runCompactionCycle再checkBeforeLLMCall；预检只返回normal/compress，session压力触发压缩，不直接决定终态。 |
 
-## 调用接缝 2
+## 交接 · runtime/AgentRuntime · callLLM、BudgetController · recordLLMUsage
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · runtime/AgentRuntime · callLLM、BudgetController · recordLLMUsage
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["runtime/AgentRuntime.ts · callLLM"]
   n1["BudgetController.ts · recordLLMUsage"]
