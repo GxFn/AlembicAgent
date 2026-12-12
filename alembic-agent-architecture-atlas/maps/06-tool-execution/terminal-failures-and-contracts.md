@@ -4,10 +4,10 @@ diagramId: 06-terminal-failures-and-contracts
 topic: "06"
 title: 终端失败与合同逐文件深读
 viewType: recovery
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/tools/kernel/context.ts
@@ -26,7 +26,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:7544e1d812d459777589585d84928a6ba37f602b11d21807ecee1a9ab3789b5a
+sourceFingerprint: sha256:c55934fbecb601625057fae8a2451021892d8ba62c646a11b317b6f192af1b84
 testEvidence: anchored
 externalContracts:
   - Core仅作为公开包合同；本页不审阅、修改或验收Core内部。
@@ -36,7 +36,9 @@ generatedBy: mixed
 
 # 终端执行、合同与缓存失效：逐文件深读
 
-本页保留V4逐段阅读记录及V5端口退役、terminalSafety差异复核。旧行段属于当时阅读索引，当前定位以符号和页面指纹为准；本轮重新完整通读 code.ts 与 terminalSafety.ts 的记录另见[当前全文审阅](full-source-review.md)。执行前拒绝、执行后失败、输出压缩失败、审计失败分开记录；显式status比兼容ok布尔值更能说明命令结局。真实OS隔离仍是宿主责任。
+判断一条命令的影响，先区分执行前的拒绝、执行中的中断和执行后的附属操作失败。只有第一种能直接从拒绝位置确认进程没有开始。
+
+本页保留V4逐段阅读记录及V5端口退役、terminalSafety差异复核。旧行段属于当时阅读索引，当前定位以符号和页面指纹为准；旧版全文区间与当前差异另见[文件和终端规则核对](full-source-review.md)。执行前拒绝、执行后失败、输出压缩失败、审计失败分开记录；显式status比兼容ok布尔值更能说明命令结局。真实OS隔离仍是宿主责任。
 
 [工具执行专题](overview.md) · [工具合同](../05-tool-contracts/overview.md) · [执行记录](../../evidence/scoped-execution.json)
 
@@ -274,8 +276,12 @@ flowchart TB
   n2["规范化命令名字"]
   n3["命中归属与取证例外"]
   n4["放行当前规则或拒绝"]
+  n5["已知程序清单"]
+  n6["近似名称诊断"]
   n0 -->|"E-T06-SPELLING-01 原始文本兜底"| n1
-  n1 -->|"E-T06-SPELLING-02 去引号转义后归一"| n2
+  n1 -->|"E-T06-SPELLING-02 解码后逐片归一"| n2
+  n2 -->|"E-T06-SPELLING-05 精确匹配"| n5
+  n1 -->|"E-T06-SPELLING-06 形似但不在清单"| n6
   n2 -->|"E-T06-SPELLING-03 映射回词法归属"| n3
   n3 -->|"E-T06-SPELLING-04 man例外仍受约束"| n4
 ```
@@ -293,18 +299,20 @@ flowchart TB
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
 | E-T06-SPELLING-01 | `src/tools/runtime/handlers/terminalSafety.ts#checkDeniedNameFallback` → `src/tools/runtime/handlers/terminalSafety.ts#findDeniedNameHits` | `test/terminal-safety-path-escape-wrappers.test.ts#case:blocks%20every%20denied%20target%20spelling%20wrapped%20by%20%24wrapper`；断言已定位，实际执行见页面证据。 | 各层shell串切块，不求值程序；覆盖未知wrapper里的字面被禁命令写法。 |
-| E-T06-SPELLING-02 | `src/tools/runtime/handlers/terminalSafety.ts#classifyRawChunk` → `src/tools/runtime/handlers/terminalSafety.ts#normalizeBinName` | `test/terminal-safety-path-escape-wrappers.test.ts#case:blocks%20every%20denied%20target%20spelling%20wrapped%20by%20%24wrapper`；断言已定位，实际执行见页面证据。 | ANSI-C/转义/续行还原后取basename、小写、GNU别名和提权名字族；不是完整shell解释。 |
+| E-T06-SPELLING-02 | `src/tools/runtime/handlers/terminalSafety.ts#collectChunkHits` → `src/tools/runtime/handlers/terminalSafety.ts#normalizeBinName` | `test/terminal-safety-path-escape-wrappers.test.ts#case:blocks%20every%20denied%20target%20spelling%20wrapped%20by%20%24wrapper`；断言已定位，实际执行见页面证据。 | 还原文本后按分隔符切片，逐个取文件名、转小写并核对别名和已知程序清单。该检查只覆盖实现声明的词法范围。 |
 | E-T06-SPELLING-03 | `src/tools/runtime/handlers/terminalSafety.ts#checkDeniedNameFallback` → `src/tools/runtime/handlers/terminalSafety.ts#explainHit` | `test/terminal-safety-path-escape-wrappers.test.ts#case:still%20allows%20the%20read-only%20evidence%20form%20%25s`；断言已定位，实际执行见页面证据。 | 命中词必须在每种读法都被确认为取证参数/惰性位置；不可确认则拒绝，避免把命令执行误当文本。 |
 | E-T06-SPELLING-04 | `src/tools/runtime/handlers/terminalSafety.ts#attributeCandidate` → `src/tools/runtime/handlers/terminalSafety.ts#isManualPageLookup` | `test/terminal-safety-path-escape-wrappers.test.ts#case:does%20not%20treat%20man%20as%20evidence%20in%20the%20executing%20form%20%25s`；断言已定位，实际执行见页面证据。 | man仅普通页名/章节号且无执行/写入选项时放行；不当xargs惰性消费者。 |
+| E-T06-SPELLING-05 | `src/tools/runtime/handlers/terminalSafety.ts#normalizeBinName` → `src/tools/runtime/handlers/terminalSafety.ts#privilegeFamilyRoot` | `test/terminal-safety-path-escape-wrappers.test.ts#case:keeps%20blocking%20every%20spelling%20of%20the%20known%20program%20%25s` | 已知程序清单只映射明确列出的名称。测试逐个核对清单内程序在不同上下文的拒绝结果。 |
+| E-T06-SPELLING-06 | `src/tools/runtime/handlers/terminalSafety.ts#collectChunkHits` → `src/tools/runtime/handlers/terminalSafety.ts#privilegeFamilyLookalikeRoot` | `test/terminal-safety-path-escape-wrappers.test.ts#case:logs%20a%20lookalike%20release%20with%20the%20family%20root%20only,%20never%20the%20word%20or%20the%20command%20text` | 近似名称诊断只写根名。测试检查两个合法任务名被保留，日志没有完整词或命令。 |
 
 | 条件 | 当前结论 | 恢复与边界 |
 | --- | --- | --- |
-| 路径、反斜杠、引号拼接、ANSI-C、续行或提权名字族变体 | raw切块还原与token命令位置共同判断；识别sudo/su/doas/pkexec/run0等规范名。 | 修改合法任务的调用形式或能力配置；不通过变换拼写绕过拒绝。 |
+| 路径、反斜杠、引号拼接、ANSI-C、续行或清单内的提权程序别名 | raw切块还原与token命令位置共同判断；识别sudo/su/doas/pkexec/run0等规范名。 | 修改合法任务的调用形式或能力配置；不通过变换拼写绕过拒绝。 |
 | rg/grep/git log等安全取证参数里的危险词 | 必须确认是惰性参数且输出没有被送给执行者，才给例外。 | 只读命令也需符合选项/子命令规则；不把词命中直接当命令执行。 |
 | man页名与选项 | 普通man页名可放行；pager、配置、路径等可能执行的形态拒绝；man不进惰性管道消费者集合。 | 调整为确定的手册页查询；测试`test/terminal-safety-path-escape-wrappers.test.ts#case:does%20not%20treat%20man%20as%20evidence%20in%20the%20executing%20form%20%25s`。 |
 | 运行时变量/花括号/通配/程序内拼装 | 检查器不求值；在命令身份或wrapper结构关键处无法确定时fail-closed，其他未知wrapper内仍可能是盲区。 | 宿主沙箱才是实际文件/网络边界，不能宣称lexer覆盖所有执行语义。 |
 | 诊断 | 只报告规范名、写法类别与原因，不写原始命令、路径或转义文本。 | 审计仍用commandHash；`test/terminal-safety-path-escape-wrappers.test.ts#case:logs%20the%20normalized%20name%20and%20spelling%20kind%20of%20new%20blocks%20without%20the%20command%20text`。 |
 
-这些变更原已存在于产品工作树，图谱只记录。V5对 code.ts／terminalSafety.ts 只作完整变更块与受影响上下文复核；本轮已另行逐行通读当前两个文件，连续范围及读取前后哈希见[当前全文审阅](full-source-review.md)，不回改历史快照。新增断言仅定位、未执行；旧执行记录只在原输入与场景仍匹配时有效。
+解码后的块还会再按分隔符切片。每片归一，同一块内相同的名称只记一次。已知程序使用明确清单，名称前缀相似的任务只触发诊断。断言 `test/terminal-safety-path-escape-wrappers.test.ts#case:logs%20the%20escaped-separator%20spelling%20kind%20without%20the%20command%20text` 检查诊断包含写法类别且不泄露命令。参见[增量复核范围](full-source-review.md)。
 
 当前回执还须区分宿主声明与实际隔离：`src/tools/runtime/handlers/terminal.ts#normalizeExecutorResult` 对缺失或坏形状 diagnostics 的缺省可为 sandboxed=true、fallbackUsed=false；这不证明 OS 沙箱或 intent 已实施。plain exec 本地计时器强杀转137而外部 signal 未中止时仍归 error／unknown-termination。压缩或审计异常能被隔离，不代表永久 pending 的宿主端口已经有本地完成期限；相关未覆盖项保留在新页。

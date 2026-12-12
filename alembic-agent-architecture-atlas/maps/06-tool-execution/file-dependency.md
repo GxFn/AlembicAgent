@@ -4,10 +4,10 @@ diagramId: 06-tool-execution-imports
 topic: "06"
 title: 工具执行与安全 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/policies/Policy.ts
@@ -23,7 +23,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:f615a9b5c71381d2017a2247ea2332bb6bdf330fc09f917f1a35068476245b5b
+sourceFingerprint: sha256:b866eafd81ed3a7b02e4168c76c82318851c117ce80fae3bae4d95602762483a
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -33,15 +33,15 @@ generatedBy: AST
 
 # 工具执行与安全 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md) · [当前全文与失败审阅](full-source-review.md)
+从文件与终端处理器看它们共享的路径、缓存和策略依据。具体进程由哪个宿主端口执行，要回到调用图核对。
 
 选取本专题入口的最多8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · SafetyPolicy、terminalSafety
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · SafetyPolicy、terminalSafety
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["SafetyPolicy.ts"]
   n1["terminalSafety.ts"]
@@ -73,11 +73,11 @@ flowchart TB
 | E-T06-D1-03 | `src/tools/runtime/handlers/code.ts` → `src/shared/projectPath.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 #shared/projectPath.js；第 18 行，kind=import，typeOnly=false。只证明结构关系。 |
 | E-T06-D1-04 | `src/tools/runtime/handlers/code.ts` → `src/tools/runtime/handlers/searchCacheGeneration.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./searchCacheGeneration.js；第 28 行，kind=import，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · terminal、projectPath
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · terminal、projectPath
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["terminal.ts"]
   n1["projectPath.ts"]

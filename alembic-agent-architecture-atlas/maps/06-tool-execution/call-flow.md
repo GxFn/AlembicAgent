@@ -4,10 +4,10 @@ diagramId: 06-tool-execution-calls
 topic: "06"
 title: 工具执行与安全 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/policies/SafetyPolicy.ts
@@ -30,7 +30,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:1d4a5555c7b2597f00c7e29a4230c51238d9269c9600aabff87266b7f9400ebe
+sourceFingerprint: sha256:9b1242c627f1f54edf67d06083caf5be46f52ac5ddc74afbacff5aac7f800af8
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -40,17 +40,17 @@ generatedBy: mixed
 
 # 工具执行与安全 · 真实调用
 
-真实副作用位于 code/terminal handlers。code 使用项目内真实路径、保护段与可选 delta freshness；terminal 在 cwd、安全规则和可选 allowlist 后才调用宿主执行器，缺执行器默认拒绝。Agent 透传隔离 intent，宿主负责真正沙箱；执行结果、审计和缓存代数分别维护。
+先定位拒绝发生在调用前还是调用后。前置拒绝与已执行但失败，对文件状态和搜索缓存的含义不同。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md) · [当前全文与失败审阅](full-source-review.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。测试表记录已定位的精确声明和断言边界；实际执行、展开后的参数化用例身份及当前输入一致性见页面证据。
 
-## 调用接缝 1
+## 交接 · handlers/terminal · handleExec、handlers/terminalSafety · checkTerminalCommandSafety
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · handlers/terminal · handleExec、handlers/terminalSafety · checkTerminalCommandSafety
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["handlers/terminal.ts · handleExec"]
   n1["handlers/terminalSafety.ts · checkTerminalCommandSafety"]
@@ -80,11 +80,11 @@ flowchart TB
 | E-T06-C1-03 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` | `test/runtime-terminal-safety.test.ts#case:re-runs%20code.search%20after%20the%20executor%20was%20invoked%20(%25s)`；参数化 exit0/exit1/exit137/throw/timeout/plain-exec：执行先真实改盘，后续同 cache 搜索 total=0 且 cached=false。 | 通过前置门后调用执行包装；包装在成功、非零退出、137、抛错等 settle 后统一失效搜索缓存。 |
 | E-T06-C1-04 | `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` → `src/tools/runtime/handlers/terminal.ts#execInSandboxOrDirect` | `test/tool-availability.test.ts#case:blocks%20terminal.exec%20before%20starting%20a%20process%20when%20the%20injected%20executor%20has%20no%20exec%20method`；注入对象缺少 exec 时 handler 默认 blocked，不因对象真值自动启用 plain exec。 | 优先 await sandboxExecutor.exec(command,{cwd,projectRoot,timeout,signal,intent})；只有 allowUnsandboxedTerminal===true 才可 plain exec。宿主执行器是注入边界。 |
 
-## 调用接缝 2
+## 交接 · terminal · execAndInvalidateSearchCache、searchCacheGeneration · invalidateSearchCache
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · terminal · execAndInvalidateSearchCache、searchCacheGeneration · invalidateSearchCache
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["terminal.ts · execAndInvalidateSearchCache"]
   n1["searchCacheGeneration.ts · invalidateSearchCache"]

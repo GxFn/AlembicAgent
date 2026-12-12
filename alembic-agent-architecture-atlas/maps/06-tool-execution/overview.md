@@ -4,10 +4,10 @@ diagramId: 06-tool-execution-overview
 topic: "06"
 title: 工具执行与安全 · 职责
 viewType: architecture
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/policies/SafetyPolicy.ts
@@ -28,7 +28,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:aaf0725e4d8fcb15d6e322fed6a236f564b0660aea206d6d50a53435f6e52dc8
+sourceFingerprint: sha256:224021756cb21365d1a53088fe68932853ed2b6346a3cf0cd800d54ece8e00de
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -38,32 +38,40 @@ generatedBy: mixed
 
 # 06 · 工具执行与安全
 
-> 命令和文件动作在哪些位置被拦截，真实执行、部分结果与缓存失效如何相连？
+> 一次工具调用，什么时候开始影响外部世界？
 
-真实副作用位于 code/terminal handlers。code 使用项目内真实路径、保护段与可选 delta freshness；terminal 在 cwd、安全规则和可选 allowlist 后才调用宿主执行器，缺执行器默认拒绝。Agent 透传隔离 intent，宿主负责真正沙箱；执行结果、审计和缓存代数分别维护。
+以终端为例。处理器先检查命令与能力范围，通过后才选择宿主执行器。默认缺少沙箱执行器就拒绝。文件修改还有另一道约束，已有文件必须具备仍然有效的读取依据。
 
-[真实调用](call-flow.md) · [直接依赖](file-dependency.md) · [当前全文与失败审阅](full-source-review.md) · [阅读规范](../00-diagram-standard.md)
+判断结果要看执行状态。收到部分输出只能说明程序曾返回内容。执行器一旦被调用，即使失败也可能已经改动文件，旧搜索缓存因而失效。
 
-## 职责与主要接缝
+[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+
+## 终端请求的执行边界
 
 ```mermaid
-flowchart TB
-  accTitle: 职责与主要接缝
-  accDescr: 本图按文件聚合已核对的委托关系，不代表部署拓扑或完整调用顺序。
-  n0["terminal.ts"]
-  n1["terminalSafety.ts"]
-  n0 -->|"E-T06-A-01 静态命令检查"| n1
-  n0 -->|"E-T06-A-02 应用能力正向清单"| n1
-  n0 -->|"E-T06-A-03 交给执行边界"| n0
-  n0 -->|"E-T06-A-04 调用宿主或显式降级进程"| n0
+flowchart LR
+  accTitle: 一次工具调用，什么时候开始影响外部世界？
+  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+  n0["终端处理器"]
+  n1["静态命令检查"]
+  n2["能力白名单"]
+  n3["执行及缓存处理"]
+  n4["宿主执行器或显式降级"]
+  n0 -->|"E-T06-A-01 核对命令"| n1
+  n0 -->|"E-T06-A-02 检查能力限制"| n2
+  n0 -->|"E-T06-A-03 开始尝试"| n3
+  n3 -->|"E-T06-A-04 选择执行方式"| n4
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 职责 | 对应实现或端口 |
 | --- | --- |
-| terminal.ts | `src/tools/runtime/handlers/terminal.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| terminalSafety.ts | `src/tools/runtime/handlers/terminalSafety.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
+| 终端处理器 | `src/tools/runtime/handlers/terminal.ts#handleExec` |
+| 静态命令检查 | `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandSafety` |
+| 能力白名单 | `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandAllowlist` |
+| 执行及缓存处理 | `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` |
+| 宿主执行器或显式降级 | `src/tools/runtime/handlers/terminal.ts#execInSandboxOrDirect` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -71,6 +79,20 @@ flowchart TB
 | E-T06-A-02 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandAllowlist` | `test/runtime-terminal-safety.test.ts#case:blocks%20git%20with%20a%20subdirectory%20cwd%20before%20the%20sandbox%20executor%20through%20the%20Evolution%20router`；用例验证 Evolution 下非项目根 cwd 的 git 调用在 sandbox executor 前被拦截。 | 只有 ctx.commandAllowlist 存在时追加 bin/参数检查，并传入 cwdIsProjectRoot；Evolution 使用只读取证清单。 |
 | E-T06-A-03 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` | `test/runtime-terminal-safety.test.ts#case:re-runs%20code.search%20after%20the%20executor%20was%20invoked%20(%25s)`；参数化 exit0/exit1/exit137/throw/timeout/plain-exec：执行先真实改盘，后续同 cache 搜索 total=0 且 cached=false。 | 通过前置门后调用执行包装；包装在成功、非零退出、137、抛错等 settle 后统一失效搜索缓存。 |
 | E-T06-A-04 | `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` → `src/tools/runtime/handlers/terminal.ts#execInSandboxOrDirect` | `test/tool-availability.test.ts#case:blocks%20terminal.exec%20before%20starting%20a%20process%20when%20the%20injected%20executor%20has%20no%20exec%20method`；注入对象缺少 exec 时 handler 默认 blocked，不因对象真值自动启用 plain exec。 | 优先 await sandboxExecutor.exec(command,{cwd,projectRoot,timeout,signal,intent})；只有 allowUnsandboxedTerminal===true 才可 plain exec。宿主执行器是注入边界。 |
+
+## 情境对照 · 通过命令检查就能启动进程吗？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 宿主未注入执行器 | 默认拒绝 | 没有显式放行时，进程没有启动。 | [E-FULLT-10](full-source-review.md#evidence-E-FULLT-10) |
+| 宿主注入执行器 | 委托执行 | 保留宿主返回的状态和降级信息。执行器存在不证明实际隔离。 | [E-FULLT-11](full-source-review.md#evidence-E-FULLT-11) |
+
+## 情境对照 · 刚读过文件，为什么还要再读？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 文件版本已变化 | 暂停覆盖 | 旧指纹不能代表当前文件，重新读取后再判断。 | [E-T06-C2-03](call-flow.md#evidence-E-T06-C2-03) |
+| 上次只读了一段 | 不能省掉全文 | 有版本指纹不代表完整内容已在模型上下文里出现。 | [E-FULLT-03](full-source-review.md#evidence-E-FULLT-03) |
 
 ## 输入、输出与副作用
 
@@ -114,10 +136,14 @@ flowchart TB
 
 
 
-[终端失败与合同逐文件深读](terminal-failures-and-contracts.md)保留第4轮阅读范围与原有执行引用；[当前全文审阅](full-source-review.md)记录本轮重新通读两个大文件的连续段落、精确断言和未覆盖分支。本轮新增引用只声明已定位，未运行测试。
+[终端失败与合同](terminal-failures-and-contracts.md)说明当前名称检查路径。[文件与终端阅读记录](full-source-review.md)保留 v6 的连续段落和未覆盖分支。当前断言按证据栏的实际执行记录核对。
 
 ## 当前端口与安全规则补充
 
 code.outline只调用 `src/tools/runtime/handlers/code.ts#buildAstOutline` 读取outlineFile。缺端口时outline不可用，超过500行的code.read可回头尾预览并标原因；宿主返回空、坏形状、坏条目与抛错分别处理。旧astAnalyzer字段不再被调用，见 `test/code-outline-port.test.ts#case:no%20longer%20serves%20the%20retired%20astAnalyzer%20duck%20type`、`test/code-outline-port.test.ts#case:reports%20a%20throwing%20port%20as%20analyzer-error%20with%20the%20error%20class`。
 
-terminalSafety当前把raw命令切块还原，覆盖路径、转义、引号拼接、ANSI-C与提权名字族，再与token归属判断合并。只读取证及受限man页名有明确例外；变量和运行时拼装不被求值，规则仍不能替代宿主沙箱。详细流程与失败责任见[终端深读页](terminal-failures-and-contracts.md)及[当前全文审阅](full-source-review.md)。Evolution 的生产代码执行开关仍为 false；保留的 runner 规则测试入口不能当作生产能力已开放的证据。
+terminalSafety当前把raw命令切块还原，覆盖路径、转义、引号拼接、ANSI-C与明确列出的提权程序名称，再与token归属判断合并。只读取证及受限man页名有明确例外；变量和运行时拼装不被求值，规则仍不能替代宿主沙箱。详细流程与失败责任见[终端深读页](terminal-failures-and-contracts.md)及[历史全文与本次差异](full-source-review.md)。Evolution 的生产代码执行开关仍为 false；保留的 runner 规则测试入口不能当作生产能力已开放的证据。
+
+## 接着读
+
+[上下文放不下时，哪些事实还能带到下一轮？](../07-memory-context/overview.md)
