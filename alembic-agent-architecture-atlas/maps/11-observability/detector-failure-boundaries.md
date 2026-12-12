@@ -4,10 +4,10 @@ diagramId: 11-detector-failure-boundaries
 topic: "11"
 title: 凭据检测失败边界逐文件深读
 viewType: recovery
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/processEvents.ts
@@ -23,7 +23,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:e58f2212641b19512eaa1274783fbe0707e329820b53eb714a4081967bc3a691
+sourceFingerprint: sha256:34078733030abca7ee173bbf17e3c17e085cd0b25f3aa679295e33c9c2025481
 testEvidence: anchored
 externalContracts:
   - Core仅作为公开包合同；本页不审阅、修改或验收Core内部。
@@ -32,6 +32,8 @@ generatedBy: mixed
 ---
 
 # 凭据检测、原文区间与失败边界：逐文件深读
+
+从原文位置开始追踪一个命中。不同策略返回的区间先合并，再统一渲染。仅有诊断不能证明内容已遮蔽，最终效果要看输出和对应测试中保留的字符。
 
 当前 detectors.ts 已按全文复核；旧 dirty 字节无法由既有 Git 历史恢复，因此没有伪造逐行旧差异。T1规则输出原文区间和封闭标记，不验证凭据真伪；最终显示结果还需要历史floor并集和渲染入口。检测器的诊断不代表输入中的每个秘密都已隐藏。
 

@@ -4,10 +4,10 @@ diagramId: 11-observability-imports
 topic: "11"
 title: 事件、诊断与脱敏 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evidence/EvidenceLedgerStore.ts
@@ -27,7 +27,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:02c273fb56d646eb6ed0dafe2a567d3f7ae8cd5694519ed3c9a905c7adced01c
+sourceFingerprint: sha256:7aac0f759cf9af438fc05602c5d641da04a74747429f6b78250accbaba968664
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -37,15 +37,15 @@ generatedBy: AST
 
 # 事件、诊断与脱敏 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md)
+沿事件和脱敏依赖核对每个调用者选择的策略，不能把某一通道的净化保证扩展到所有数据。
 
 选取本专题入口与来源策略接线的直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · ProductionEvidenceLedgerAuthority、Redaction
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · ProductionEvidenceLedgerAuthority、Redaction
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["ProductionEvidenceLedgerAuthority.ts"]
   n1["Redaction.ts"]
@@ -75,11 +75,11 @@ flowchart TB
 | E-T11-D1-03 | `src/agent/runtime/AgentRuntime.ts` → `src/agent/utils/Redaction.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../utils/Redaction.js；第 61 行，kind=import，typeOnly=false。只证明结构关系。 |
 | E-T11-D1-04 | `src/agent/runtime/AgentRuntime.ts` → `src/agent/runtime/AgentEventBus.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./AgentEventBus.js；第 62 行，kind=import，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · AgentRuntime、DiagnosticsCollector
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · AgentRuntime、DiagnosticsCollector
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["AgentRuntime.ts"]
   n1["DiagnosticsCollector.ts"]

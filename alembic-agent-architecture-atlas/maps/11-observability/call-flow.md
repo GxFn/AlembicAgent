@@ -4,10 +4,10 @@ diagramId: 11-observability-calls
 topic: "11"
 title: 事件、诊断与脱敏 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evidence/EvidenceLedgerStore.ts
@@ -37,7 +37,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:fa7928c25651d4b0ffca728c58e9da2bec3d5ebb6687f07d862439b66b51f222
+sourceFingerprint: sha256:c54233325204191ccc9d1ba408c025828d8e4a12ff78e2fde1241278d8b6e22e
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -47,17 +47,17 @@ generatedBy: mixed
 
 # 事件、诊断与脱敏 · 真实调用
 
-Runtime 保持业务时序，HookSystem 提供拦截与观察，AgentEventBus 发布事件，DiagnosticsCollector 汇总运行诊断。开发者过程事件由 processEvents 显式投影并调用 Redaction；开发者未知来源门面以四份冻结规则的遮蔽并集为底线，再并入 T1；默认生产台账额外按可信 tool/file 追加 T3，见证 profile 则不注入 redactor。三条通道均按各自合同解释。detectors.ts 与 sourcePolicy.ts 已跟踪，Git 状态不代表外部包已发布。
+先区分开发者显示、生产台账和模型消息，再读同一文本在各通道的投影及失败处理。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。断言已定位，实际执行见页面证据；具体输入、替身与断言分开说明，历史通过记录不自动证明当前源码。
 
-## 调用接缝 1
+## 交接 · AgentRuntime · assembleLlmInput、runtime/processEvents · projectLlmInputEvent
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · AgentRuntime · assembleLlmInput、runtime/processEvents · projectLlmInputEvent
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["AgentRuntime.ts · assembleLlmInput"]
   n1["runtime/processEvents.ts · projectLlmInputEvent"]
@@ -93,11 +93,11 @@ flowchart TB
 | E-T11-C1-03 | `src/agent/runtime/HookSystem.ts#HookSystem.recordHookError` → `src/agent/runtime/DiagnosticsCollector.ts#DiagnosticsCollector.warn` | `test/hook-system-run-diagnostics.test.ts#case:records%20a%20throwing%20tool%3Aexecute%3Abefore%20hook%20as%20a%20hook_handler_failed%20warning%20without%20blocking%20the%20tool`；已读真实 Runtime 用例：hook 抛错后工具仍执行一次、回复 done，运行诊断含单条 tool 归属 warning 且不含合成秘密。另读取双 sink 用例确认失败只归属对应 dispatch。断言已定位，实际执行见页面证据。 | 钩子错误先脱敏后写本地 hookErrors、processEvent metadata 与当次 dispatch 的 diagnostics sink；sink 自身失败隔离。tool:execute:before 抛错不等于返回 false，不自动阻断工具。 |
 | E-T11-C1-04 | `src/agent/runtime/processEvents.ts#projectToolEndEvent` → `src/agent/utils/Redaction.ts#redactDeveloperText` | `test/evidence-ledger-readback.test.ts#case:%E5%9B%9E%E8%AF%BB%E5%8E%9F%E6%96%87%E4%B8%8D%E5%86%99%E5%9B%9E%E5%8F%B0%E8%B4%A6%EF%BC%8C%E5%BC%80%E5%8F%91%E8%80%85%E4%BA%8B%E4%BB%B6%E4%BB%8D%E7%BB%8F%20processEvents%20%E8%84%B1%E6%95%8F`；已读用例：evidence.get 可给模型返回 verbatim，台账文件与 stats 保持不变且不含合成秘密；把该结果交给 projectToolEndEvent 后，开发者事件不含秘密。断言已定位，实际执行见页面证据。 | 投影器只对展示 content.text 进行脱敏，并保留 duration/cache/status 等 metadata；原业务回执与模型回读通道不被此投影器原地改写。 |
 
-## 调用接缝 2
+## 交接 · runtime/processEvents · createAgentProcessEvent、runtime/processEvents · sanitizeDeveloperData
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · runtime/processEvents · createAgentProcessEvent、runtime/processEvents · sanitizeDeveloperData
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["runtime/processEvents.ts · createAgentProcessEvent"]
   n1["runtime/processEvents.ts · sanitizeDeveloperData"]
@@ -133,11 +133,11 @@ flowchart TB
 | E-T11-C2-03 | `src/agent/utils/redaction/legacyFloor.ts#applyDetectors` → `src/agent/utils/redaction/detectors.ts#detectT1Spans` | `test/redaction-detectors.test.ts#case:the%20default%20detector%20table%20is%20the%20T1%20table`；已读用例：默认表长度为1，默认 floor 与门面输出一致，显式 detectors=[] 不遮单独 T1 前缀输入；另已读 invariant A 用例要求旧遮蔽位置不重新可见并检查超过1000个 T1 spans。断言已定位，实际执行见页面证据。 | 默认检测器表含 detectT1Spans；T1 在同轮原文返回区间，与冻结底线取并集而非在已脱敏字符串上串接。底线已全遮的区间跳过；为后续底线级联保留触发前缀。该检测器已跟踪；实际行为验证以页面证据绑定的输入摘要为准。 |
 | E-T11-C2-04 | `src/agent/utils/redaction/legacyFloor.ts#replayFloorOnce` → `src/agent/utils/redaction/render.ts#renderByPositions` | `test/redaction-render.test.ts#case:the%20provenance%20table%20maps%20kept%20characters%20and%20marks%20synthetic%20ones%20with%20-1`；已读用例：遮蔽区间渲染成标记，保留字符映射回原索引，合成标记映射为 -1；未请求来源表时返回 null。另已读幂等与确定性用例。断言已定位，实际执行见页面证据。 | 合并隐藏位、结构位、原子 marker 与优先级 gap 后只渲染一次；可返回保留字符的原位置和合成字符的 -1。换行守恒失败退回保留输入换行骨架的遮蔽输出。 |
 
-## 调用接缝 3
+## 交接 · ProductionEvidenceLedgerAuthority · openProfileStore、EvidenceLedgerStore · constructor
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 3
+  accTitle: 交接 · ProductionEvidenceLedgerAuthority · openProfileStore、EvidenceLedgerStore · constructor
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["ProductionEvidenceLedgerAuthority.ts · openProfileStore"]
   n1["EvidenceLedgerStore.ts · constructor"]

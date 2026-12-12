@@ -4,10 +4,10 @@ diagramId: 11-source-policy-and-channels
 topic: "11"
 title: 来源策略与三条内容通道
 viewType: recovery
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evidence/EvidenceLedgerStore.ts
@@ -33,7 +33,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:197e19ba71ab7ddcbb04e1abfe25579d6fe2ed3ddb9b2197ed91076676c7b387
+sourceFingerprint: sha256:a5721e0dd9a629e738a29f719c625bc89026888a8c17a98e759170a9bb1dbea0
 testEvidence: anchored
 externalContracts:
   - Core只以公开包或宿主端口出现；本页不审阅或验收其内部实现。
@@ -42,6 +42,8 @@ generatedBy: mixed
 ---
 
 # 来源策略与三条内容通道
+
+同一份内容可能流向开发者界面、生产台账或原样见证。先认准目标通道，再判断是生成展示副本、按来源遮蔽，还是拒绝写入。
 
 <a id="scenario-source-policy"></a>
 

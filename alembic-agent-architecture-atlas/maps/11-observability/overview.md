@@ -4,10 +4,10 @@ diagramId: 11-observability-overview
 topic: "11"
 title: 事件、诊断与脱敏 · 职责
 viewType: architecture
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evidence/EvidenceLedgerStore.ts
@@ -34,7 +34,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:8cf10775a8f087a26676155f46f4290d064b04d12b2bebfcb61d5ff1878a46f8
+sourceFingerprint: sha256:cbb8df1bb77d2ef9213e245b4735a305e07552d1fbd554624607f2685ba4d8ca
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -44,40 +44,46 @@ generatedBy: mixed
 
 # 11 · 事件、诊断与脱敏
 
-> 一次运行如何留下可观察证据，同时将开发者可见内容与业务回执、隐藏推理分开？
+> 工具已经执行，为什么日志里的内容不同？
 
-Runtime 保持业务时序，HookSystem 提供拦截与观察，AgentEventBus 发布事件，DiagnosticsCollector 汇总运行诊断。开发者过程事件由 processEvents 显式投影并调用 Redaction；开发者未知来源门面以四份冻结规则的遮蔽并集为底线，再并入 T1；默认生产台账额外按可信 tool/file 追加 T3，见证 profile 则不注入 redactor。三条通道均按各自合同解释。detectors.ts 与 sourcePolicy.ts 已跟踪，Git 状态不代表外部包已发布。
+开发者事件是专门生成的展示副本。运行时提取可观察字段，按渠道处理敏感内容，再通知监听者。业务回执保留原本的状态和身份。
 
-[真实调用](call-flow.md) · [直接依赖](file-dependency.md) · [阅读规范](../00-diagram-standard.md)
+观察者报错会留下诊断，已完成的工具不会为一条失败的通知再执行。执行前有权阻断的 Hook 另有职责，它可以在工具开始前拒绝调用。
 
-## 职责与主要接缝
+[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+
+## 观察者如何接收事件
 
 ```mermaid
-flowchart TB
-  accTitle: 职责与主要接缝
-  accDescr: 本图按文件聚合已核对的委托关系，不代表部署拓扑或完整调用顺序。
-  n0["AgentRuntime.ts"]
-  n1["processEvents.ts"]
-  n2["HookSystem.ts"]
-  n3["AgentEventBus.ts"]
-  n4["DiagnosticsCollector.ts"]
-  n5["Redaction.ts"]
-  n0 -->|"E-T11-A-01 投影实际模型输入"| n1
-  n2 -->|"E-T11-A-02 桥接 LLM 生命周期"| n3
-  n2 -->|"E-T11-A-03 隔离失败并归属本次运行"| n4
-  n1 -->|"E-T11-A-04 净化开发者工具回执"| n5
+flowchart LR
+  accTitle: 工具已经执行，为什么日志里的内容不同？
+  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+  n0["模型输入"]
+  n1["生成观察事件"]
+  n2["默认钩子"]
+  n3["事件总线"]
+  n4["钩子异常"]
+  n5["诊断记录"]
+  n6["工具结束事件"]
+  n7["展示脱敏"]
+  n0 -->|"E-T11-A-01 提取可见字段"| n1
+  n2 -->|"E-T11-A-02 转发模型事件"| n3
+  n4 -->|"E-T11-A-03 记录失败"| n5
+  n6 -->|"E-T11-A-04 处理敏感字段"| n7
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 职责 | 对应实现或端口 |
 | --- | --- |
-| AgentRuntime.ts | `src/agent/runtime/AgentRuntime.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| processEvents.ts | `src/agent/runtime/processEvents.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| HookSystem.ts | `src/agent/runtime/HookSystem.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| AgentEventBus.ts | `src/agent/runtime/AgentEventBus.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| DiagnosticsCollector.ts | `src/agent/runtime/DiagnosticsCollector.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| Redaction.ts | `src/agent/utils/Redaction.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
+| 模型输入 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.assembleLlmInput` |
+| 生成观察事件 | `src/agent/runtime/processEvents.ts#projectLlmInputEvent` |
+| 默认钩子 | `src/agent/runtime/HookSystem.ts#registerDefaultHooks` |
+| 事件总线 | `src/agent/runtime/AgentEventBus.ts#AgentEventBus.publish` |
+| 钩子异常 | `src/agent/runtime/HookSystem.ts#HookSystem.recordHookError` |
+| 诊断记录 | `src/agent/runtime/DiagnosticsCollector.ts#DiagnosticsCollector.warn` |
+| 工具结束事件 | `src/agent/runtime/processEvents.ts#projectToolEndEvent` |
+| 展示脱敏 | `src/agent/utils/Redaction.ts#redactDeveloperText` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -85,6 +91,14 @@ flowchart TB
 | E-T11-A-02 | `src/agent/runtime/HookSystem.ts#registerDefaultHooks` → `src/agent/runtime/AgentEventBus.ts#AgentEventBus.publish` | `test/hook-system-event-constants.test.ts#case:bridges%20only%20llm%3Acall%3A*%20under%20the%20AgentEvents%20constant%20values`；默认注册恰好两个 llm 桥，旧 agent:exit 手动事件不再产生 step:completed。断言已定位，实际执行见页面证据。 | 只桥接 llm:call:before/after → LLM_CALL_START/END。工具开始/结束由 Runtime 直接发布；旧 agent:exit 桥与从未分发 HookEvent 已退役。 |
 | E-T11-A-03 | `src/agent/runtime/HookSystem.ts#HookSystem.recordHookError` → `src/agent/runtime/DiagnosticsCollector.ts#DiagnosticsCollector.warn` | `test/hook-system-run-diagnostics.test.ts#case:records%20a%20throwing%20tool%3Aexecute%3Abefore%20hook%20as%20a%20hook_handler_failed%20warning%20without%20blocking%20the%20tool`；已读真实 Runtime 用例：hook 抛错后工具仍执行一次、回复 done，运行诊断含单条 tool 归属 warning 且不含合成秘密。另读取双 sink 用例确认失败只归属对应 dispatch。断言已定位，实际执行见页面证据。 | 钩子错误先脱敏后写本地 hookErrors、processEvent metadata 与当次 dispatch 的 diagnostics sink；sink 自身失败隔离。tool:execute:before 抛错不等于返回 false，不自动阻断工具。 |
 | E-T11-A-04 | `src/agent/runtime/processEvents.ts#projectToolEndEvent` → `src/agent/utils/Redaction.ts#redactDeveloperText` | `test/evidence-ledger-readback.test.ts#case:%E5%9B%9E%E8%AF%BB%E5%8E%9F%E6%96%87%E4%B8%8D%E5%86%99%E5%9B%9E%E5%8F%B0%E8%B4%A6%EF%BC%8C%E5%BC%80%E5%8F%91%E8%80%85%E4%BA%8B%E4%BB%B6%E4%BB%8D%E7%BB%8F%20processEvents%20%E8%84%B1%E6%95%8F`；已读用例：evidence.get 可给模型返回 verbatim，台账文件与 stats 保持不变且不含合成秘密；把该结果交给 projectToolEndEvent 后，开发者事件不含秘密。断言已定位，实际执行见页面证据。 | 投影器只对展示 content.text 进行脱敏，并保留 duration/cache/status 等 metadata；原业务回执与模型回读通道不被此投影器原地改写。 |
+
+## 情境对照 · 同一段内容在不同通道怎么处理？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 给开发者展示 | 生成脱敏副本 | 保留业务结果，展示文本单独处理。 | [E-SOURCE-04](source-policy-and-channels.md#evidence-E-SOURCE-04) |
+| 作为生产证据 | 按来源处理 | 结合工具和文件来源生成待存储内容。 | [E-SOURCE-02](source-policy-and-channels.md#evidence-E-SOURCE-02) |
+| 作为原样见证 | 先检查能否接收 | 不符合条件就拒绝，不能把改写后的内容充作原件。 | [E-SOURCE-06](source-policy-and-channels.md#evidence-E-SOURCE-06) |
 
 ## 输入、输出与副作用
 
@@ -141,3 +155,7 @@ flowchart TB
 PCV 对相同 qualifiedPath 不再让后一条覆盖前一条：按真实身份分桶。唯一 qualifiedPath 可规范映射；多个不同身份共享同一显示路径时，qualifiedPath 引用判 ambiguous-path，basename 引用判 ambiguous-basename。若输入本身是唯一 absolutePath，而映射的显示路径冲突，则保留该 absolutePath 及行号、按索引去重记录 info，不伪造缺链。缺 absolutePath 时以 folderId+relativePath 区分身份。
 
 源码：`src/agent/runtime/PcvNodeEvidenceRecorder.ts#buildPcvProjectScopeSourceRefIndex`、`src/agent/runtime/PcvNodeEvidenceRecorder.ts#normalizePcvProjectScopeSourceRef`、`src/agent/runtime/PcvNodeEvidenceRecorder.ts#reportAbsolutePathKept`。`test/evidence-recording-phase-chain.test.ts#case:keeps%20a%20unique%20absolute%20path%20verbatim%20and%20marks%20the%20colliding%20qualified%20path%20and%20basename%20ambiguous`和`test/evidence-recording-phase-chain.test.ts#case:tells%20identities%20apart%20by%20folderId%20and%20relativePath%20when%20absolutePath%20is%20missing`使用合成宿主映射定位行为；断言已定位，实际执行见页面证据。图谱只保存接口说明与合成样例，不保存真实用户路径。
+
+## 接着读
+
+[本地开发和发布安装，分别拿到哪一份 Core？](../12-build-contracts/overview.md)
