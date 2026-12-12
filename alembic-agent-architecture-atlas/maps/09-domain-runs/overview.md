@@ -4,10 +4,10 @@ diagramId: 09-domain-runs-overview
 topic: "09"
 title: 领域任务 · 职责
 viewType: architecture
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/profiles/AgentStageFactoryRegistry.ts
@@ -29,7 +29,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:1cddf990a9bb8c093af55ba78db3b8fd91085fd530876b4d6537e8b80081035c
+sourceFingerprint: sha256:6b49e650591c93e6c071c4ca7be83b7702cef05b004ac01066e2c8834f186c1d
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -39,36 +39,40 @@ generatedBy: mixed
 
 # 09 · 领域任务
 
-> Plan、Scan、Evolution、Relation、Translation、Module mining分别怎样进入Service、产出何种结果？
+> 计划、扫描与翻译都返回文本，调用方应该取什么？
 
-六类run helper负责领域输入、profile选择、宿主取消/期限透传与结果投影，执行仍经AgentService。成功文本不是通用领域成功：Plan必须校验形状/阶段，Scan只信持久化created回执，Evolution必须覆盖全部唯一Recipe决策，Relation失败不能进入写图，Translation可保留原文并标error，module mining 按真实 ProjectContext 模块通过 Coordinator 扇出；普通 Runtime 策略只有 single/pipeline。
+领域入口把文件、提示、计划约束和取消信号装入同一个服务请求。返回后，各任务再从阶段结果、工具回执或模型输出中挑选可交付的内容。
 
-[真实调用](call-flow.md) · [直接依赖](file-dependency.md) · [阅读规范](../00-diagram-standard.md)
+例如扫描只统计带有效身份的已创建候选。即使随后运行失败，先前确认的候选仍可返回。关系发现要求运行成功才允许把关系交给写图方，翻译解析失败则可保留原文。
 
-## 职责与主要接缝
+[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+
+## 共用服务与各自的输出
 
 ```mermaid
-flowchart TB
-  accTitle: 职责与主要接缝
-  accDescr: 本图按文件聚合已核对的委托关系，不代表部署拓扑或完整调用顺序。
-  n0["PlanAgentRun.ts"]
-  n1["AgentService.ts"]
-  n2["ScanAgentRun.ts"]
-  n3["ScanRunProjection.ts"]
-  n0 -->|"E-T09-A-01 请求无工具Plan"| n1
-  n0 -->|"E-T09-A-02 有界因果Plan修复"| n1
-  n2 -->|"E-T09-A-03 构造Scan系统上下文"| n1
-  n2 -->|"E-T09-A-04 仅投影已确认Recipe"| n3
+flowchart LR
+  accTitle: 计划、扫描与翻译都返回文本，调用方应该取什么？
+  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+  n0["普通计划"]
+  n1["服务入口"]
+  n2["严格计划"]
+  n3["扫描任务"]
+  n4["提取已创建候选"]
+  n0 -->|"E-T09-A-01 选择计划"| n1
+  n2 -->|"E-T09-A-02 校验并修复"| n1
+  n3 -->|"E-T09-A-03 发起扫描"| n1
+  n3 -->|"E-T09-A-04 核对创建回执"| n4
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 职责 | 对应实现或端口 |
 | --- | --- |
-| PlanAgentRun.ts | `src/agent/runs/plan/PlanAgentRun.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| AgentService.ts | `src/agent/service/AgentService.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| ScanAgentRun.ts | `src/agent/runs/scan/ScanAgentRun.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| ScanRunProjection.ts | `src/agent/runs/scan/ScanRunProjection.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
+| 普通计划 | `src/agent/runs/plan/PlanAgentRun.ts#runPlanAgent` |
+| 服务入口 | `src/agent/service/AgentService.ts#AgentService.run` |
+| 严格计划 | `src/agent/runs/plan/PlanAgentRun.ts#runStrictPlanAgent` |
+| 扫描任务 | `src/agent/runs/scan/ScanAgentRun.ts#runScanAgentTask` |
+| 提取已创建候选 | `src/agent/runs/scan/ScanRunProjection.ts#projectScanRunResult` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -76,6 +80,13 @@ flowchart TB
 | E-T09-A-02 | `src/agent/runs/plan/PlanAgentRun.ts#runStrictPlanAgent` → `src/agent/service/AgentService.ts#AgentService.run` | `test/plan-agent-run.test.ts#case:forwards%20the%20same%20signals%20to%20every%20strict%20plan%20attempt%20including%20causal%20repairs`；service替身每次返回有效intent，validateReceipt第一次抛PLAN_REQUIRED_LENS_UNSCHEDULED后第二次通过；断言run调用2次、每次execution={toolChoiceOverride:none,同一abortSignal,同一shouldAbort,timeoutMs:15000}。无真实模型或宿主封印。断言已定位，实际执行见页面证据。 | 严格Plan复用plan-selection但完整冻结context、禁工具；结构拒绝与白名单PLAN语义拒绝共用0..2修复预算，每次携带父输出/hash，最后交validateReceipt宿主口。 |
 | E-T09-A-03 | `src/agent/runs/scan/ScanAgentRun.ts#runScanAgentTask` → `src/agent/service/AgentService.ts#AgentService.run` | `test/scan-run-projection.test.ts#case:runScanAgentTask%20passes%20per-file%20language%20into%20the%20run%20file%20cache`；输入单文件{name:code,content:fn main() {},language:rust}，使用真实SystemRunContextFactory与service.run替身；断言run一次，context.fileCache精确为relativePath/name=code、正文和language=rust。断言已定位，实际执行见页面证据。 | 校验extract/summarize，files映射fileCache，SystemRunContextFactory创建scope/window/tracker；选scan-extract/scan-summarize，结果交projectScanRunResult。 |
 | E-T09-A-04 | `src/agent/runs/scan/ScanAgentRun.ts#runScanAgentTask` → `src/agent/runs/scan/ScanRunProjection.ts#projectScanRunResult` | `test/scan-run-production-integration.test.ts#case:rejects%20provider-only%20Recipes%20when%20the%20production%20runner%20makes%20no%20submit%20call`；Service+Runtime替身返回声称1个Recipe的JSON但toolCalls=[]；断言extracted=0/recipes=[]，persistenceOutcome=no-submit-attempt，ignoredUnpersistedOutput=true。断言已定位，实际执行见页面证据。 | 调用投影时带task/label/result/fallback；extractCreatedRecipes经isPersistedSubmission筛选，成功provider文字不能制造Recipe。 |
+
+## 情境对照 · 扫描结束后能交付几条知识？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 模型只生成了文本 | 零条已确认候选 | 没有有效的提交回执，扫描走任务回退。 | [E-T09-C1-04](call-flow.md#evidence-E-T09-C1-04) |
+| 创建后又超时 | 返回已确认的子集 | 保留真实候选，并单独报告本次运行失败。 | [E-T09-A-04](overview.md#evidence-E-T09-A-04) |
 
 ## 输入、输出与副作用
 
@@ -120,3 +131,7 @@ flowchart TB
 ## 六类run的可执行对照
 
 [权限与结果矩阵](result-matrix.md)逐类对照输入、profile、阶段工具、结果和恢复，并附精确用例与替身边界；实际执行见页面证据。
+
+## 接着读
+
+[模型给出高分，为什么严格生产仍会停下？](../10-strict-production/overview.md)

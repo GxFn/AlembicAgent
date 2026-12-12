@@ -4,10 +4,10 @@ diagramId: 09-domain-runs-calls
 topic: "09"
 title: 领域任务 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/profiles/AgentStageFactoryRegistry.ts
@@ -32,7 +32,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:b35415534100e277e5c159575efb0ab5f6d78dbd5ee9e220797a2b4b6fd7eb24
+sourceFingerprint: sha256:4cbb56062a64ddebcbfa0dbf1d80e45c0a4a6fecbafcbe9377d6694d2cd8152e
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -42,17 +42,17 @@ generatedBy: mixed
 
 # 领域任务 · 真实调用
 
-六类run helper负责领域输入、profile选择、宿主取消/期限透传与结果投影，执行仍经AgentService。成功文本不是通用领域成功：Plan必须校验形状/阶段，Scan只信持久化created回执，Evolution必须覆盖全部唯一Recipe决策，Relation失败不能进入写图，Translation可保留原文并标error，module mining 按真实 ProjectContext 模块通过 Coordinator 扇出；普通 Runtime 策略只有 single/pipeline。
+把每个领域入口与结果投影成对阅读。重点看失败时仍保留什么，以及哪一类结果禁止继续写入。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。断言已定位，实际执行见页面证据；具体输入、替身与断言分开说明，历史通过记录不自动证明当前源码。
 
-## 调用接缝 1
+## 交接 · plan/PlanAgentRun · runPlanAgent、AgentService · run
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · plan/PlanAgentRun · runPlanAgent、AgentService · run
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["plan/PlanAgentRun.ts · runPlanAgent"]
   n1["AgentService.ts · run"]
@@ -82,11 +82,11 @@ flowchart TB
 | E-T09-C1-03 | `src/agent/runs/scan/ScanAgentRun.ts#runScanAgentTask` → `src/agent/service/AgentService.ts#AgentService.run` | `test/scan-run-projection.test.ts#case:runScanAgentTask%20passes%20per-file%20language%20into%20the%20run%20file%20cache`；输入单文件{name:code,content:fn main() {},language:rust}，使用真实SystemRunContextFactory与service.run替身；断言run一次，context.fileCache精确为relativePath/name=code、正文和language=rust。断言已定位，实际执行见页面证据。 | 校验extract/summarize，files映射fileCache，SystemRunContextFactory创建scope/window/tracker；选scan-extract/scan-summarize，结果交projectScanRunResult。 |
 | E-T09-C1-04 | `src/agent/runs/scan/ScanAgentRun.ts#runScanAgentTask` → `src/agent/runs/scan/ScanRunProjection.ts#projectScanRunResult` | `test/scan-run-production-integration.test.ts#case:rejects%20provider-only%20Recipes%20when%20the%20production%20runner%20makes%20no%20submit%20call`；Service+Runtime替身返回声称1个Recipe的JSON但toolCalls=[]；断言extracted=0/recipes=[]，persistenceOutcome=no-submit-attempt，ignoredUnpersistedOutput=true。断言已定位，实际执行见页面证据。 | 调用投影时带task/label/result/fallback；extractCreatedRecipes经isPersistedSubmission筛选，成功provider文字不能制造Recipe。 |
 
-## 调用接缝 2
+## 交接 · EvolutionAgentRun · runEvolutionAudit、AgentService · run
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · EvolutionAgentRun · runEvolutionAudit、AgentService · run
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["EvolutionAgentRun.ts · runEvolutionAudit"]
   n1["AgentService.ts · run"]

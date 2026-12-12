@@ -4,10 +4,10 @@ diagramId: 09-result-matrix
 topic: "09"
 title: 六类run的权限与结果
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/coordination/AgentRunCoordinator.ts
@@ -56,7 +56,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:bc8c62137ce7873f4e69e2f16f7173b7e74246f2467f88fe4cfbacc67e5518d9
+sourceFingerprint: sha256:0e67266f1d01a9821ee0229cd45a30cc13d6c5169b580e1b1ea8404d230b0e3d
 testEvidence: anchored
 externalContracts:
   - Core 仅以公开包合同或宿主注入端口出现；此页不复制、审阅或验收 Core 内部实现。
@@ -65,6 +65,8 @@ generatedBy: mixed
 ---
 
 # 六类领域 run：权限与结果矩阵
+
+找出调用的任务，再沿该行看允许使用的动作、结果来源及失败去向。特别对照 scan 与 relation 两行，前者保留已确认的候选，后者在运行失败时不交付可写关系。
 
 六类 helper 复用 AgentService，但结果不能用同一条 success 分支解释。下表保留用例身份、实际断言与替身边界；断言已定位，实际执行见页面证据。[执行记录](../../evidence/scoped-execution.json)按当前输入摘要判断是否仍适用，历史 21 个领域用例和 6 个挖掘用例的通过次数不自动继承为当前通过。
 
