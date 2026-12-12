@@ -1,3 +1,6 @@
+import { sequenceSteps } from './guide';
+import type { AtlasDocument } from './model';
+
 let mermaidModule: Promise<typeof import('mermaid')['default']> | undefined;
 function getMermaid() {
   mermaidModule ??= import('mermaid')
@@ -26,16 +29,30 @@ function configureMermaid(mermaid: typeof import('mermaid')['default']) {
     startOnLoad: false,
     securityLevel: 'strict',
     theme: 'base',
+    sequence: {
+      useMaxWidth: false,
+      actorMargin: 20,
+      width: 116,
+      height: 45,
+      diagramMarginX: 15,
+      messageMargin: 32,
+    },
     fontFamily: 'Arial, PingFang SC, Microsoft YaHei, sans-serif',
     themeVariables: {
       primaryColor: '#e6f0ec',
       primaryTextColor: '#193b32',
       primaryBorderColor: '#75998b',
       lineColor: '#6b7d75',
-      fontSize: '14px',
+      fontSize: '16px',
+      actorBkg: '#e5f2ee',
+      actorBorder: '#49816e',
+      actorTextColor: '#193e37',
+      actorLineColor: '#93b7ac',
+      signalColor: '#386e62',
+      signalTextColor: '#22483d',
       edgeLabelBackground: '#faf9f5',
     },
-    flowchart: { htmlLabels: false, curve: 'basis', nodeSpacing: 26, rankSpacing: 40, padding: 18 },
+    flowchart: { htmlLabels: false, curve: 'basis', nodeSpacing: 26, rankSpacing: 29, padding: 12 },
     suppressErrorRendering: true,
   });
 }
@@ -51,7 +68,12 @@ export class DiagramScope {
     }
     this.disposers = [];
   }
-  async mermaid(host: HTMLElement, diagram: Diagram, select: (value: string) => void) {
+  async mermaid(
+    host: HTMLElement,
+    diagram: Diagram,
+    select: (value: string) => void,
+    doc: AtlasDocument,
+  ) {
     try {
       const mermaid = await getMermaid();
       if (!this.active || !host.isConnected) {
@@ -61,13 +83,22 @@ export class DiagramScope {
       if (!this.active || !host.isConnected) {
         return;
       }
-      host.innerHTML = `<div class="graph-toolbar"><span>拖动平移 · 滚轮缩放</span><button data-zoom="in" aria-label="放大图">＋</button><button data-zoom="out" aria-label="缩小图">−</button><button data-zoom="reset">适应</button><button data-zoom="full">全屏</button></div><div class="graph-viewport" tabindex="0" aria-label="${escapeHtml(diagram.title)}"><div class="graph-canvas">${result.svg}</div></div><p class="graph-hint">选择节点查看来源，选择 E- 编号定位证据。键盘可使用图下节点与边列表。</p><details class="graph-source"><summary>节点与边／图源</summary><div class="graph-index"></div><pre><code>${escapeHtml(diagram.source)}</code></pre></details>`;
+      host.innerHTML = `<div class="graph-toolbar"><span>拖动平移 · ⌘ / Ctrl + 滚轮缩放</span><button data-zoom="in" aria-label="放大图">＋</button><button data-zoom="out" aria-label="缩小图">−</button><button data-zoom="reset">适应</button><button data-zoom="full">全屏</button></div><div class="graph-viewport" tabindex="0" aria-label="${escapeHtml(diagram.title)}"><div class="graph-canvas">${result.svg}</div></div><p class="graph-hint">选择节点查看来源，选择 E- 编号定位证据。键盘可使用图下节点与边列表。</p><details class="graph-source"><summary>节点与边／图源</summary><div class="graph-index"></div><pre><code>${escapeHtml(diagram.source)}</code></pre></details>`;
       const viewport = required(host.querySelector<HTMLElement>('.graph-viewport'));
       const canvas = required(host.querySelector<HTMLElement>('.graph-canvas'));
       const svg = required(canvas.querySelector('svg'));
       svg.style.maxWidth = 'none';
       svg.style.width = '100%';
       svg.style.height = 'auto';
+      host.dataset.edges = (diagram.source.match(/\bE-[A-Z0-9-]+-\d{2}\b/gu) ?? []).join(' ');
+      const goTo = (value: string) => {
+        if (document.fullscreenElement === host) {
+          void document.exitFullscreen().then(() => select(value));
+        } else {
+          host.classList.remove('expanded');
+          select(value);
+        }
+      };
       let scale = 1,
         x = 0,
         y = 0,
@@ -86,6 +117,9 @@ export class DiagramScope {
       viewport.addEventListener(
         'wheel',
         (event) => {
+          if (!event.ctrlKey && !event.metaKey) {
+            return;
+          }
           event.preventDefault();
           zoom(event.deltaY < 0 ? 0.12 : -0.12);
         },
@@ -109,6 +143,9 @@ export class DiagramScope {
         y = nextY;
         moved = true;
         apply();
+      });
+      viewport.addEventListener('pointercancel', () => {
+        drag = null;
       });
       viewport.addEventListener('pointerup', () => {
         drag = null;
@@ -146,18 +183,33 @@ export class DiagramScope {
               if (document.fullscreenElement === host) {
                 void document.exitFullscreen();
               } else {
-                void host.requestFullscreen().catch(() => {
+                const fallback = () => {
                   host.classList.toggle('expanded');
                   button.textContent = host.classList.contains('expanded') ? '退出全屏' : '全屏';
-                });
+                };
+                if (!host.requestFullscreen || host.classList.contains('expanded')) {
+                  fallback();
+                  break;
+                }
+                void host.requestFullscreen().catch(fallback);
               }
               break;
           }
         });
       });
+      const syncFull = () => {
+        const button = host.querySelector('[data-zoom="full"]');
+        if (button) {
+          button.textContent = document.fullscreenElement === host ? '退出全屏' : '全屏';
+        }
+      };
+      document.addEventListener('fullscreenchange', syncFull);
+      this.disposers.push(() => {
+        document.removeEventListener('fullscreenchange', syncFull);
+      });
       const labels = new Set<string>();
       for (const element of svg.querySelectorAll<SVGElement>(
-        '.node,.edgeLabel,.actor,.messageText',
+        '.node,.edgeLabel,.actor,.messageText,.statediagram-state',
       )) {
         const text = element.textContent?.trim() ?? '';
         if (!text) {
@@ -167,7 +219,7 @@ export class DiagramScope {
         element.style.cursor = 'pointer';
         element.addEventListener('click', () => {
           if (!moved) {
-            select(text);
+            goTo(text);
           }
         });
       }
@@ -175,9 +227,130 @@ export class DiagramScope {
       for (const label of labels) {
         const button = document.createElement('button');
         button.textContent = label;
-        button.addEventListener('click', () => select(label));
+        button.addEventListener('click', () => goTo(label));
         index.append(button);
       }
+      const steps = sequenceSteps(diagram.source);
+      const arrows = [...svg.querySelectorAll<SVGElement>('.messageLine0,.messageLine1')];
+      const messages = [...svg.querySelectorAll<SVGElement>('.messageText')];
+      const actors = [...svg.querySelectorAll<SVGElement>('text.actor, .actor text')];
+      const toolbar = required(host.querySelector('.graph-toolbar'));
+      const clear = () => {
+        svg.querySelectorAll('.edge-lit,.actor-lit').forEach((n) => {
+          n.classList.remove('edge-lit', 'actor-lit');
+        });
+        svg.classList.remove('stepping');
+      };
+      let stepAt: ((i: number) => void) | undefined;
+      if (
+        steps.length &&
+        steps.length === messages.length &&
+        steps.every((st) => doc.rows.some((row) => row.id === st.edge))
+      ) {
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'step-toggle';
+        toggle.textContent = '分步讲解';
+        toolbar.prepend(toggle);
+        const panel = document.createElement('div');
+        panel.className = 'step-panel';
+        panel.hidden = true;
+        panel.innerHTML = `<div class="step-progress"><button data-dir="-1" aria-label="上一步">←</button><span></span><button data-dir="1" aria-label="下一步">→</button><progress max="${steps.length}"></progress></div><div class="step-detail" aria-live="polite"></div><button class="step-proof"></button>`;
+        toolbar.after(panel);
+        const prev = required(panel.querySelector<HTMLButtonElement>('[data-dir="-1"]'));
+        const next = required(panel.querySelector<HTMLButtonElement>('[data-dir="1"]'));
+        const proof = required(panel.querySelector<HTMLButtonElement>('.step-proof'));
+        let current = 0;
+        const change = (index: number) => {
+          current = Math.min(Math.max(index, 0), steps.length - 1);
+          const st = steps[current];
+          const row = doc.rows.find((r) => r.id === st.edge);
+          panel.hidden = false;
+          toggle.textContent = '收起讲解';
+          toggle.setAttribute('aria-expanded', 'true');
+          required(panel.querySelector('span')).textContent = `${current + 1} / ${steps.length}`;
+          required(panel.querySelector('progress')).value = current + 1;
+          prev.disabled = current === 0;
+          next.disabled = current === steps.length - 1;
+          required(panel.querySelector('.step-detail')).innerHTML =
+            `<div class="exchange"><span>${escapeHtml(st.from)}</span><strong>${escapeHtml(st.action)}</strong><span>${escapeHtml(st.to)}</span></div><p>${escapeHtml(row?.claim.split('装配：')[0] ?? '')}</p>`;
+          proof.textContent = `核对证据 · ${st.edge} ↗`;
+          proof.onclick = () => goTo(st.edge);
+          clear();
+          svg.classList.add('stepping');
+          messages[current].classList.add('edge-lit');
+          arrows[current]?.classList.add('edge-lit');
+          actors
+            .filter((n) => [st.from, st.to].includes(n.textContent?.trim() ?? ''))
+            .forEach((n) => {
+              n.classList.add('actor-lit');
+            });
+        };
+        stepAt = change;
+        prev.onclick = () => change(current - 1);
+        next.onclick = () => change(current + 1);
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.onclick = () => {
+          if (panel.hidden) {
+            change(current);
+            if (!document.fullscreenElement) {
+              host.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+          } else {
+            panel.hidden = true;
+            clear();
+            toggle.textContent = '分步讲解';
+            toggle.setAttribute('aria-expanded', 'false');
+          }
+        };
+        host.addEventListener('keydown', (e) => {
+          if (!panel.hidden && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            e.preventDefault();
+            change(current + (e.key === 'ArrowRight' ? 1 : -1));
+          }
+        });
+        if (matchMedia('(max-width:700px)').matches) {
+          change(0);
+        }
+      }
+      host.addEventListener('atlas-focus', (event) => {
+        const id = (event as CustomEvent<string>).detail;
+        x = 0;
+        y = 0;
+        scale = 1;
+        apply();
+        clear();
+        const i = steps.findIndex((st) => st.edge === id);
+        if (stepAt && i >= 0) {
+          stepAt(i);
+          return;
+        }
+        const labels = [...svg.querySelectorAll<SVGElement>('.edgeLabel,.messageText')];
+        const index = labels.findIndex((el) => el.textContent?.includes(id));
+        if (index >= 0) {
+          labels[index].classList.add('edge-lit');
+          svg
+            .querySelectorAll('.flowchart-link,.transition,.messageLine0,.messageLine1')
+            [index]?.classList.add('edge-lit');
+        }
+      });
+      // 让窄屏也能逐条阅读真实关系。基于同页 E 编号生成，避免误把 AST 边当调用。
+      const details = document.createElement('details');
+      details.className = 'edge-list';
+      details.open = !steps.length && matchMedia('(max-width:700px)').matches;
+      details.innerHTML = '<summary>逐条阅读图中关系</summary>';
+      for (const id of host.dataset.edges.split(' ')) {
+        const row = doc.rows.find((r) => r.id === id);
+        if (!row) {
+          continue;
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.innerHTML = `<span>${escapeHtml(id)}</span>${escapeHtml(row.claim.split('装配：')[0])}`;
+        btn.onclick = () => goTo(id);
+        details.append(btn);
+      }
+      host.querySelector('.graph-source')?.before(details);
       this.disposers.push(() => {
         host.replaceChildren();
       });

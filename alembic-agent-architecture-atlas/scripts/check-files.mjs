@@ -20,6 +20,8 @@ const rootFiles = [
 ];
 const readerFiles = [
   'src/main.ts',
+  'src/guide.ts',
+  'src/home.ts',
   'src/loader.ts',
   'src/model.ts',
   'src/sections.ts',

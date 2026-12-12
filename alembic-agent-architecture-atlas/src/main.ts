@@ -4,6 +4,8 @@ import rawBootstrap from '../evidence/live/bootstrap.json';
 import { docRoute, embeddedEvidenceKey } from '../scripts/relations.mjs';
 import { renderInputKey } from '../scripts/render-contract.mjs';
 import { DiagramScope, verifyDiagrams } from './diagrams';
+import { comparisons, route as learningRoute, sequenceSteps } from './guide';
+import { icon, overview, showDecision } from './home';
 import { AtlasAssetLoader, digestText, LatestSelection } from './loader';
 import {
   type AtlasDocument,
@@ -112,9 +114,60 @@ async function navigate() {
 }
 let verification: AbortController | null = null;
 
+// 阅读偏好只写当前浏览器，私密窗口禁止存储时仍能在本页使用。
+const cache = new Map<string, string>();
+function pref(key: string) {
+  if (cache.has(key)) {
+    return cache.get(key);
+  }
+  try {
+    return localStorage.getItem(`alembic-atlas:${key}`);
+  } catch {
+    return null;
+  }
+}
+function save(key: string, value: string) {
+  cache.set(key, value);
+  try {
+    localStorage.setItem(`alembic-atlas:${key}`, value);
+  } catch {
+    toast('本次偏好只保留到关闭页面');
+  }
+}
+function starred() {
+  try {
+    const ids: unknown = JSON.parse(pref('favorites') ?? '[]');
+    return new Set<string>(Array.isArray(ids) ? ids.filter((v) => typeof v === 'string') : []);
+  } catch {
+    return new Set<string>();
+  }
+}
+function bookmark(doc: AtlasDocument) {
+  const button = document.createElement('button');
+  button.className = 'bookmark';
+  const draw = () => {
+    const on = starred().has(doc.id);
+    button.innerHTML = `${icon('star')}${on ? '已收藏' : '收藏'}`;
+    button.setAttribute('aria-pressed', String(on));
+  };
+  button.onclick = () => {
+    const ids = starred();
+    if (!ids.delete(doc.id)) {
+      ids.add(doc.id);
+    }
+    save('favorites', JSON.stringify([...ids]));
+    draw();
+  };
+  draw();
+  required(document.querySelector('.document-meta')).append(button);
+}
 function shell() {
+  app.classList.remove('on-home');
+  document.documentElement.dataset.theme = pref('theme') === 'dark' ? 'dark' : 'light';
+  document.documentElement.classList.toggle('focus-mode', pref('focus') === 'true');
+
   const current = catalog.current?.id ?? '尚未封存';
-  app.innerHTML = `<a class="skip-link" href="#main-content">跳到正文</a><header class="topbar"><button id="nav-toggle" class="icon-button" aria-label="展开导航">☰</button><a class="brand" href="#/home"><span class="brand-mark">A<span>·</span></span><span>AlembicAgent<small>ARCHITECTURE ATLAS</small></span></a><button class="search-trigger" id="search-open"><span>搜索专题、文件或符号</span><kbd>⌘ K</kbd></button><div class="snapshot-switch"><span class="status-dot"></span><label for="snapshot">阅读版本</label><select id="snapshot"><option value="">当前采样 · ${date(catalog.checkedAt)}</option>${catalog.history.map((s) => `<option value="${h(s.id)}" ${snapshot?.id === s.id ? 'selected' : ''}>历史 · ${h(s.id)}</option>`).join('')}</select></div></header><div class="layout"><aside class="sidebar" id="sidebar"><div class="side-intro"><span class="eyebrow">代码怎样成为行为</span><p>从边界到回执，<br>每条关系都有出处。</p></div><nav aria-label="主要导航"><a class="nav-item" href="#/home"><span>⌂</span> 开始阅读</a><a class="nav-item" href="#/files"><span>⌘</span> 文件与依赖</a><a class="nav-item" href="#/scenarios"><span>↳</span> 从故障出发</a><a class="nav-item" href="#/health"><span>◎</span> 来源与维护</a><a class="nav-item" href="#/doc/01-public-api-and-hosts"><span>↗</span> 宿主接入路线</a><a class="nav-item" href="#/doc/00-diagram-standard"><span>↗</span> 图谱阅读规范</a><div class="nav-heading">13 个专题 <span>SOURCE MAPS</span></div>${topics()
+  app.innerHTML = `<a class="skip-link" href="#main-content">跳到正文</a><header class="topbar"><button id="nav-toggle" class="icon-button" aria-label="切换目录" title="切换目录">${icon('menu')}</button><a class="brand" href="#/home"><span class="brand-mark">${icon('map')}</span><span>AlembicAgent<small>ARCHITECTURE ATLAS</small></span></a><button class="search-trigger" id="search-open" aria-label="搜索专题、文件或符号"><span>搜索专题、文件或符号</span><kbd>⌘ K</kbd></button><div class="header-actions"><button id="favorites" title="我的收藏" aria-label="我的收藏">${icon('star')}</button><button id="theme" aria-label="切换明暗主题"></button></div><div class="snapshot-switch"><span class="status-dot"></span><label for="snapshot">阅读版本</label><select id="snapshot"><option value="">当前版本</option>${catalog.history.map((s) => `<option value="${h(s.id)}" ${snapshot?.id === s.id ? 'selected' : ''}>历史 · ${h(s.id)}</option>`).join('')}</select></div></header><div class="layout"><aside class="sidebar" id="sidebar"><div class="side-intro"><span class="eyebrow">阅读导航</span><p>AlembicAgent</p></div><nav aria-label="主要导航"><a class="nav-item" href="#/home"><span>⌂</span> 开始阅读</a><a class="nav-item" href="#/files"><span>⌘</span> 文件与依赖</a><a class="nav-item" href="#/scenarios"><span>↳</span> 从故障出发</a><a class="nav-item" href="#/health"><span>◎</span> 来源与维护</a><a class="nav-item" href="#/doc/01-public-api-and-hosts"><span>↗</span> 宿主接入路线</a><a class="nav-item" href="#/doc/00-diagram-standard"><span>↗</span> 图谱阅读规范</a><div class="nav-heading">${topics().length} 个专题 <span>SOURCE MAPS</span></div>${topics()
     .map((t) => {
       const doc = documents().find(
         (d) => d.metadata.topic === t.id && d.metadata.viewType === 'architecture',
@@ -124,9 +177,45 @@ function shell() {
     .join(
       '',
     )}</nav><div class="sidebar-footer"><span class="tiny-label">SOURCE BASELINE</span><code>${h((snapshot?.baselineCommit ?? catalog.git.commit).slice(0, 10))}</code><p>只读架构文档<br>最近封存：${h(current)}</p></div></aside><main id="main-content" tabindex="-1"></main><aside class="evidence-panel" id="evidence" aria-label="来源与证据"></aside></div><dialog id="search-dialog"><div class="dialog-top"><label for="search-input">搜索图谱</label><button id="search-close" aria-label="关闭搜索">✕</button></div><input id="search-input" type="search" placeholder="例如 AgentRuntime、取消、knowledge.submit" autocomplete="off"><div id="search-results" aria-live="polite"></div></dialog><dialog id="source-dialog"><div class="dialog-top"><strong>来源定位</strong><button id="source-close" aria-label="关闭来源">✕</button></div><div id="source-details"></div></dialog><div class="toast" id="toast" role="status"></div>`;
-  required(document.querySelector('#nav-toggle')).addEventListener('click', () =>
-    required(document.querySelector('#sidebar')).classList.toggle('is-open'),
-  );
+  const theme = required(document.querySelector<HTMLButtonElement>('#theme'));
+  const paintTheme = () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    theme.innerHTML = icon(dark ? 'sun' : 'moon');
+    theme.title = dark ? '浅色模式' : '深色模式';
+  };
+  paintTheme();
+  theme.onclick = () => {
+    const value = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = value;
+    save('theme', value);
+    paintTheme();
+  };
+  required(document.querySelector<HTMLButtonElement>('#favorites')).onclick = () => {
+    const saved = starred();
+    const available = documents().filter((d) => saved.has(d.id));
+    required(document.querySelector('#source-details')).innerHTML =
+      `<h2>我的收藏</h2>${available.length ? available.map((d) => `<a class="search-result" href="${docRoute(d.id)}">${h(d.metadata.title)}</a>`).join('') : '<p>当前版本还没有收藏。打开文档，选择标题上方的「收藏」。</p>'}`;
+    required(document.querySelector<HTMLDialogElement>('#source-dialog')).showModal();
+  };
+  const side = required(document.querySelector<HTMLElement>('#sidebar'));
+  const toggle = required(document.querySelector<HTMLButtonElement>('#nav-toggle'));
+  toggle.onclick = () => {
+    if (app.classList.contains('on-home') || matchMedia('(max-width:800px)').matches) {
+      side.classList.toggle('is-open');
+      return;
+    }
+    save('focus', String(document.documentElement.classList.toggle('focus-mode')));
+  };
+  app.onclick = (event) => {
+    if (event.target instanceof Element) {
+      if (!event.target.closest('#nav-toggle,#sidebar') || event.target.closest('#sidebar a')) {
+        side.classList.remove('is-open');
+      }
+      if (event.target.closest('dialog a')) {
+        document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+      }
+    }
+  };
   required(document.querySelector<HTMLSelectElement>('#snapshot')).addEventListener(
     'change',
     (event) => {
@@ -164,9 +253,14 @@ function toast(message: string) {
 function search() {
   const query = required(document.querySelector<HTMLInputElement>('#search-input')).value;
   const result = searchCatalog(documents(), inventory().files, query);
+  const key = query.trim().toUpperCase();
+  const resultRoute = (doc: AtlasDocument, section?: string) =>
+    doc.rows.some((r) => r.id === key)
+      ? docRoute(doc.id, undefined, key)
+      : docRoute(doc.id, section);
   const host = required(document.querySelector('#search-results'));
   host.innerHTML = query.trim()
-    ? `<p class="search-count">${result.totalDocuments} 篇文档 · ${result.totalFiles} 个文件；展示前 ${result.documents.length} 篇／${result.files.length} 个</p>${result.documents.length ? '<h3>专题与说明</h3>' : ''}${result.documents.map((d) => `<a class="search-result" href="${docRoute(d.id, d.section)}"><span>${h(d.metadata.title)}</span><small>${viewNames[d.metadata.viewType]} · ${snapshot ? '历史时点' : h(d.freshness)} · 专题 ${d.metadata.topic}</small><p>${h(d.snippet)}</p></a>`).join('')}${result.files.length ? '<h3>文件与符号</h3>' : ''}${result.files
+    ? `<p class="search-count">${result.totalDocuments} 篇文档 · ${result.totalFiles} 个文件；展示前 ${result.documents.length} 篇／${result.files.length} 个</p>${result.documents.length ? '<h3>专题与说明</h3>' : ''}${result.documents.map((d) => `<a class="search-result" href="${resultRoute(d, d.section)}"><span>${h(d.metadata.title)}</span><small>${viewNames[d.metadata.viewType]} · ${snapshot ? '历史时点' : h(d.freshness)} · 专题 ${d.metadata.topic}</small><p>${h(d.snippet)}</p></a>`).join('')}${result.files.length ? '<h3>文件与符号</h3>' : ''}${result.files
         .map(
           (f) =>
             `<a class="search-result file-result" href="#/files/${encodeURIComponent(f.path)}"><code>${h(f.path)}</code><small>${
@@ -379,22 +473,16 @@ function healthPage(main: HTMLElement) {
 }
 
 function home(main: HTMLElement) {
-  const pilotState = pilotEvidence(selectedPilot(), catalog.pilotFreshness, Boolean(snapshot));
-  const all = documents(),
-    sourceCount = inventory().files.filter((f) => f.kind === 'source').length;
-  const readyTopics = topics().filter((t) => all.some((d) => d.metadata.topic === t.id));
-  const pilot = all.find((d) => d.id === '13-complete-sequence');
-  main.innerHTML = `<div class="breadcrumb">工程阅读室 <span>/</span> AlembicAgent</div><section class="hero"><div class="eyebrow"><span class="short-line"></span> FOLLOW THE EXECUTION</div><h1>读懂一次请求，<br>再读懂整个系统<span>。</span></h1><p class="hero-copy">从 Agent 的职责边界出发，沿真实调用走到工具回执。<br>把实现、依赖、失败分支和验证依据放在同一条阅读路线上。</p><div class="hero-actions"><a class="button primary" href="#/doc/${pilot?.id ?? '13-end-to-end-overview'}">开始阅读完整样板 <span>↗</span></a><a class="text-link" href="#/scenarios">按失败症状找路径 →</a><a class="text-link" href="#/files">按文件寻找实现 →</a></div><div class="stats"><div><strong>${String(readyTopics.length).padStart(2, '0')}</strong><span>架构专题</span></div><div><strong>${sourceCount}</strong><span>源码文件</span></div><div><strong>${all.flatMap((d) => d.diagrams).length}</strong><span>有据可查的图</span></div><div><strong>${String(pilotState.count).padStart(2, '0')}</strong><span>记录通过场景</span></div></div></section><section class="pilot-card"><div class="card-overline"><span>01 / FIRST WALKTHROUGH</span>${badge(pilotState.label, pilotState.tone)}</div><h2>一次请求到工具回执</h2><p>不在 handler 处结束：继续追踪信封、模型投影与最终结果。</p><div class="flow-strip"><span><b>01</b>Service<small>编译与装配</small></span><i>→</i><span><b>02</b>Runtime<small>循环与预算</small></span><i>→</i><span><b>03</b>Tool Router<small>准入与执行</small></span><i>→</i><span><b>04</b>Receipt<small>回程与状态</small></span></div><a href="#/doc/13-receipt-and-recovery">查看成功、拒绝、取消、超时与部分结果 <span>→</span></a></section><section class="topic-section"><div class="section-heading"><div><span class="eyebrow">EXPLORE BY QUESTION</span><h2>沿着问题进入架构</h2></div><span>${readyTopics.length} / 13 专题已编目</span></div><div class="topic-grid">${topics()
-    .map((t) => {
-      const doc = all.find(
-        (d) => d.metadata.topic === t.id && d.metadata.viewType === 'architecture',
-      );
-      return `<a class="topic-card ${doc ? '' : 'unavailable'}" href="#/doc/${doc?.id ?? `${t.slug}-overview`}"><span class="topic-number">${t.id}</span><h3>${h(t.title)}</h3><p>${h(t.question)}</p><span class="card-arrow">↗</span></a>`;
-    })
-    .join(
-      '',
-    )}</div></section><div class="bottom-note">文档事实以源码指纹为界，行为结论以执行回执为界。<a href="#/doc/00-diagram-standard">阅读与维护规范 ↗</a></div>`;
-  sideEvidence();
+  app.classList.add('on-home');
+  const all = documents();
+  overview(
+    main,
+    all,
+    topics(),
+    comparisons(all),
+    inventory().files.filter((f) => f.kind === 'source').length,
+    all[0]?.metadata.baselineCommit ?? catalog.git.commit,
+  );
 }
 function markdown(body: string) {
   return DOMPurify.sanitize(marked.parse(body, { async: false, gfm: true }) as string);
@@ -419,6 +507,27 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
   );
   main.innerHTML = `<div class="breadcrumb"><a href="#/home">架构图谱</a><span>/</span>${h(topics().find((t) => t.id === doc.metadata.topic)?.title ?? '阅读指南')}</div><div class="document-meta">${badge(snapshot ? '历史阅读' : (truthNames[doc.metadata.truthKind] ?? doc.metadata.truthKind))}${badge(snapshot ? '历史时点' : doc.freshness === 'matched' ? '来源一致' : '来源待复核', doc.freshness === 'matched' && !snapshot ? 'good' : 'warning')}<span>${h(doc.metadata.reviewDepth)} · ${h(doc.metadata.verifiedAt)}</span></div><nav class="document-tabs" aria-label="专题视图">${siblings.map((d) => `<a class="${d.id === doc.id ? 'active' : ''}" href="#/doc/${d.id}">${h(d.metadata.viewType === 'guide' || siblings.filter((other) => other.metadata.viewType === d.metadata.viewType).length > 1 ? d.metadata.title : (viewNames[d.metadata.viewType] ?? d.metadata.title))}</a>`).join('')}</nav>${doc.errors.length ? `<div class="warning-panel"><strong>这份说明需要复核</strong><p>${doc.errors.map(h).join('<br>')}</p></div>` : ''}<article class="prose">${markdown(body)}</article><div class="bottom-note">来源和验证范围见右侧证据栏；窄屏位于正文下方。<a href="#/files">查看文件依赖 ↗</a></div>`;
   sideEvidence(doc);
+  bookmark(doc);
+  const all = documents();
+  const comparisonsHere = comparisons(all).filter((c) => c.doc === doc.id);
+  const currentIndex = learningRoute.findIndex(([id]) => id === doc.id);
+  const prose = required(main.querySelector<HTMLElement>('.prose'));
+  if (currentIndex !== -1) {
+    const bar = document.createElement('nav');
+    bar.className = 'learning-bar';
+    bar.setAttribute('aria-label', '入门阅读路线');
+    bar.innerHTML = learningRoute
+      .map(([id, title], i) =>
+        all.some((d) => d.id === id)
+          ? `<a href="${docRoute(id)}" class="${currentIndex === i ? 'here' : ''}">0${i + 1} ${h(title)}</a>`
+          : '',
+      )
+      .join('');
+    prose.before(bar);
+    if (doc.metadata.topic === '00') {
+      main.querySelector('.document-tabs')?.remove();
+    }
+  }
   main.querySelectorAll<HTMLAnchorElement>('.prose a').forEach((link) => {
     const href = link.getAttribute('href') ?? '';
     if (/^https?:/u.test(href)) {
@@ -433,7 +542,10 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
     const resolved = url.pathname.slice(1);
     const target = documents().find((d) => d.path === resolved);
     if (target) {
-      link.href = docRoute(target.id, decodeURIComponent(url.hash.slice(1)) || undefined);
+      const fragment = decodeURIComponent(url.hash.slice(1));
+      link.href = fragment.startsWith('evidence-E-')
+        ? docRoute(target.id, undefined, fragment.slice(9))
+        : docRoute(target.id, fragment || undefined);
     } else if (resolved === 'evidence/pilot.json') {
       link.href = '#';
       link.addEventListener('click', (event) => {
@@ -469,6 +581,25 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
     heading.id = headingIds[index];
   });
   fillToc(doc);
+  for (const item of comparisonsHere) {
+    const heading = document.getElementById(item.id);
+    const table = heading?.nextElementSibling;
+    if (!heading || !(table instanceof HTMLTableElement)) {
+      continue;
+    }
+    const card = document.createElement('div');
+    card.className = 'decision';
+    showDecision(card, item);
+    table.replaceWith(card);
+  }
+  if (comparisonsHere.length) {
+    const links = document.createElement('div');
+    links.className = 'case-links';
+    links.innerHTML = comparisonsHere
+      .map((c) => `<a href="${docRoute(doc.id, c.id)}">对照 · ${h(c.question)} ↘</a>`)
+      .join('');
+    prose.querySelector('blockquote')?.after(links);
+  }
   main.querySelectorAll<HTMLElement>('.prose code').forEach((code) => {
     if (code.closest('pre')) {
       return;
@@ -502,7 +633,20 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
       const button = document.createElement('button');
       button.className = 'edge-ref';
       button.textContent = id;
-      button.addEventListener('click', () => selectGraph(id));
+      button.disabled = true;
+      button.title = '定位到图中的这条边';
+      button.addEventListener('click', () => {
+        const graph = [...main.querySelectorAll<HTMLElement>('.diagram-host')].find((g) =>
+          g.dataset.edges?.split(' ').includes(id),
+        );
+        if (!graph) {
+          toast('图形尚未就绪');
+          return;
+        }
+        graph.dispatchEvent(new CustomEvent('atlas-focus', { detail: id }));
+        graph.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        sideEvidence(doc, id);
+      });
       row.cells[0].replaceChildren(button);
     }
   });
@@ -512,13 +656,17 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
     host.innerHTML = '<p class="empty">正在排布图形…</p>';
     const diagram = doc.diagrams[index];
     if (diagram) {
-      return scope.mermaid(host, diagram, selectGraph);
+      return scope.mermaid(host, diagram, selectGraph, doc);
     }
     return Promise.resolve();
   });
   const currentScope = scope;
   void Promise.allSettled(rendered).then(() => {
     if (scope === currentScope) {
+      // 页面可能先出现证据行。等 SVG 与事件处理器装配好，避免首次点击被丢弃。
+      main.querySelectorAll<HTMLButtonElement>('.edge-ref').forEach((button) => {
+        button.disabled = false;
+      });
       locateRoute();
     }
   });
@@ -541,6 +689,29 @@ function selectGraph(label: string) {
     } else {
       toast('当前页没有对应证据行');
     }
+    return;
+  }
+  // 新图用角色名。由相邻术语表查到同一版本的实现，歧义时展示候选。
+  for (const row of document.querySelectorAll<HTMLTableRowElement>('.prose tr')) {
+    if (row.cells[0]?.textContent?.trim() !== label) {
+      continue;
+    }
+    const ref = row.cells[1]?.querySelector<HTMLElement>('[data-source]')?.dataset.source;
+    if (ref) {
+      showSource(ref);
+      return;
+    }
+  }
+  // 时序图中的参与者可以跨多个实现，例如同一列的运行时与模型端口。
+  const contacts =
+    activeDocument?.diagrams
+      .flatMap((d) => sequenceSteps(d.source))
+      .filter((st) => st.from === label || st.to === label) ?? [];
+  if (contacts.length && activeDocument) {
+    const selected = activeDocument;
+    const panel = required(document.querySelector('#source-details'));
+    panel.innerHTML = `<h2>${h(label)}</h2><p>选择一次交接，查看对应的调用双方与断言。</p>${contacts.map((st) => `<a class="search-result" href="${docRoute(selected.id, undefined, st.edge)}"><strong>${h(st.action)}</strong><small>${h(st.edge)}</small><p>${h(selected.rows.find((r) => r.id === st.edge)?.code.replaceAll(String.fromCharCode(96), '') ?? '')}</p></a>`).join('')}`;
+    required(document.querySelector<HTMLDialogElement>('#source-dialog')).showModal();
     return;
   }
   const basename = label.split(' · ')[0];
@@ -882,7 +1053,7 @@ function render() {
     sideEvidence();
   }
   document.querySelectorAll<HTMLAnchorElement>('.sidebar a').forEach((a) => {
-    if (a.hash === location.hash) {
+    if (a.hash === (location.hash.split('?')[0] || '#/home')) {
       a.classList.add('active');
     }
   });
@@ -896,10 +1067,29 @@ window.addEventListener('hashchange', () => {
   void navigate();
 });
 window.addEventListener('popstate', () => {
-  void navigate();
+  // hashchange 已经处理文档导航。只有切换快照、哈希不变时需要单独处理。
+  const selected = new URL(location.href).searchParams.get('snapshot');
+  if ((snapshot?.id ?? null) !== selected) {
+    void navigate();
+  }
 });
 window.addEventListener('keydown', (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+  if (event.key === 'Escape') {
+    document.querySelector('#sidebar')?.classList.remove('is-open');
+    const expanded = document.querySelector('.diagram-host.expanded');
+    expanded?.classList.remove('expanded');
+    const full = expanded?.querySelector('button[data-zoom="full"]');
+    if (full) {
+      full.textContent = '全屏';
+    }
+  }
+  if (
+    event.target instanceof Element &&
+    event.target.closest('input,select,textarea,[contenteditable],dialog')
+  ) {
+    return;
+  }
+  if (event.key === '/' || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) {
     event.preventDefault();
     document.querySelector<HTMLDialogElement>('#search-dialog')?.showModal();
     document.querySelector<HTMLInputElement>('#search-input')?.focus();

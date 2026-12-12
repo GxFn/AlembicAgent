@@ -172,3 +172,70 @@ it('duplicate subheadings resolve under their own parent and diagnostic undersco
   expect(found.section).toBe(sections[3].id);
   expect(found.snippet).toContain('TOOL_HOST_EXECUTION_FAILED');
 });
+
+describe('分步阅读与情境对照', () => {
+  it('keeps the two actors and an exact edge, including self replies', async () => {
+    const { sequenceSteps } = await import('../src/guide');
+    const diagram =
+      'sequenceDiagram\n participant a as 请求方\n participant b as 接收方\n a->>b: E-S-01 提问\n b-->>b: E-S-02 保存';
+    expect(sequenceSteps(diagram)).toEqual([
+      { from: '请求方', to: '接收方', edge: 'E-S-01', action: '提问' },
+      { from: '接收方', to: '接收方', edge: 'E-S-02', action: '保存' },
+    ]);
+    expect(sequenceSteps(diagram.replace('E-S-02', 'unknown'))).toEqual([]);
+    expect(sequenceSteps(diagram.replace('a->>b', 'x->>b'))).toEqual([]);
+  });
+  it('never borrows an edge from a different page, snapshot or unsupported table', async () => {
+    const { comparisons } = await import('../src/guide');
+    const doc = {
+      id: 'trial',
+      path: 'maps/trial.md',
+      metadata: { topic: '01' },
+      body: '## 情境对照 · 能继续吗？\n\n| 条件 | 结果 | 解释 | 依据 |\n| --- | --- | --- | --- |\n| 允许 | 继续 | 已检查 | [E-U-01](trial.md#evidence-E-U-01) |\n| 拒绝 | 停止 | 未开始 | [E-U-02](trial.md#evidence-E-U-02) |',
+      rows: [{ id: 'E-U-01' }, { id: 'E-U-02' }],
+    } as AtlasDocument;
+    expect(comparisons([doc])[0].choices).toHaveLength(2);
+    expect(comparisons([{ ...doc, rows: doc.rows.slice(0, 1) }])).toEqual([]);
+    expect(comparisons([{ ...doc, body: doc.body.replace('trial.md', 'alien.md') }])).toEqual([]);
+    expect(comparisons([])).toEqual([]);
+  });
+  it('binds every walkthrough and decision to the current maps', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { comparisons, sequenceSteps } = await import('../src/guide');
+    const { atlasRoot, walk, documentParts, diagrams, evidenceRows } = await import(
+      '../scripts/atlas-lib.mjs'
+    );
+    const data = {
+      documents: walk(atlasRoot, 'maps')
+        .filter((name: string) => name.endsWith('.md'))
+        .map((path: string) => {
+          const { body, metadata } = documentParts(readFileSync(path, 'utf8'));
+          return {
+            path,
+            id: metadata.diagramId,
+            body,
+            metadata,
+            diagrams: diagrams(body, metadata.diagramId),
+            rows: evidenceRows(body),
+          };
+        }) as AtlasDocument[],
+    };
+    const cases = comparisons(data.documents);
+    expect(cases).toHaveLength(19);
+    expect(new Set(cases.map((item) => item.topic)).size).toBe(13);
+    expect(cases.flatMap((item) => item.choices)).toHaveLength(40);
+    const steps = data.documents.flatMap((doc) =>
+      doc.diagrams
+        .filter((g) => g.source.startsWith('sequenceDiagram'))
+        .flatMap((g) => {
+          const steps = sequenceSteps(g.source);
+          expect(steps.length).toBeGreaterThan(0);
+          for (const step of steps) {
+            expect(doc.rows.find((r) => r.id === step.edge)?.claim).toBeTruthy();
+          }
+          return steps;
+        }),
+    );
+    expect(steps).toHaveLength(57);
+  });
+});
