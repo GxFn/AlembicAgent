@@ -4,10 +4,10 @@ diagramId: 05-tool-contracts-calls
 topic: "05"
 title: 工具契约与目录 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/profiles/presets/index.ts
@@ -33,7 +33,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:b252c82efc16b3ed6533eb2beea1350b742e66b3331693b4535b0c6a41e3ddb9
+sourceFingerprint: sha256:9bc1aec91523548408858649fa3516b39269c2f6b77f3de2bf7288ad89e9a23f
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -43,17 +43,17 @@ generatedBy: mixed
 
 # 工具契约与目录 · 真实调用
 
-工具合同集中在 kernel，runtime registry 持有动作 schema 与 handler。RuntimeCapabilityCatalog 将阶段选择与宿主稀疏 availability 求交；ToolRouterAdapter 先预检再分配 context，ToolRouter 在获得并发 slot 后重检。目录投影不执行工具，manifest 元数据也不是通用执行器。
+先从可见说明追到允许的动作集合，再沿真实请求看参数校验与排队后复查。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。测试表记录已定位的精确声明和断言边界；实际执行、展开后的参数化用例身份及当前输入一致性见页面证据。
 
-## 调用接缝 1
+## 交接 · schemaQuery · queryToolSchemas、RuntimeCapabilityCatalog · querySchemas
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · schemaQuery · queryToolSchemas、RuntimeCapabilityCatalog · querySchemas
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["schemaQuery.ts · queryToolSchemas"]
   n1["RuntimeCapabilityCatalog.ts · querySchemas"]
@@ -85,11 +85,11 @@ flowchart TB
 | E-T05-C1-03 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` → `src/tools/runtime/registry.ts#projectRegistrySchemas` | `test/tool-schema-projection.test.ts#case:projects%20action-level%20allowlists%20into%20provider-visible%20schemas`；knowledge schema 的 action 仅 submit，必需字段与 reasoning/content 保留；meta 仅 review。 | 对受限 view 生成 provider schema；单 action 展开参数，多 action 使用 envelope；同一结果携带 allowedTools。 |
 | E-T05-C1-04 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` → `src/tools/runtime/router.ts#ToolRouter.explain` | `test/tool-availability.test.ts#case:explains%20the%20same%20capability%20rejection%20as%20execute%20without%20allocating%20a%20context`；同一禁止的 graph.overview 在 explain/execute 中一致拒绝；create 与 getOverview 均零调用。 | parse 与 availability 后调用 explain；不允许时返回 admission failure，不调用 contextFactory.create。 |
 
-## 调用接缝 2
+## 交接 · runtime/router · explain、parameters · validateToolParameters
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · runtime/router · explain、parameters · validateToolParameters
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["runtime/router.ts · explain"]
   n1["parameters.ts · validateToolParameters"]

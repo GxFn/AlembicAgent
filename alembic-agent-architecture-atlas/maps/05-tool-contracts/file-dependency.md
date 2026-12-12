@@ -4,10 +4,10 @@ diagramId: 05-tool-contracts-imports
 topic: "05"
 title: 工具契约与目录 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/tools/catalog/schemaQuery.ts
@@ -23,7 +23,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:33c05bf0cf0652d43a1e113e5c9819107d81774f20fc05a75b6f00fd4e7b2ea1
+sourceFingerprint: sha256:7933c062f9aa8c0798acfea88569ac1f854b626b6a8c1a0cedd189701d1e76e6
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -33,15 +33,15 @@ generatedBy: AST
 
 # 工具契约与目录 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md)
+契约、静态注册表和运行时目录各自被谁引用，决定扩展工具时哪些声明必须一起核对。
 
 选取本专题入口的最多8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · schemaQuery、toolSelection
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · schemaQuery、toolSelection
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["schemaQuery.ts"]
   n1["toolSelection.ts"]
@@ -73,11 +73,11 @@ flowchart TB
 | E-T05-D1-03 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts` → `src/tools/runtime/registry.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../registry.js；第 22 行，kind=import，typeOnly=false。只证明结构关系。 |
 | E-T05-D1-04 | `src/tools/runtime/adapter/ToolRouterAdapter.ts` → `src/tools/kernel/result.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 #tools/kernel/result.js；第 26 行，kind=import，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · ToolRouterAdapter、router
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · ToolRouterAdapter、router
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["ToolRouterAdapter.ts"]
   n1["router.ts"]

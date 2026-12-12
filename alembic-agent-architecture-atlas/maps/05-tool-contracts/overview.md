@@ -4,10 +4,10 @@ diagramId: 05-tool-contracts-overview
 topic: "05"
 title: 工具契约与目录 · 职责
 viewType: architecture
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/tools/catalog/CapabilityCatalog.ts
@@ -38,7 +38,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:d50c54e9b9ad0f490c41d14c2ba907a367cef787ef2b255c07ee29efb0ea3c40
+sourceFingerprint: sha256:882c49c6d1818147e4d070ce7a2a855862583c389ed3130159df22d4baf754ce
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -48,40 +48,42 @@ generatedBy: mixed
 
 # 05 · 工具契约与目录
 
-> 模型看见哪些工具，选择集如何变成可执行权限，公开回执如何保持语义？
+> 模型看到了工具，为什么执行时还会被拒绝？
 
-工具合同集中在 kernel，runtime registry 持有动作 schema 与 handler。RuntimeCapabilityCatalog 将阶段选择与宿主稀疏 availability 求交；ToolRouterAdapter 先预检再分配 context，ToolRouter 在获得并发 slot 后重检。目录投影不执行工具，manifest 元数据也不是通用执行器。
+每轮先从能力声明和宿主可用性生成模型可见的工具说明。模型提交动作时，适配器重新核对权限、动作和参数。获得调度位置后，还要依据当时的宿主状态检查。
 
-[真实调用](call-flow.md) · [直接依赖](file-dependency.md) · [阅读规范](../00-diagram-standard.md)
+这段时间差很重要。工具排队时宿主可能撤回授权。拒绝发生在处理器之前时，可以确认没有开始写入。执行之后的异常则要看真实回执。
 
-## 职责与主要接缝
+[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+
+## 工具展示与执行准入
 
 ```mermaid
-flowchart TB
-  accTitle: 职责与主要接缝
-  accDescr: 本图按文件聚合已核对的委托关系，不代表部署拓扑或完整调用顺序。
-  n0["schemaQuery.ts"]
-  n1["RuntimeCapabilityCatalog.ts"]
-  n2["selection.ts"]
-  n3["registry.ts"]
-  n4["ToolRouterAdapter.ts"]
-  n5["router.ts"]
-  n0 -->|"E-T05-A-01 查询当前目录"| n1
-  n1 -->|"E-T05-A-02 合成受限注册表"| n2
-  n1 -->|"E-T05-A-03 投影模型 schema"| n3
-  n4 -->|"E-T05-A-04 先准入再分配上下文"| n5
+flowchart LR
+  accTitle: 模型看到了工具，为什么执行时还会被拒绝？
+  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+  n0["运行时查询"]
+  n1["能力目录"]
+  n2["筛选注册动作"]
+  n3["生成工具说明"]
+  n4["路由适配器"]
+  n5["检查准入"]
+  n0 -->|"E-T05-A-01 查询可用动作"| n1
+  n1 -->|"E-T05-A-02 收窄范围"| n2
+  n1 -->|"E-T05-A-03 生成说明"| n3
+  n4 -->|"E-T05-A-04 执行前复查"| n5
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 职责 | 对应实现或端口 |
 | --- | --- |
-| schemaQuery.ts | `src/tools/catalog/schemaQuery.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| RuntimeCapabilityCatalog.ts | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| selection.ts | `src/tools/runtime/selection.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| registry.ts | `src/tools/runtime/registry.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| ToolRouterAdapter.ts | `src/tools/runtime/adapter/ToolRouterAdapter.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| router.ts | `src/tools/runtime/router.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
+| 运行时查询 | `src/tools/catalog/schemaQuery.ts#queryToolSchemas` |
+| 能力目录 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` |
+| 筛选注册动作 | `src/tools/runtime/selection.ts#createToolRegistryView` |
+| 生成工具说明 | `src/tools/runtime/registry.ts#projectRegistrySchemas` |
+| 路由适配器 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` |
+| 检查准入 | `src/tools/runtime/router.ts#ToolRouter.explain` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -89,6 +91,20 @@ flowchart TB
 | E-T05-A-02 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` → `src/tools/runtime/selection.ts#createToolRegistryView` | `test/tool-schema-projection.test.ts#case:returns%20one%20effective%20action%20set%20and%20narrows%20available%20management%20branches`；断言 graph 被移除，knowledge.manage 只广告 update，原 registry 仍含 publish，allowedTools 冻结。 | 传入 TOOL_REGISTRY、query.selection 与规范 availability，返回只包含有效动作/operation 的视图。 |
 | E-T05-A-03 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` → `src/tools/runtime/registry.ts#projectRegistrySchemas` | `test/tool-schema-projection.test.ts#case:projects%20action-level%20allowlists%20into%20provider-visible%20schemas`；knowledge schema 的 action 仅 submit，必需字段与 reasoning/content 保留；meta 仅 review。 | 对受限 view 生成 provider schema；单 action 展开参数，多 action 使用 envelope；同一结果携带 allowedTools。 |
 | E-T05-A-04 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` → `src/tools/runtime/router.ts#ToolRouter.explain` | `test/tool-availability.test.ts#case:explains%20the%20same%20capability%20rejection%20as%20execute%20without%20allocating%20a%20context`；同一禁止的 graph.overview 在 explain/execute 中一致拒绝；create 与 getOverview 均零调用。 | parse 与 availability 后调用 explain；不允许时返回 admission failure，不调用 contextFactory.create。 |
+
+## 情境对照 · 工具选择为空，权限有多大？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 没有额外限制 | 保留已注册范围 | 仍然要按能力和宿主可用性筛选。 | [E-T05-C1-02](call-flow.md#evidence-E-T05-C1-02) |
+| 明确给出空集合 | 不展示工具 | 显式空集合表达禁用，不能回退到全量动作。 | [E-T05-C1-03](call-flow.md#evidence-E-T05-C1-03) |
+
+## 情境对照 · 模型已拿到工具说明，权限还能变吗？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 请求到达前已撤权 | 拒绝分配上下文 | 适配器先用当前授权检查动作。 | [E-T05-C1-04](call-flow.md#evidence-E-T05-C1-04) |
+| 排队期间撤权 | 处理器不会开工 | 获得执行机会后重新检查，不沿用入队时的许可。 | [E-FULLT-01](../06-tool-execution/full-source-review.md#evidence-E-FULLT-01) |
 
 ## 输入、输出与副作用
 
@@ -145,3 +161,7 @@ System类和system_interaction已退役；CapabilityRegistry私有按名表不�
 - code.outline只认outlineFile；astAnalyzer字段目前为类型兼容保留，但执行与availability都不读取。依据 `src/tools/runtime/handlers/code.ts#buildAstOutline` 与 `test/code-outline-port.test.ts#case:no%20longer%20serves%20the%20retired%20astAnalyzer%20duck%20type`。
 - ToolRuntimeCallContext中的旧diagnostics/policyValidator/sessionToolCalls/currentRound/validator/fileCache/dataRoot/logger已删除。调用诊断由runtimeBridge直接记录；顶层ToolCallContext.dataRoot和ToolPolicyValidator/Decision类型仍保留，不把类型存在当运行门禁。
 - knowledge.prime不再读knowledgeRepo；detail/manage各自回落与prime的search-only分支仍存在。依据 `src/tools/runtime/handlers/knowledge/queries.ts#handlePrime`、`test/tool-runtime-legacy-host-compat.test.ts#case:refuses%20prime%20on%20a%20knowledgeRepo-only%20host%20without%20reading%20the%20repository`、`test/tool-runtime-legacy-host-compat.test.ts#case:keeps%20the%20search-only%20fallback%20on%20its%20own%20diagnostic%20without%20a%20knowledgeRepo%20log`。局部退役不能扩大为所有兼容路径均已删除。
+
+## 接着读
+
+[一次工具调用，什么时候开始影响外部世界？](../06-tool-execution/overview.md)
