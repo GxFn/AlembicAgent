@@ -4,10 +4,10 @@ diagramId: 13-knowledge-production
 topic: "13"
 title: 分析发现到知识候选回执
 viewType: vertical-slice
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L4
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/coordination/AgentRunCoordinator.ts
@@ -48,7 +48,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:352d859086ce760efe3aa555c66cf3c03fdc1172028175fa3fd5b1fa3260ba94
+sourceFingerprint: sha256:ef43a6ecf14e486957b249ee3bd1a7658c2018bf13fee6307f4e124e6f204c93
 testEvidence: anchored
 externalContracts:
   - Core 仅以公开包合同或宿主注入端口出现；此页不复制、审阅或验收 Core 内部实现。
@@ -57,6 +57,8 @@ generatedBy: mixed
 ---
 
 # 从分析发现到知识候选回执
+
+这次把任务换成模块知识挖掘。第一张图从分组走到有来源的发现，第二张图从评估走到候选交付。选择分步讲解，分别找出“引用成立”“已创建”“可使用”的时点。
 
 在正确注入的普通 module-mining 路径下，Agent 具备真实 analyze→工具读取→证据台账→结构化发现→质量门→producer→knowledge.submit→Core 生产端口→回执投影组合链。本轮实际运行的 mining-e2e 只证明脚本化模型和内存写口条件下的 wiring/接地/状态行为，不证明真实 LLM 发现质量、生产数据库落库、ready 或发布。
 

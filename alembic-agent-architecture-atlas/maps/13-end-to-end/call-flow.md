@@ -4,10 +4,10 @@ diagramId: 13-end-to-end-calls
 topic: "13"
 title: 一次请求到工具回执 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L4
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/profiles/presets/index.ts
@@ -28,7 +28,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:7a48bdebeb5c7ae17b338639e0c8f4c7ddd909af95e33137cc8bc45101b1d7b3
+sourceFingerprint: sha256:340e5b2f561fa8fec59da65964b7531cf0bb4ae82aaf5c5be49513a0da2d6357
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -38,17 +38,17 @@ generatedBy: mixed
 
 # 一次请求到工具回执 · 真实调用
 
-这条样板以真实 AgentService、Compiler、Builder、SingleStrategy、Runtime、ToolExecutionPipeline、Adapter、Router 与 code.read 串起一个回合。脚本化模型先请求读文件，再接收真实回执，最后生成回复。宿主上下文和临时文件由 fixture 提供；没有真实网络或知识持久化。
+沿代码从收到问题读到处理器，再打开完整时序追踪回程。第二轮请求是否携带对应的工具消息，是这个样板的关键断言。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。测试表区分精确断言与执行状态；是否运行及其输入指纹见页面证据。
 
-## 调用接缝 1
+## 交接 · service/AgentService · prepareRuntime、AgentRuntimeBuilder · build
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · service/AgentService · prepareRuntime、AgentRuntimeBuilder · build
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["service/AgentService.ts · prepareRuntime"]
   n1["AgentRuntimeBuilder.ts · build"]
@@ -82,11 +82,11 @@ flowchart TB
 | E-T13-C1-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` → `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` | `test/agent-lifecycle.test.ts#case:permits%20the%20first%20model%20call%20when%20the%20iteration%20budget%20is%20one`；harness使用真实Runtime+SingleStrategy，Builder为返回该runtime的替身，provider chat为vi.fn返回done；maxIterations=1，断言Service status=success、reply=done且provider只调用一次。断言已定位，实际执行见页面证据。 | runOperation中调用this.strategy.execute。此边只适用于preset解析为Single或显式注入Single；Pipeline走PipelineStrategy；跨模块／维度协调由Service进入Coordinator并创建独立child Runtime，当前没有FanOutStrategy。 装配：`src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` 绑定 strategy=preset.strategyInstance；`src/agent/profiles/presets/index.ts#resolveStrategy` 将 single 解析为 SingleStrategy。 |
 | E-T13-C1-04 | `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.reactLoop` | `test/agent-lifecycle.test.ts#case:keeps%20confirmed%20tool%20receipts%20when%20cancellation%20interrupts%20a%20later%20model%20request`；第一次模型返回meta.tools调用，router spy返回observed:true成功信封；第二次模型挂起后runtime.abort，断言Service status=aborted仍保留meta回执/envelope.ok=true，router仅调用一次。真实Runtime/Single/Pipeline，Builder与Router为替身；不证明外部写入已回滚。断言已定位，实际执行见页面证据。 | Single把prompt/history/context/options交给reactLoop；provider有tool calls进入#processToolCalls，纯文本进入#processTextResponse。 |
 
-## 调用接缝 2
+## 交接 · AgentRuntime · processToolCalls、ToolExecutionPipeline · execute
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · AgentRuntime · processToolCalls、ToolExecutionPipeline · execute
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["AgentRuntime.ts · processToolCalls"]
   n1["ToolExecutionPipeline.ts · execute"]

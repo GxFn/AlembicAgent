@@ -4,10 +4,10 @@ diagramId: 13-end-to-end-overview
 topic: "13"
 title: 一次请求到工具回执 · 职责
 viewType: architecture
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L4
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/AgentRuntime.ts
@@ -30,7 +30,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:72ad0675bd2c1d0399bd5effd034b859bc9bc21ef766ccd2335902e38c260d46
+sourceFingerprint: sha256:c16c676f89e5437d8652fb9fbd2011535ba58946bb2aefdceee0318f9ba195ce
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -40,36 +40,40 @@ generatedBy: mixed
 
 # 13 · 一次请求到工具回执
 
-> 一次请求怎样到工具回执和最终结果；成功、阻断、取消与持久化怎样分别追溯？
+> 模型读完文件之后，结果怎样回到用户？
 
-这条样板以真实 AgentService、Compiler、Builder、SingleStrategy、Runtime、ToolExecutionPipeline、Adapter、Router 与 code.read 串起一个回合。脚本化模型先请求读文件，再接收真实回执，最后生成回复。宿主上下文和临时文件由 fixture 提供；没有真实网络或知识持久化。
+从一次受控的文件问答开始。第一轮模型提出读取请求，工具系统在临时项目中读取文件。返回内容按调用编号写入消息，第二轮模型才能基于这段观察生成回答。
 
-[真实调用](call-flow.md) · [直接依赖](file-dependency.md) · [阅读规范](../00-diagram-standard.md)
+回看结果时，从服务状态、工具状态和读取到的内容分别判断。即使只读到了部分文件，模型仍可能完成回答。样板覆盖六种结果，使用脚本模型，文件处理和回执回传走实际实现。
 
-## 职责与主要接缝
+[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+
+## 从服务进入第一轮对话
 
 ```mermaid
-flowchart TB
-  accTitle: 职责与主要接缝
-  accDescr: 本图按文件聚合已核对的委托关系，不代表部署拓扑或完整调用顺序。
-  n0["AgentService.ts"]
-  n1["AgentRuntimeBuilder.ts"]
-  n2["AgentRuntime.ts"]
-  n3["SingleStrategy.ts"]
-  n0 -->|"E-T13-A-01 Profile装配到Runtime"| n1
-  n0 -->|"E-T13-A-02 开启执行边界"| n2
-  n2 -->|"E-T13-A-03 调用已绑定Single策略"| n3
-  n3 -->|"E-T13-A-04 执行ReAct回合"| n2
+flowchart LR
+  accTitle: 模型读完文件之后，结果怎样回到用户？
+  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+  n0["服务入口"]
+  n1["装配运行时"]
+  n2["运行实例"]
+  n3["单次策略"]
+  n4["执行循环"]
+  n0 -->|"E-T13-A-01 创建实例"| n1
+  n0 -->|"E-T13-A-02 传入问题"| n2
+  n2 -->|"E-T13-A-03 分派任务"| n3
+  n3 -->|"E-T13-A-04 进入回合"| n4
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 职责 | 对应实现或端口 |
 | --- | --- |
-| AgentService.ts | `src/agent/service/AgentService.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| AgentRuntimeBuilder.ts | `src/agent/service/AgentRuntimeBuilder.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| AgentRuntime.ts | `src/agent/runtime/AgentRuntime.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| SingleStrategy.ts | `src/agent/strategies/SingleStrategy.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
+| 服务入口 | `src/agent/service/AgentService.ts#AgentService.prepareRuntime` |
+| 装配运行时 | `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` |
+| 运行实例 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` |
+| 单次策略 | `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` |
+| 执行循环 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.reactLoop` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -77,6 +81,20 @@ flowchart TB
 | E-T13-A-02 | `src/agent/service/AgentService.ts#AgentService.run` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` | `test/agent-lifecycle.test.ts#case:permits%20the%20first%20model%20call%20when%20the%20iteration%20budget%20is%20one`；harness使用真实Runtime+SingleStrategy，Builder为返回该runtime的替身，provider chat为vi.fn返回done；maxIterations=1，断言Service status=success、reply=done且provider只调用一次。断言已定位，实际执行见页面证据。 | Service已做preflight并扣除耗时，然后runtime.execute(message, buildRuntimeOptions(...))；execute创建resource run并委托策略。 |
 | E-T13-A-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` → `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` | `test/agent-lifecycle.test.ts#case:permits%20the%20first%20model%20call%20when%20the%20iteration%20budget%20is%20one`；harness使用真实Runtime+SingleStrategy，Builder为返回该runtime的替身，provider chat为vi.fn返回done；maxIterations=1，断言Service status=success、reply=done且provider只调用一次。断言已定位，实际执行见页面证据。 | runOperation中调用this.strategy.execute。此边只适用于preset解析为Single或显式注入Single；Pipeline走PipelineStrategy；跨模块／维度协调由Service进入Coordinator并创建独立child Runtime，当前没有FanOutStrategy。 装配：AgentRuntimeBuilder.build绑定strategy=preset.strategyInstance；resolveStrategy的single分支创建SingleStrategy。 |
 | E-T13-A-04 | `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.reactLoop` | `test/agent-lifecycle.test.ts#case:keeps%20confirmed%20tool%20receipts%20when%20cancellation%20interrupts%20a%20later%20model%20request`；第一次模型返回meta.tools调用，router spy返回observed:true成功信封；第二次模型挂起后runtime.abort，断言Service status=aborted仍保留meta回执/envelope.ok=true，router仅调用一次。真实Runtime/Single/Pipeline，Builder与Router为替身；不证明外部写入已回滚。断言已定位，实际执行见页面证据。 | Single把prompt/history/context/options交给reactLoop；provider有tool calls进入#processToolCalls，纯文本进入#processTextResponse。 |
+
+## 情境对照 · 工具回执何时才对模型有用？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 处理器刚返回 | 只确认取得工具结果 | 仍需转换为规范回执并写入历史。 | [E-SLICE-13](complete-sequence.md#evidence-E-SLICE-13) |
+| 下一轮模型请求发出 | 模型收到工具观察 | 按调用编号把工具消息放入下一次请求。 | [E-SLICE-16](complete-sequence.md#evidence-E-SLICE-16) |
+
+## 情境对照 · 只读到一部分文件，怎样判断成败？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 工具返回部分内容 | 检查工具状态 | 使用已读到的条目并保留失败项，不能声称全部成功。 | [E-T13-R1-01](receipt-and-recovery.md#evidence-E-T13-R1-01) |
+| 模型随后完成回答 | 再看运行状态 | 服务可报告成功，未读到的文件仍然缺失。 | [E-T13-R2-02](receipt-and-recovery.md#evidence-E-T13-R2-02) |
 
 ## 输入、输出与副作用
 
@@ -129,3 +147,7 @@ flowchart TB
 ## 下一条完整纵切
 
 [分析发现到知识候选回执](knowledge-production.md)扩展到普通insight四阶段，并把created、readiness、pipeline outcome和Service status分开解释。
+
+## 接着读
+
+[跟随一次完整的文件问答](complete-sequence.md)

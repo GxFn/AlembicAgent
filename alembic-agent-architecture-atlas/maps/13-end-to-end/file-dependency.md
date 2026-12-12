@@ -4,10 +4,10 @@ diagramId: 13-end-to-end-imports
 topic: "13"
 title: 一次请求到工具回执 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/AgentRuntime.ts
@@ -24,7 +24,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:a4e1682303c4cae57e391104da1d2a451e8be5124a5f7bfd16b8add7fd4ae78b
+sourceFingerprint: sha256:b7bf7e87dfa2c619f78123951dae81ac47be3da50bb4d00d3881d359366a11e0
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -34,15 +34,15 @@ generatedBy: AST
 
 # 一次请求到工具回执 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md)
+将时序中的参与者对应到源码文件。通过注入端口连接的步骤有时没有静态导入边，需回看样板的装配。
 
 选取本专题入口的最多8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · AgentRuntime、ToolExecutionPipeline
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · AgentRuntime、ToolExecutionPipeline
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["AgentRuntime.ts"]
   n1["ToolExecutionPipeline.ts"]
@@ -70,11 +70,11 @@ flowchart TB
 | E-T13-D1-03 | `src/agent/runtime/AgentRuntime.ts` → `src/agent/runtime/toolReceipt.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./toolReceipt.js；第 138 行，kind=import，typeOnly=false。只证明结构关系。 |
 | E-T13-D1-04 | `src/agent/runtime/ToolExecutionPipeline.ts` → `src/agent/runtime/toolPipeline/engine.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./toolPipeline/engine.js；第 16 行，kind=import，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · ToolExecutionPipeline、runtimeBridge
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · ToolExecutionPipeline、runtimeBridge
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["ToolExecutionPipeline.ts"]
   n1["runtimeBridge.ts"]

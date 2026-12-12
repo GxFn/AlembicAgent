@@ -4,10 +4,10 @@ diagramId: 13-receipt-and-recovery
 topic: "13"
 title: 回执回程与停止边界
 viewType: recovery
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L4
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/AgentRuntime.ts
@@ -22,7 +22,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:fb993eb997ad13cc3e40b4450172c6dfaf33bcf7cf8d9298138cc92068186968
+sourceFingerprint: sha256:9acd4383317a199f8b44a8ce0d981a6e2144251fa8a43b45ae5ddb6cac999afb
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -31,6 +31,8 @@ generatedBy: mixed
 ---
 
 # 回执回程与停止边界
+
+如果用户只收到一句简短的回复，可从回执往回查。工具有没有返回、回执有没有保存、模型实际看到了多少，以及整个运行以什么状态结束，分别由不同记录回答。
 
 [样板起点](overview.md) · [发起工具调用](call-flow.md)
 
@@ -66,9 +68,9 @@ flowchart TB
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
-| E-T13-R1-01 | `src/tools/runtime/router.ts#ToolRouter.execute` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.toEnvelope` | 未覆盖：对应样板在本页执行证据表单列；产品内部接缝还需源码语义审阅。 | handler ToolResult在Adapter转换为规范Envelope；status保留handler事实，JSON安全投影不伪造失败。 |
-| E-T13-R1-02 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall` → `src/agent/runtime/toolPipeline/runtimeBridge.ts#recordExecutedEnvelope` | 未覆盖：对应样板在本页执行证据表单列；产品内部接缝还需源码语义审阅。 | 执行信封进入metadata，记录每调用诊断；structuredContent与text先做模型边界私有字段处理。 |
-| E-T13-R1-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/toolReceipt.ts#createToolReceipt` | 未覆盖：对应样板在本页执行证据表单列；产品内部接缝还需源码语义审阅。 | 成功回程和after失败回程都可保留已确认回执；普通回程同时push ctx.toolCalls及this.toolCallHistory。 |
+| E-T13-R1-01 | `src/tools/runtime/router.ts#ToolRouter.execute` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.toEnvelope` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:partial%3A%20one%20missing%20file%20preserves%20the%20successful%20read%20in%20a%20partial%20envelope`。批读中有一个文件缺失时信封标为 partial，保留另一份文件的内容。 | handler ToolResult在Adapter转换为规范Envelope；status保留handler事实，JSON安全投影不伪造失败。 |
+| E-T13-R1-02 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall` → `src/agent/runtime/toolPipeline/runtimeBridge.ts#recordExecutedEnvelope` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。间接证据。服务记录一份调用信封并保留不受信任文本标记，没有单独观测内部诊断写入。 | 执行信封进入metadata，记录每调用诊断；structuredContent与text先做模型边界私有字段处理。 |
+| E-T13-R1-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/toolReceipt.ts#createToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:cancel-after%3A%20confirmed%20receipt%20survives%20interruption%20before%20the%20next%20turn`。确认回执后中断，模型仅请求一次，工具的成功回执仍保留。 | 成功回程和after失败回程都可保留已确认回执；普通回程同时push ctx.toolCalls及this.toolCallHistory。 |
 
 ## 回程 2
 
@@ -95,8 +97,8 @@ flowchart TB
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
-| E-T13-R2-01 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/toolReceipt.ts#projectToolReceipt` | 未覆盖：对应样板在本页执行证据表单列；产品内部接缝还需源码语义审阅。 | quota限制模型文本，code.read被裁剪则失效读取view；之后messages.appendToolResult并带persistedSubmission。 |
-| E-T13-R2-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` → `src/agent/service/AgentService.ts#inferRunStatus` | 未覆盖：对应样板在本页执行证据表单列；产品内部接缝还需源码语义审阅。 | execute结果回Service后按明确取消/超时/拒绝/失败诊断及非空reply分类；不把knowledge lifecycle或readiness压成此status。 |
+| E-T13-R2-01 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/toolReceipt.ts#projectToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:partial%3A%20one%20missing%20file%20preserves%20the%20successful%20read%20in%20a%20partial%20envelope`。验证模型消息同时保留有效内容和缺失文件信息。未覆盖配额截断时的视图失效。 | quota限制模型文本，code.read被裁剪则失效读取view；之后messages.appendToolResult并带persistedSubmission。 |
+| E-T13-R2-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` → `src/agent/service/AgentService.ts#inferRunStatus` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:timeout%3A%20owned%20deadline%20returns%20a%20timeout%20without%20fabricating%20a%20receipt`。挂起模型触发运行期限，服务返回 timeout，工具历史为空。 | execute结果回Service后按明确取消/超时/拒绝/失败诊断及非空reply分类；不把knowledge lifecycle或readiness压成此status。 |
 
 ## 两层状态并列读取
 
