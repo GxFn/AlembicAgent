@@ -4,10 +4,10 @@ diagramId: 00-diagram-standard
 topic: "00"
 title: 图谱阅读与维护规范
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L0
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths: []
 testPaths: []
@@ -17,7 +17,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:1af8ed977b20aad853ac5489a59f9ba66e7e11104e2c2916feea0f4b975a89a9
+sourceFingerprint: sha256:dabed20e1effe7a468620c65aacf4b34da88a59ed8f9485dcd1e707f20d44d1c
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -65,3 +65,7 @@ truthKind=in-progress-worktree 表示来源包含当前工作树，不等于已�
 阅读 schema 2 要求路径唯一、当前哈希、真实深度、继承版本及审阅材料相符；partial 不能通过修改一个字段升级为 full。精确旧字节可支持累计阅读，但必须注明未重新通读的部分。见[当前复核与退役去向](source-rebase.md)。
 
 快照同时保存读取依据、关系和执行的自一致清单。浏览器投影有独立资产摘要；canonicalIntegrity只指向完整仓库快照的摘要，不冒称是裁剪后浏览器JSON的摘要。旧版不补造新身份或继承今天的执行状态。
+
+## 当前与累计阅读
+
+recorded 逐项核对 Git 提交中已有的路径、深度和摘要，只保留同字节、同深度记录。它不能恢复未随仓库分发的私有快照。reviewed 必须有专题页和复核材料。情境对照只解释对应版本已有的证据，选择条件不会发出工具或模型请求。

@@ -4,10 +4,10 @@ diagramId: reading-index
 topic: "00"
 title: 阅读路线
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L0
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths: []
 testPaths: []
@@ -16,7 +16,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:1c43e85dbee2536b018674ac306d4dd9edf9c018f4f339e29ec572c6a00c3d1a
+sourceFingerprint: sha256:b7ac852bbb8fbdc301c7a642b1fd195821bc6a4fc87290e97da0e5d99e67bb57
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -26,7 +26,7 @@ generatedBy: mixed
 
 # AlembicAgent 架构图谱
 
-从[一次请求到工具回执的完整时序](13-end-to-end/complete-sequence.md)开始，再进入[状态与恢复](13-end-to-end/receipt-and-recovery.md)。
+初次阅读先看[项目总览](00-project-overview.md)，跟随[一次文件问答](13-end-to-end/complete-sequence.md)，再理解[核心对象](00-core-objects.md)与[设计原则](00-design-principles.md)。各专题的情境对照可切换条件，沿依据链接找到实际代码和断言。
 
 ## 按问题选择专题
 
@@ -74,7 +74,7 @@ generatedBy: mixed
 
 阅读器的“来源与维护”按采样报告漂移；“从故障出发”筛选这些稳定入口。旧版本缺少索引时明确显示未记录。
 
-## 原53个局部复核文件的当前全文说明
+## v6 的 53 份全文记录与当前变更
 
 - [Profile与宿主装配](02-service-orchestration/full-profile-review.md)：11文件，声明编译、模板、factory、Builder与系统上下文。
 - [策略、预算与诊断](03-runtime-lifecycle/full-policy-review.md)：10文件，退出/压缩分工、同步状态副作用与诊断聚合。
@@ -82,4 +82,4 @@ generatedBy: mixed
 - [工具处理器](06-tool-execution/full-source-review.md)：2文件，代码读写、终端安全静态边界和失败结果。
 - [记忆与上下文](07-memory-context/full-source-review.md)：15文件，投影、计划、L4、代际保存与恢复。
 
-每个文件有连续区间和失败/恢复解释；未定位测试的分支明确保留，不以全文标记替代运行验证。
+旧版文件有连续区间和失败/恢复解释；未定位测试的分支明确保留，不以全文标记替代运行验证。

@@ -4,10 +4,10 @@ diagramId: file-index
 topic: "00"
 title: 文件阅读索引
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L0
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/**/*.ts
@@ -21,7 +21,7 @@ contractPaths:
   - tsconfig.json
   - vitest.config.ts
 refreshTriggers: []
-sourceFingerprint: sha256:1c04ca6854357bb861000df283c5344b99265566c328e44d3dc8c864286b77de
+sourceFingerprint: sha256:fe830026af558d32ddde457cb49134660614c1817d2e5ae32fa7deed8b9089c9
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -31,7 +31,7 @@ generatedBy: mixed
 
 # 文件阅读索引
 
-当前290个源码均有与当前字节匹配的全文或累计全文记录。本轮逐个重新通读原53个局部复核文件，共33,370个库存行（含末尾空行），补入323个连续语义段和209条分支说明；其余237个按v5相同字节继承原阅读，未声称本轮重读。全文阅读不等于全部分支已测试。
+本次采样包含 290 份源码与脚本。未变文件沿用已核实的原阅读深度。terminalSafety.ts 标记为 partial，范围为变更及调用边界。v6 的全文区间保留在原专题内。fresh 表示有明确复核材料，inherited 表示逐项核对过相同字节。两者都不能证明所有分支已执行。
 
 新增深读入口：[Profile与宿主装配](02-service-orchestration/full-profile-review.md) · [策略、预算与诊断](03-runtime-lifecycle/full-policy-review.md) · [Runtime与PCV](03-runtime-lifecycle/full-source-review.md) · [工具处理器](06-tool-execution/full-source-review.md) · [记忆与上下文](07-memory-context/full-source-review.md)。测试和配置仍保留真实partial/indexed状态，执行证据另行绑定。
 
@@ -331,7 +331,7 @@ generatedBy: mixed
 | `src/tools/runtime/handlers/searchCacheGeneration.ts` | 按SearchCache对象身份记录弱引用失效代数；无mtime/TTL与clear接口 | full / inherited |
 | `src/tools/runtime/handlers/submitEvidenceExpansion.ts` | 证据展开/新鲜度/来源修正/风格 repair 及候选提示 | full / inherited |
 | `src/tools/runtime/handlers/terminal.ts` | terminal.exec的Agent侧准入、宿主执行适配、回执归一和审计；不是实际sandbox实现 | full / inherited |
-| `src/tools/runtime/handlers/terminalSafety.ts` | 终端黑名单、保守shell词法与归属/输出流判定、Evolution只读allowlist | full / fresh |
+| `src/tools/runtime/handlers/terminalSafety.ts` | 重审已提交 v6 后的差异与调用位置。findDeniedNameHits、collectChunkHits、decodeRawChunk、normalizeBinName、privilegeFamilyRoot、privilegeFamilyLookalikeRoot、checkDeniedNameFallback 以及两组终端测试。此前全文行段只属于旧版。 | partial / fresh |
 | `src/tools/runtime/index.ts` | runtime公开聚合出口 | full / inherited |
 | `src/tools/runtime/parameters.ts` | Ajv 执行参数校验、64 项 schema 缓存和维度变体 | full / inherited |
 | `src/tools/runtime/recipeProductionContract.ts` | 知识生产检索 profile 与 bounded coreCode 提示合同 | full / inherited |

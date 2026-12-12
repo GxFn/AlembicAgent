@@ -4,10 +4,10 @@ diagramId: source-rebase
 topic: "00"
 title: v5基线复核与退役去向
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/**/*.ts
@@ -21,7 +21,7 @@ contractPaths:
   - tsconfig.json
   - vitest.config.ts
 refreshTriggers: []
-sourceFingerprint: sha256:1c04ca6854357bb861000df283c5344b99265566c328e44d3dc8c864286b77de
+sourceFingerprint: sha256:fe830026af558d32ddde457cb49134660614c1817d2e5ae32fa7deed8b9089c9
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -30,6 +30,8 @@ generatedBy: mixed
 ---
 
 # v5基线复核与退役去向
+
+> 本页保留 v5 对照时点。下面的工作区状态、旧符号及行号属于当时的迁移说明。当前名称分类与终端检查见[终端合同](06-tool-execution/terminal-failures-and-contracts.md)，当前阅读深度见[文件索引](file-index.md)。
 
 v5轮次复核了114个变化／新增源码，176 个源码按相同字节继承 v4；4 个旧源码已删除。每个对象的 SHA、审阅方法、精确旧 blob（可恢复时）、职责、调用链、风险与测试定位保存在 [结构化复核记录](../evidence/reviews/source-rebase-v5.json)。
 
@@ -137,7 +139,7 @@ v5封存时阅读深度为237 full、53 partial；这是历史审阅口径。当
 | `src/tools/runtime/handlers/knowledge/queries.ts` | 全文／累计全文 | prime删除knowledgeRepo读取回落；repo-only直接port unavailable并不调用repo；两reader均缺仍search-only降级；detail的旧repo回落继续保留 |
 | `src/tools/runtime/handlers/knowledge/sessionState.ts` | 全文／累计全文 | 注释确认title尝试不再有sharedState顶层别名；盒内计数接口不变 |
 | `src/tools/runtime/handlers/recipeProductionAdapter.ts` | 全文／累计全文 | 本轮仅排序决策注释：en collation保持，不改码元序、不迁移既存hash |
-| `src/tools/runtime/handlers/terminalSafety.ts` | 完整差异＋当前受影响边界 | 未提交W-SEC1改进：词边界正则改为raw切块、去引号/转义/ANSI-C、basename/大小写/提权名字族归一；增加doas/pkexec/run0、提权族变体；man只在安全页名/选项时给取证例外；日志只含规范名/写法类别，不含命令原文 |
+| `src/tools/runtime/handlers/terminalSafety.ts` | 完整差异＋当前受影响边界 | 当时未提交的 W-SEC1改进：词边界正则改为raw切块、去引号/转义/ANSI-C、basename/大小写/提权名字族归一；增加doas/pkexec/run0、提权族变体；man只在安全页名/选项时给取证例外；日志只含规范名/写法类别，不含命令原文 |
 | `src/tools/runtime/index.ts` | 全文／累计全文 | 去除System和ScanAnalyze公开类；ScanAnalyze内部按scan_analyze仍可解析 |
 | `src/tools/runtime/registry.ts` | 全文／累计全文 | graph.query枚举收为七type，overrides/extensions旧回放参数会拒绝；evidence.get描述纠正：code.read有界条目会只读当前文件做freshness并可能返回verbatim；不再称never touches filesystem |
 | `src/tools/runtime/router.ts` | 全文／累计全文 | 只删除getSchemas，模型schema仍由RuntimeCapabilityCatalog.querySchemas统一给出；execute/explain/concurrency/failure诊断逻辑未变 |
