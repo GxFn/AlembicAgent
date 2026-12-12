@@ -10,6 +10,8 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/agent/runtime/toolPipeline/engine.ts
+  - src/agent/runtime/MessageAdapter.ts
   - src/agent/runtime/AgentRuntime.ts
   - src/agent/runtime/toolPipeline/runtimeBridge.ts
   - src/agent/runtime/toolReceipt.ts
@@ -17,12 +19,15 @@ sourcePaths:
   - src/tools/runtime/adapter/ToolRouterAdapter.ts
   - src/tools/runtime/router.ts
 testPaths:
+  - test/runtime-efficiency.test.ts
+  - test/runtime-bridge-private-fields.test.ts
+  - test/agent-lifecycle.test.ts
   - alembic-agent-architecture-atlas/test/pilot.test.ts
 contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:9acd4383317a199f8b44a8ce0d981a6e2144251fa8a43b45ae5ddb6cac999afb
+sourceFingerprint: sha256:262baf3a347a5bcffda56b12ae0ba55d6e414e57a51528e2c426a6b9d7dae5ce
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -38,67 +43,102 @@ generatedBy: mixed
 
 工具执行完毕只走完了请求的一半。回程保留真实状态与身份，再投影给模型，并写入 Service 的结果。管线提前拒绝时没有 Router 信封，但仍有工具调用记录和 blockedTools 诊断。
 
-## 回程 1
+## 一条工具记录能证明处理器已经执行吗？
+
+不能只数 `toolCalls.length`。同一批模型建议在当前循环里按 `activeCalls` 的顺序逐项等待，批内共享输出预算。宿主路由的队列和并行子任务是另外两层调度。收到开始事件、调用宿主、保存回执和写入模型消息发生在不同位置。
 
 ```mermaid
 flowchart TB
-  accTitle: 回程 1
-  accDescr: 回程箭头表示结果交接，不宣称调用者与被调者方向均为函数调用。
-  n0["router.ts · execute"]
-  n1["ToolRouterAdapter.ts · toEnvelope"]
-  n2["toolPipeline/runtimeBridge.ts · executeRuntimeToolCall"]
-  n3["toolPipeline/runtimeBridge.ts · recordExecutedEnvelope"]
-  n4["AgentRuntime.ts · processToolCalls"]
-  n5["toolReceipt.ts · createToolReceipt"]
-  n0 -->|"E-T13-R1-01 返回后组装信封"| n1
-  n2 -->|"E-T13-R1-02 记录单次执行事实"| n3
-  n4 -->|"E-T13-R1-03 保存确认回执"| n5
+  accTitle: 哪些路径可以产生工具历史
+  accDescr: 请求可以在到达路由前被拒绝，也可以先返回再在观察阶段报错。
+  gate["运行时检查"]
+  route["宿主路由"]
+  adapter["适配器组装回执"]
+  observe["管道后处理"]
+  history["运行时工具历史"]
+  no["本次未获得路由回执"]
+  failed["保留回执并终止"]
+  gate -->|"E-T13-R1-04 检查放行"| route
+  gate -->|"E-T13-R1-05 执行前拒绝"| no
+  no -->|"E-T13-R1-06 返回拒绝记录"| history
+  route -->|"E-T13-R1-01 返回执行状态"| adapter
+  adapter -->|"E-T13-R1-02 登记可用回执"| observe
+  observe -->|"E-T13-R1-03 正常返回"| history
+  observe -->|"E-T13-R1-07 后处理抛错"| failed
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 位置 | 实际发生的事 |
 | --- | --- |
-| router.ts · execute | `src/tools/runtime/router.ts#ToolRouter.execute`；声明或调用端口；动态实现的绑定条件见下表。 |
-| ToolRouterAdapter.ts · toEnvelope | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.toEnvelope`；声明或调用端口；动态实现的绑定条件见下表。 |
-| toolPipeline/runtimeBridge.ts · executeRuntimeToolCall | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall`；声明或调用端口；动态实现的绑定条件见下表。 |
-| toolPipeline/runtimeBridge.ts · recordExecutedEnvelope | `src/agent/runtime/toolPipeline/runtimeBridge.ts#recordExecutedEnvelope`；声明或调用端口；动态实现的绑定条件见下表。 |
-| AgentRuntime.ts · processToolCalls | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls`；声明或调用端口；动态实现的绑定条件见下表。 |
-| toolReceipt.ts · createToolReceipt | `src/agent/runtime/toolReceipt.ts#createToolReceipt`；声明或调用端口；动态实现的绑定条件见下表。 |
+| 执行前钩子 | 先发布进度和工具开始事件，再等待可阻止调用的钩子。钩子明确拒绝时，运行时自行构造失败观察，跳过整个工具管道。 |
+| 管道内检查 | before 中间件返回 blocked 或可复用结果时跳过执行器，仍按注册顺序进入 after。非阻断短路只有显式标记才计为缓存命中。 |
+| 路由回执 | 实际接入的适配器还可在处理器之前拒绝调用。拿到路由编号也无法单独证明文件或数据库已经修改。 |
+| 后处理失败 | 引擎按原异常、上下文和调用身份保存结果。运行时只能领取自己的记录一次，补入已确认历史后重新抛错。 |
+
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
-| E-T13-R1-01 | `src/tools/runtime/router.ts#ToolRouter.execute` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.toEnvelope` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:partial%3A%20one%20missing%20file%20preserves%20the%20successful%20read%20in%20a%20partial%20envelope`。批读中有一个文件缺失时信封标为 partial，保留另一份文件的内容。 | handler ToolResult在Adapter转换为规范Envelope；status保留handler事实，JSON安全投影不伪造失败。 |
-| E-T13-R1-02 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall` → `src/agent/runtime/toolPipeline/runtimeBridge.ts#recordExecutedEnvelope` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。间接证据。服务记录一份调用信封并保留不受信任文本标记，没有单独观测内部诊断写入。 | 执行信封进入metadata，记录每调用诊断；structuredContent与text先做模型边界私有字段处理。 |
-| E-T13-R1-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/toolReceipt.ts#createToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:cancel-after%3A%20confirmed%20receipt%20survives%20interruption%20before%20the%20next%20turn`。确认回执后中断，模型仅请求一次，工具的成功回执仍保留。 | 成功回程和after失败回程都可保留已确认回执；普通回程同时push ctx.toolCalls及this.toolCallHistory。 |
+| E-T13-R1-01 | `src/tools/runtime/router.ts#ToolRouter.execute` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.toEnvelope` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:partial%3A%20one%20missing%20file%20preserves%20the%20successful%20read%20in%20a%20partial%20envelope`。批读中有一个文件缺失时信封标为 partial，保留另一份文件的内容。 | 执行状态随结果返回。批读部分失败仍可保留成功项。 |
+| E-T13-R1-02 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall` → `src/agent/runtime/toolPipeline/runtimeBridge.ts#recordExecutedEnvelope` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。间接证据。服务记录一份调用信封并保留不受信任文本标记，没有单独观测内部诊断写入。 | 模型边界先处理约定的私有字段，再记录回执和诊断。 |
+| E-T13-R1-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/toolReceipt.ts#createToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:cancel-after%3A%20confirmed%20receipt%20survives%20interruption%20before%20the%20next%20turn`。确认回执后中断，模型仅请求一次，工具的成功回执仍保留。 | 正常路径把同一个条目写入本次循环和运行级历史。 |
+| E-T13-R1-04 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.execute` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` | 样板确认一次路由调用和一次真实文件读取。 |
+| E-T13-R1-05 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` | `test/agent-lifecycle.test.ts#case:honors%20an%20asynchronous%20tool%20blocking%20hook%20before%20the%20router` | 异步钩子作出决定后才允许继续，拒绝时没有路由调用。 |
+| E-T13-R1-06 | `src/agent/runtime/toolPipeline/engine.ts#normalizeBlockedResult` · `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` | `test/runtime-efficiency.test.ts#case:makes%20the%20runtime%20receipt%20and%20PCV%20read%20a%20success-shaped%20blocked%20verdict%20as%20failure` | 管道将外观看似成功的阻断结果归为失败，运行记录不能把它算成成功。 |
+| E-T13-R1-07 | `src/agent/runtime/toolPipeline/engine.ts#takeToolPipelineFailure` · `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` | `test/agent-lifecycle.test.ts#case:retains%20the%20returned%20host%20receipt%20when%20default%20%25s%20postprocessing%20fails` | after 已拿到结果再失败时保留本次回执，不重发成功通知，不再进入正常模型回程。 |
 
-## 回程 2
+### 看不到信封时如何继续查
+
+| 可见证据 | 能确认的边界 |
+| --- | --- |
+| `TOOL_REQUEST_ASSEMBLY_FAILED` | 本次请求未装好，还没有调工具路由。 |
+| `TOOL_HOST_DISPATCH_CANCELLED` | 装配后最后一次取消检查已命中，未派发。 |
+| `TOOL_HOST_EXECUTION_FAILED` | 只能定位到路由调用及同一个异常捕获范围，里面还包括回执清理、诊断登记和投影。即使提示写的是“没有返回回执”，也不能据此断言没有写入。 |
+| `TOOL_POSTPROCESSING_FAILED` | 已持有结果的 after 或末尾计量失败，保留确认记录，停止正常回程。 |
+
+以上只描述实际代码路径，不能把错误码当成自动重试许可。检查 `src/agent/runtime/toolPipeline/engine.ts#executeToolPipeline`、`src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall`。
+
+## 模型下一轮究竟能看到什么？
 
 ```mermaid
 flowchart TB
-  accTitle: 回程 2
-  accDescr: 回程箭头表示结果交接，不宣称调用者与被调者方向均为函数调用。
-  n0["runtime/AgentRuntime.ts · processToolCalls"]
-  n1["toolReceipt.ts · projectToolReceipt"]
-  n2["runtime/AgentRuntime.ts · execute"]
-  n3["AgentService.ts · inferRunStatus"]
-  n0 -->|"E-T13-R2-01 预算内模型投影"| n1
-  n2 -->|"E-T13-R2-02 回传后分类"| n3
+  accTitle: 历史条目如何变成下一轮消息
+  accDescr: 工具历史和模型文本分开保留，服务另行分类。
+  h["已确认工具条目"]
+  text["按配额整理的文本"]
+  message["配对的工具消息"]
+  model["下一轮模型输入"]
+  finish["运行结果"]
+  service["服务状态"]
+  h -->|"E-T13-R2-01 优先使用可用正文"| text
+  text -->|"E-T13-R2-03 按模型编号追加"| message
+  message -->|"E-T13-R2-04 循环继续时发送"| model
+  h -->|"E-T13-R2-05 返回已知历史"| finish
+  finish -->|"E-T13-R2-02 分开归类"| service
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 层次 | 阅读方法 |
 | --- | --- |
-| runtime/AgentRuntime.ts · processToolCalls | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls`；声明或调用端口；动态实现的绑定条件见下表。 |
-| toolReceipt.ts · projectToolReceipt | `src/agent/runtime/toolReceipt.ts#projectToolReceipt`；声明或调用端口；动态实现的绑定条件见下表。 |
-| runtime/AgentRuntime.ts · execute | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute`；声明或调用端口；动态实现的绑定条件见下表。 |
-| AgentService.ts · inferRunStatus | `src/agent/service/AgentService.ts#inferRunStatus`；声明或调用端口；动态实现的绑定条件见下表。 |
+| 工具条目 | 保留工具名、参数、结果、可选信封与耗时。结果和信封进入历史前可能已做模型边界清理。 |
+| 模型文本 | 有效信封取 text，再受单工具和剩余字符配额约束。信封结构不合格时会记录 `TOOL_ENVELOPE_SHAPE_REJECTED`，仅从自有数据属性读取字符串 text，取不到才走原值投影。 |
+| 读取视图 | `code.read` 有信封且最终文本与安全读取的原文本不一致时，使旧读取视图失效。裁剪后的展示文本不能证明模型仍能看到完整文件。 |
+
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
-| E-T13-R2-01 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/toolReceipt.ts#projectToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:partial%3A%20one%20missing%20file%20preserves%20the%20successful%20read%20in%20a%20partial%20envelope`。验证模型消息同时保留有效内容和缺失文件信息。未覆盖配额截断时的视图失效。 | quota限制模型文本，code.read被裁剪则失效读取view；之后messages.appendToolResult并带persistedSubmission。 |
-| E-T13-R2-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` → `src/agent/service/AgentService.ts#inferRunStatus` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:timeout%3A%20owned%20deadline%20returns%20a%20timeout%20without%20fabricating%20a%20receipt`。挂起模型触发运行期限，服务返回 timeout，工具历史为空。 | execute结果回Service后按明确取消/超时/拒绝/失败诊断及非空reply分类；不把knowledge lifecycle或readiness压成此status。 |
+| E-T13-R2-01 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/toolReceipt.ts#projectToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:partial%3A%20one%20missing%20file%20preserves%20the%20successful%20read%20in%20a%20partial%20envelope`。验证模型消息同时保留有效内容和缺失文件信息。未覆盖配额截断时的视图失效。 | 工具历史与模型显示文本分别保留，二者不要求逐字相同。 |
+| E-T13-R2-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` → `src/agent/service/AgentService.ts#inferRunStatus` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:timeout%3A%20owned%20deadline%20returns%20a%20timeout%20without%20fabricating%20a%20receipt`。挂起模型触发运行期限，服务返回 timeout，工具历史为空。 | 服务状态由运行返回或错误分类得到，不按最后一项工具的 ok 决定。 |
+| E-T13-R2-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.appendToolResult` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` | 附加消息使用模型原始调用编号。 |
+| E-T13-R2-04 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` · `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.toMessages` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` | 第二次请求中可以按原编号找到包含文件内容的工具消息。 |
+| E-T13-R2-05 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` · `src/agent/service/AgentService.ts#AgentService.run` | `test/agent-lifecycle.test.ts#case:keeps%20confirmed%20tool%20receipts%20when%20cancellation%20interrupts%20a%20later%20model%20request` | 后续模型等待被取消时，工具历史仍保留明确完成的部分。 |
+
+- 阻断结果缺失时生成明确的失败负载。　`test/runtime-efficiency.test.ts#case:projects%20a%20blocked%20%25s%20verdict%20without%20result%20as%20a%20failure%20instead%20of%20throwing`
+- 跳过执行器不自动记为缓存命中。　`test/runtime-efficiency.test.ts#case:counts%20a%20non-blocked%20short%20circuit%20as%20a%20cache%20hit%20only%20when%20the%20middleware%20declares%20it`
+- 失败结果不应进入可复用缓存，下一次调用仍可到达宿主。　`test/runtime-efficiency.test.ts#case:retries%20the%20host%20after%20a%20%24label%20failure%20instead%20of%20caching%20it`
+- 看起来近似私有字段的业务字段仍保留。　`test/runtime-bridge-private-fields.test.ts#case:keeps%20business%20fields%20whose%20names%20only%20resemble%20private%20fields`
+- 模型边界不会把任意非 JSON 文本当成结构化对象清理。　`test/runtime-bridge-private-fields.test.ts#case:keeps%20plain%2C%20non-JSON%20text%20untouched`
 
 ## 两层状态并列读取
 

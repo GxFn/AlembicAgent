@@ -1,4 +1,4 @@
-import { readScale, sequenceSteps, splitEdgeLabel } from './guide';
+import { readScale, relationLabel, sequenceSteps, splitEdgeLabel } from './guide';
 import type { AtlasDocument } from './model';
 import { icon } from './visuals';
 
@@ -81,6 +81,7 @@ export class DiagramScope {
     diagram: Diagram,
     select: (value: string) => void,
     doc: AtlasDocument,
+    edgeKinds: ReadonlyMap<string, string>,
   ) {
     try {
       const mermaid = await getMermaid();
@@ -380,7 +381,7 @@ export class DiagramScope {
           : splitEdgeLabel([...original.values()].find((v) => v.startsWith(id)) ?? '')?.text;
         const entry = document.createElement('button');
         entry.dataset.entry = id;
-        entry.innerHTML = `<strong>${escapeHtml(title ?? id)}</strong><span>${escapeHtml(row.claim.split('装配：')[0])}</span><small>查看依据 · ${id} ↗</small>`;
+        entry.innerHTML = `<strong>${escapeHtml(title ?? id)}</strong><span>${escapeHtml(row.claim.split('装配：')[0])}</span><small>${relationLabel(edgeKinds.get(id))} · 查看依据 · ${id} ↗</small>`;
         entry.onclick = () => goTo(id);
         list.append(entry);
       }
@@ -417,7 +418,7 @@ export class DiagramScope {
           required(panel.querySelector('.step-progress span')).textContent =
             `${current + 1} / ${steps.length}`;
           required(panel.querySelector('.step-detail')).innerHTML =
-            `<strong>${escapeHtml(step.from)} → ${escapeHtml(step.to)} · ${escapeHtml(step.action)}</strong><p>${escapeHtml(byId.get(step.edge)?.claim.split('装配：')[0] ?? '')}</p>`;
+            `<strong><span class="relation-kind">${relationLabel(edgeKinds.get(step.edge))}</span>${escapeHtml(step.from)} → ${escapeHtml(step.to)} · ${escapeHtml(step.action)}</strong><p>${escapeHtml(byId.get(step.edge)?.claim.split('装配：')[0] ?? '')}</p>`;
           proof.onclick = () => goTo(step.edge);
           proof.title = step.edge;
           clear();

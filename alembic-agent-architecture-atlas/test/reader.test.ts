@@ -221,9 +221,12 @@ describe('分步阅读与情境对照', () => {
         }) as AtlasDocument[],
     };
     const cases = comparisons(data.documents);
-    expect(cases).toHaveLength(19);
-    expect(new Set(cases.map((item) => item.topic)).size).toBe(13);
-    expect(cases.flatMap((item) => item.choices)).toHaveLength(40);
+    expect(cases).toHaveLength(23);
+    // 原 13 个专题仍各自有入口，另有阅读指南中的调用编号对照。
+    expect([...new Set(cases.map((item) => item.topic))].sort()).toEqual(
+      Array.from({ length: 14 }, (_, i) => String(i).padStart(2, '0')),
+    );
+    expect(cases.flatMap((item) => item.choices)).toHaveLength(51);
     const steps = data.documents.flatMap((doc) =>
       doc.diagrams
         .filter((g) => g.source.startsWith('sequenceDiagram'))
@@ -310,5 +313,40 @@ describe('读者能从问题追到结果', () => {
     expect(body).toContain('sample.ts');
     expect(body).toContain('answer = 42');
     expect(body).toContain('已核对工具回执。');
+  });
+});
+
+describe('阅读证据的语义', () => {
+  it('区分真实调用、数据回程和归属，未知类型不猜成调用', async () => {
+    const { relationLabel } = await import('../src/guide');
+    expect(relationLabel('call')).toBe('调用');
+    expect(relationLabel('data-flow')).toBe('数据传递');
+    expect(relationLabel('ownership')).toBe('职责归属');
+    expect(relationLabel('state-transition')).toBe('状态转换');
+    expect(relationLabel('import')).toBe('静态依赖');
+    expect(relationLabel('unexpected')).toBe('说明关系');
+    expect(relationLabel(undefined)).toBe('说明关系');
+  });
+  it('分类绑定精确页面与边，不借用已删除的编号', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { atlasRoot, walk, documentParts, evidenceRows } = await import(
+      '../scripts/atlas-lib.mjs'
+    );
+    const kinds = JSON.parse(readFileSync('evidence/scenarios.json', 'utf8')).relationKinds;
+    const current = new Set<string>();
+    for (const path of walk(atlasRoot, 'maps').filter((file: string) => file.endsWith('.md'))) {
+      const { metadata, body } = documentParts(readFileSync(path, 'utf8'));
+      for (const row of evidenceRows(body)) {
+        const ref = `${metadata.diagramId}/${row.id}`;
+        current.add(ref);
+        if (metadata.viewType === 'architecture' || metadata.viewType === 'vertical-slice') {
+          expect(kinds[ref], ref).toMatch(/^(call|data-flow|ownership|state-transition)$/u);
+        }
+      }
+    }
+    expect(Object.keys(kinds).filter((k) => !current.has(k))).toEqual([]);
+    expect(kinds['13-complete-sequence/E-SLICE-02']).toBe('call');
+    expect(kinds['13-complete-sequence/E-SLICE-03']).toBe('data-flow');
+    expect(kinds['13-complete-sequence/E-SLICE-15']).toBe('data-flow');
   });
 });

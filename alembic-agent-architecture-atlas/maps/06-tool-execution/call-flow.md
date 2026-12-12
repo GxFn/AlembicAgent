@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 06-tool-execution-calls
 topic: "06"
-title: 工具执行与安全 · 调用
+title: 工具执行与安全 · 真实调用
 viewType: call-flow
 truthKind: current-code
 reviewDepth: L2
@@ -10,6 +10,9 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/tools/runtime/adapter/ToolRouterAdapter.ts
+  - src/shared/operation.ts
+  - src/agent/utils/toolOutcomes.ts
   - src/agent/policies/SafetyPolicy.ts
   - src/agent/profiles/presets/index.ts
   - src/agent/runtime/toolPipeline/accessGates.ts
@@ -30,7 +33,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:9b1242c627f1f54edf67d06083caf5be46f52ac5ddc74afbacff5aac7f800af8
+sourceFingerprint: sha256:08304bcb0d67afbbf4ab07cb986720f965237eeec533f184e2a356dc86b5f5da
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -46,7 +49,27 @@ generatedBy: mixed
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。测试表记录已定位的精确声明和断言边界；实际执行、展开后的参数化用例身份及当前输入一致性见页面证据。
 
-## 交接 · handlers/terminal · handleExec、handlers/terminalSafety · checkTerminalCommandSafety
+## 有输出却报告错误，应该相信哪一项？
+
+以退出码 137 为例。退出码描述进程结局，标准输出和错误输出描述已捕获的内容，传入的取消信号才提供这条路径的中断分类。三者不能互相替代。
+
+| 执行器已经返回 137 | `terminalFailureStatus` | 输出与诊断 |
+| --- | --- | --- |
+| 外部信号没有中止 | `error` | 原因未知，不能仅凭退出码推定超时。 |
+| 信号已中止，原因是名为 TimeoutError 的 Error | `timeout` | 保留可以取得的部分输出。 |
+| 信号已中止，其他原因 | `aborted` | 同样保留可取得的内容。 |
+
+这里的处理器可以返回 `ok: true`，同时在 `_meta.resultStatus` 写入失败终态。适配器优先使用显式状态，`readToolObservation` 也会检查失败状态。只看 ok 就会把一条中断的命令误读成执行成功。
+
+另外要分清**处理器拒绝**和**路由拒绝**。缺少沙箱且没有显式降级许可时，终端处理器明确写入 blocked。某些命令、目录或白名单检查直接走普通 fail，适配器按 error 处理。审计里的 blocked 标签说明拒绝原因，不保证信封中的 status 也是 blocked。
+
+检查 `src/tools/runtime/handlers/terminal.ts#terminalFailureStatus`、`src/shared/operation.ts#isDeadlineAbort`、`src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.toEnvelope` 和 `src/agent/utils/toolOutcomes.ts#readToolObservation`。
+
+- 同一个退出码，三种不同信号，断言 stderr 保留、控制字符移除与准确终态。　`test/runtime-terminal-safety.test.ts#case:preserves%20stderr%20from%20137%20%24label%20without%20changing%20its%20terminal%20status`
+- 没有执行器时，进程启动标记文件不会出现。　`test/runtime-terminal-safety.test.ts#case:refuses%20to%20run%20when%20no%20sandbox%20executor%20is%20injected`
+- 核对失败路径的审计分类与原始命令信息的边界。　`test/runtime-terminal-safety.test.ts#case:writes%20a%20stable%20audit%20classification%20for%20every%20failure%20path%20without%20the%20command%20text`
+
+## 终端如何检查命令、选执行器并保留输出
 
 ```mermaid
 flowchart TB
@@ -80,7 +103,7 @@ flowchart TB
 | E-T06-C1-03 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` | `test/runtime-terminal-safety.test.ts#case:re-runs%20code.search%20after%20the%20executor%20was%20invoked%20(%25s)`；参数化 exit0/exit1/exit137/throw/timeout/plain-exec：执行先真实改盘，后续同 cache 搜索 total=0 且 cached=false。 | 通过前置门后调用执行包装；包装在成功、非零退出、137、抛错等 settle 后统一失效搜索缓存。 |
 | E-T06-C1-04 | `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` → `src/tools/runtime/handlers/terminal.ts#execInSandboxOrDirect` | `test/tool-availability.test.ts#case:blocks%20terminal.exec%20before%20starting%20a%20process%20when%20the%20injected%20executor%20has%20no%20exec%20method`；注入对象缺少 exec 时 handler 默认 blocked，不因对象真值自动启用 plain exec。 | 优先 await sandboxExecutor.exec(command,{cwd,projectRoot,timeout,signal,intent})；只有 allowUnsandboxedTerminal===true 才可 plain exec。宿主执行器是注入边界。 |
 
-## 交接 · terminal · execAndInvalidateSearchCache、searchCacheGeneration · invalidateSearchCache
+## 文件版本、真实路径和搜索失效分别在哪里检查
 
 ```mermaid
 flowchart TB

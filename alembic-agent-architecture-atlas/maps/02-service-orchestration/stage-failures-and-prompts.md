@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 02-stage-failures-and-prompts
 topic: "02"
-title: 阶段失败与提示逐文件深读
+title: 阶段门、重试与提示装配：逐文件深读
 viewType: recovery
 truthKind: current-code
 reviewDepth: L3
@@ -10,6 +10,8 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/agent/strategies/pipeline/attempt.ts
+  - src/agent/runtime/AgentRuntime.ts
   - src/agent/profiles/AgentStageFactoryRegistry.ts
   - src/agent/prompts/insightAnalyst.ts
   - src/agent/service/AgentRuntimeBuilder.ts
@@ -39,7 +41,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:8ea8b2612a6723816ff223137f46bd62f474e387f7147b1a37c3796a1b56adda
+sourceFingerprint: sha256:de0f94687c62748b45466fb2a8d5adaef0effcc7544a9cd8887d64a9c293d68e
 testEvidence: anchored
 externalContracts:
   - Core仅作为公开包合同；本页不审阅、修改或验收Core内部。
@@ -54,6 +56,81 @@ generatedBy: mixed
 沿 v4 全文记录与匹配旧 blob 的差异复核PipelineStrategy、StageFactory、insightAnalyst和Conversation。主阶段回执、修复微阶段、工具副作用和最终outcome各有独立含义；图中的继续执行不自动表示业务成功。测试以真实Agent控制层和可控阶段／provider组成，不证明真实AI质量或Core生产持久化。
 
 [服务装配专题](overview.md) · [Runtime状态](../03-runtime-lifecycle/state-and-recovery.md) · [会话恢复深读](../07-memory-context/source-review-and-recovery.md) · [执行记录](../../evidence/scoped-execution.json)
+
+## 工具列表为空，阶段就可以再跑一次吗？
+
+一次阶段尝试覆盖提示准备和实际循环。等待上限在阶段声明了 `timeoutMs` 时使用该值再加 60 秒收尾缓冲。准备和执行共用这份上限，父信号仍能更早结束等待。它不等于每次模型请求的网络期限。
+
+```mermaid
+flowchart TB
+  accTitle: 第一次尝试超时后如何判断快速重试
+  accDescr: 快速重试要求可确认工具未开始，随后仍要检查策略和剩余提交额度。
+  t["尝试报告超时"]
+  c["检查已知工具活动"]
+  n["不做快速重试"]
+  ok["核对策略与预算"]
+  retry["追加一次尝试"]
+  t -->|"E-FAST-01 另有中止信号"| n
+  t -->|"E-FAST-02 没有中止"| c
+  c -->|"E-FAST-03 已开始或无法排除"| n
+  c -->|"E-FAST-04 满足零工具条件"| ok
+  ok -->|"E-FAST-05 无剩余提交额度"| n
+  ok -->|"E-FAST-06 首次且允许重试"| retry
+```
+
+### 本图术语说明
+
+| 术语 | 谁提供，能证明什么 |
+| --- | --- |
+| 开始次数 | 原生运行时按同一 agentId 的 `TOOL_CALL_START` 事件计数。该事件在执行前钩子之前发出，不能证明进程或写入已经开始。 |
+| 完成次数 | 将宿主回报的完成数与合并后工具条数取较大值。只有计数而没有完整结果也会阻止快速重试。 |
+| 需要读回 | `partial.requiresReadback` 为 true，或循环已经开始并被中断且开始次数未知或大于完成次数。反过来，false 不能证明外部状态没有变化。 |
+
+
+| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
+| --- | --- | --- | --- |
+| E-FAST-01 | `src/agent/strategies/pipeline/attempt.ts#runStageAttempt` | `test/agent-lifecycle.test.ts#case:stops%20on%20host-reported%20cancellation%20even%20with%20timedOut%3D%25s` | 宿主主动中止时，即使同时标了超时，也不再执行主阶段或门。 |
+| E-FAST-02 | `src/agent/strategies/pipeline/attempt.ts#runStageAttempt` | `test/agent-lifecycle.test.ts#case:shares%20the%20hard%20deadline%20across%20asynchronous%20preparation%20and%20execution` | 准备与执行共用尝试期限，准备耗尽期限不能获得新的完整时间。 |
+| E-FAST-03 | `src/agent/strategies/pipeline/attempt.ts#runStageAttempt` | `test/agent-lifecycle.test.ts#case:does%20not%20infer%20zero%20side%20effects%20from%20an%20interrupted%20%25s` | 中断且无法证明零活动时，不把空工具数组用作重试许可。 |
+| E-FAST-04 | `src/agent/strategies/pipeline/attempt.ts#runStageAttempt` | `test/agent-lifecycle.test.ts#case:consumes%20host-reported%20partial%20evidence%3A%20%24label` | 对照开始未知、已有完成记录、要求读回与已确认零工具。 |
+| E-FAST-05 | `src/agent/strategies/PipelineStrategy.ts#PipelineStrategy.producerRetrySubmitAllowance` | `test/pipeline-outcome-abandoned.test.ts#case:rescan%20%2B%20rejection_gate%20%E5%88%A4%20retry%EF%BC%9A%E9%A6%96%E8%BD%AE%E5%B7%B2%E6%8C%81%E4%B9%85%E5%8C%96%202%20%E6%9D%A1(%E6%BB%A1%E9%A2%9D)%E3%80%81%E6%8B%92%E7%BB%9D%203%20%E6%9D%A1%20%E2%86%92%20%E8%B7%B3%E8%BF%87%E9%97%A8%E9%87%8D%E8%AF%95%EF%BC%8Coutcome%3Dcompleted%EF%BC%8Cwarn%20%E6%97%A5%E5%BF%97%E4%B8%8E%E8%AF%8A%E6%96%AD%20producer_retry_skipped_cap_exhausted` | 间接验证共享的提交限额计算。用例覆盖质量门发起的重试，不能证明首次快速重试也命中过耗尽分支。 |
+| E-FAST-06 | `src/agent/strategies/PipelineStrategy.ts#PipelineStrategy.executeStage` | `test/pipeline-outcome-abandoned.test.ts#case:rescan%20%2B%20%E9%A6%96%E8%BD%AE%E7%A1%AC%E8%B6%85%E6%97%B6%E4%B8%94%E9%9B%B6%E5%B7%A5%E5%85%B7%E8%B0%83%E7%94%A8%20%E2%86%92%20fast-retry%20%E9%A2%84%E7%AE%97%20maxSubmits%3DsoftSubmitLimit%3D2(%3Dcap)%EF%BC%8CretryBudget%20%E5%85%B6%E4%BD%99%E5%8E%9F%E5%80%BC%E3%80%81%E6%97%A0%20targetSubmits` | 首轮硬超时且确认零工具时可以重试，剩余额度继续限制第二轮。 |
+
+## 情境对照 · 一次超时后，可以马上重试吗？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 拿到空数组，开始次数未知 | 不能快速重试 | 没有结果与从未开始是两件事，未知计数不能替代零。 | [E-FAST-03](stage-failures-and-prompts.md#evidence-E-FAST-03) |
+| 确认零活动且没有中止 | 继续检查预算 | 还要满足非严格、非门重试、有重试预算等限制。 | [E-FAST-04](stage-failures-and-prompts.md#evidence-E-FAST-04) |
+| 生产提交额度已耗尽 | 保留原有结果 | 新的跟踪器不会抹掉之前已经确认的创建数。 | [E-FAST-05](stage-failures-and-prompts.md#evidence-E-FAST-05) |
+
+### 两种“没有调用”的证据强度
+
+| 尝试的结束方式 | 工具记录 | 能否进入下一层重试判断 |
+| --- | --- | --- |
+| 宿主正常返回 `timedOut: true` | 无工具，未报告 partial，也没有观察到开始事件 | 可以。兼容宿主可以明确报告一次空尝试。 |
+| 宿主返回了 partial | 开始次数为 null，完成为 0 | 不可以。明确的未知不能改成 0。 |
+| 操作等待被硬期限打断 | 原生可观察，已进入循环，开始 0、完成 0、不需读回 | 可以。 |
+| 仍停留在准备阶段，或硬中断时没有原生开始计数 | 即使工具数组为空 | 不可以。 |
+| 执行前已发布开始事件，随后被阻断 | 开始次数至少为 1 | 不可以。此处宁可放弃快速重试，也不从没有宿主回执推断可重放。 |
+
+### 三种重试的预算不能混用
+
+快速重试只适用于非严格生产、不是门重试中的尝试、声明了 `retryBudget` 且满足上述条件的阶段。它至多追加一次。质量门决定的分析重跑或生产重试另有条件，模型网关的请求重试也不会替阶段重置配额。
+
+例如生产上限为 2，首轮已确认创建 1 条。即使下一次生产重建了跟踪器，最多还能新增 1 条。已用满时跳过生产重试。没有声明硬上限时，不应把这个例子中的 2 当作默认值。
+
+### 费用和回执怎样避免双算
+
+同一次尝试中，返回用量与诊断计量描述同一批开销，输入和输出各取已知较大值。不同尝试之间再累加成本。工具名要先相同，双方都有非空的回执编号时按编号配对，否则先比对象身份，再比较稳定序列化后的参数与结果。已经配对过的一项不再重复使用。这能同时保留两次真实的相同操作，避免把回调副本多算一次。
+
+核对 `src/agent/strategies/pipeline/attempt.ts#sameObservation`、`src/agent/strategies/PipelineStrategy.ts#PipelineStrategy.accumulateStageAttempt` 和 `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls`。
+
+- 相同输入输出、不同调用编号应保留两份确认结果。　`test/agent-lifecycle.test.ts#case:retains%20distinct%20completed%20call%20identities%20even%20when%20arguments%20and%20outputs%20are%20identical`
+- 同一次调用的返回副本与回调观察只计一次。　`test/agent-lifecycle.test.ts#case:does%20not%20double-count%20callback%20observations%20copied%20into%20the%20returned%20stage%20result`
+- 超时后保留已确认回执和已观察费用，不能重放已经发生的副作用。　`test/agent-lifecycle.test.ts#case:retains%20completed%20native%20tool%20envelopes%20and%20observed%20cost%20without%20replaying%20side%20effects`
+- 发现数大于重扫上限时，实际提交仍受硬上限控制。　`test/pipeline-outcome-abandoned.test.ts#case:rescan%20%E7%A1%AC%E4%B8%8A%E9%99%90%EF%BC%9AcreateBudget%3D2%20%2B%2010%20%E6%9D%A1%20findings%20%E2%86%92%20maxSubmits%3D2%2FtargetSubmits%3D2%EF%BC%8C%E7%AC%AC%202%20%E6%AC%A1%E6%8F%90%E4%BA%A4%E5%90%8E%E8%BF%9B%E5%85%A5%20SUMMARIZE%20%E4%B8%94%E5%AE%8C%E6%88%90%E6%96%87%E6%9C%AC%E8%A2%AB%E6%8E%A5%E5%8F%97`
+- 首次已创建的数量会从下一次允许的生产数量中扣除。　`test/pipeline-outcome-abandoned.test.ts#case:rescan%20%2B%20rejection_gate%20%E5%88%A4%20retry%EF%BC%9A%E9%A6%96%E8%BD%AE%E6%8C%89%20cap%3D2%20%E5%B0%81%E9%A1%B6%EF%BC%9B%E9%A6%96%E8%BD%AE%E6%8C%81%E4%B9%85%E5%8C%96%201%20%E6%9D%A1%E3%80%81%E6%8B%92%E7%BB%9D%202%20%E6%9D%A1%20%E2%86%92%20%E9%87%8D%E8%AF%95%E8%BD%AE%20maxSubmits%3D1(retryBudget%20%E5%85%B6%E4%BD%99%E5%8E%9F%E5%80%BC%E3%80%81%E6%97%A0%20targetSubmits)%EF%BC%8C%E7%9C%9F%E5%AE%9E%20tracker%20%E7%AC%AC%201%20%E6%AC%A1%E6%8C%81%E4%B9%85%E5%8C%96%E5%90%8E%E8%BF%9B%E5%85%A5%20SUMMARIZE`
 
 ## 一次尝试与普通门修复
 

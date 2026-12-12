@@ -120,3 +120,21 @@ export function readScale(width: number, available: number) {
 export function pageName(doc: AtlasDocument) {
   return doc.body.match(/^# (.+)$/mu)?.[1].replace(/[\x60*_]/gu, '') ?? doc.metadata.title;
 }
+
+// 图中返回值的方向常与调用方向相反。只显示当前版本明确登记的关系，不按连线形态猜测。
+export function relationLabel(kind?: string): string {
+  switch (kind) {
+    case 'call':
+      return '调用';
+    case 'data-flow':
+      return '数据传递';
+    case 'ownership':
+      return '职责归属';
+    case 'state-transition':
+      return '状态转换';
+    case 'import':
+      return '静态依赖';
+    default:
+      return '说明关系';
+  }
+}

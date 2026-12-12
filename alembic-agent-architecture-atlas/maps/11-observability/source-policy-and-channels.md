@@ -10,6 +10,9 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/tools/runtime/handlers/evidence.ts
+  - src/agent/runtime/toolReceipt.ts
+  - src/agent/runtime/toolPipeline/runtimeBridge.ts
   - src/agent/evidence/EvidenceLedgerStore.ts
   - src/agent/evidence/ProductionEvidenceLedgerAuthority.ts
   - src/agent/evidence/evidenceFileClass.ts
@@ -21,6 +24,7 @@ sourcePaths:
   - src/agent/utils/redaction/sourcePolicy.ts
   - src/agent/utils/redaction/trackedReplay.ts
 testPaths:
+  - test/runtime-bridge-private-fields.test.ts
   - test/evidence-ledger-readback.test.ts
   - test/production-evidence-ledger-authority.test.ts
   - test/production-evidence-witness-profile.test.ts
@@ -33,7 +37,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:a5721e0dd9a629e738a29f719c625bc89026888a8c17a98e759170a9bb1dbea0
+sourceFingerprint: sha256:5142a9648ba905449915ba17165ab0d269fb8638e67aa334ec4da919824adfd8
 testEvidence: anchored
 externalContracts:
   - Core只以公开包或宿主端口出现；本页不审阅或验收其内部实现。
@@ -50,6 +54,30 @@ generatedBy: mixed
 同一段工具文本在开发者事件、默认证据台账、逐字见证中有不同职责。T3 只追加到带可信来源的默认台账，不能把它推定为所有模型输出或日志都已获得同样保护。`sourcePolicy.ts` 当前全文已读；本页引用均为断言定位，实际执行见页面证据。
 
 [T1语法盲区](detector-failure-boundaries.md) · [证据摘要生命周期](../08-evidence-knowledge/call-flow.md#scenario-evidence-freshness) · [知识提交失败](../08-evidence-knowledge/failure-and-receipts.md)
+
+## 原始结果、模型消息和开发者日志为什么可能三者不同？
+
+以一次实际文件读取为例。路由适配器先把可能无法序列化的结果转换成安全数据。运行时工具桥随后按字段规则处理信封，才登记结果并交给后续观察者。模型消息还要受字符预算约束。开发者事件和证据存储各自有独立的内容策略。
+
+| 检查位置 | 解决的问题 | 不能据此下的结论 |
+| --- | --- | --- |
+| `ToolRouterAdapter.toEnvelope` | 处理循环对象、访问器或其他不可直接序列化的输入，保留执行状态。 | 能序列化不等于已清除全部敏感信息。 |
+| `redactModelBoundEnvelope` | 检查模型可见结果的两个载体，在写入运行时元数据前清理约定私有字段。 | 普通非 JSON 字符串没有通用的结构化字段扫描保证。 |
+| `projectToolReceipt` | 把可用文本限制在单工具与剩余预算内，必要时更新读取视图。 | 历史里有一项工具记录不代表原文逐字进入模型。 |
+| `projectToolEndEvent` | 按开发者展示通道生成副本。 | 不应从日志里的省略号或遮蔽标记猜测模型输入。 |
+
+因此“保留原始回执”指保留已确认的状态与进入本层的结果对象。它不承诺所有观察者都能拿到最初的未处理字节。追踪 `src/agent/runtime/toolPipeline/runtimeBridge.ts#redactModelBoundEnvelope`、`src/agent/runtime/toolReceipt.ts#projectToolReceipt` 和 `src/agent/runtime/processEvents.ts#projectToolEndEvent`。
+
+### 证据回读可以直接返回原文吗？
+
+带有文件和行范围的 code.read 条目才进入逐字回读判断。存储端必须能分类来源。声明路径和解析到项目内的真实路径都要属于允许的 source 或 config。重新读取文件后仍要确认引用范围与新鲜度。若无法确认，只返回存储内容及明确的回读说明。其他工具条目没有这份原文承诺。
+
+代码见 `src/tools/runtime/handlers/evidence.ts#resolveVerbatimReadback` 和 `src/tools/runtime/handlers/evidence.ts#isReadbackSourceClass`。
+
+- 结构化结果和 JSON 文本中的私有字段在到达模型前清除。　`test/runtime-bridge-private-fields.test.ts#case:removes%20threadId%2C%20reasoningContent%20and%20apiKey%20from%20the%20result%20the%20model%20receives`
+- 可核实的源码范围回读与文件原文一致。　`test/evidence-ledger-readback.test.ts#case:%25s%EF%BC%9A%E6%BA%90%E7%A0%81%E7%BB%8F%20evidence.get%20%E5%9B%9E%E8%AF%BB%E5%90%8E%E4%B8%8E%E6%96%87%E4%BB%B6%E9%80%90%E5%AD%97%E8%8A%82%E4%B8%80%E8%87%B4`
+- 敏感来源不走逐字回读。　`test/evidence-ledger-readback.test.ts#case:secret-bearing%20%E6%96%87%E4%BB%B6%EF%BC%88.env%EF%BC%89%E7%BB%8F%E5%BE%AA%E7%8E%AF%E9%87%87%E9%9B%86%E4%B8%A2%E5%BC%83%20range%EF%BC%8Cevidence.get%20%E4%B8%8D%E5%9B%9E%E8%AF%BB`
+- 终端条目返回存储内容，不重新读取文件。　`test/evidence-ledger-readback.test.ts#case:terminal%20%E6%9D%A1%E7%9B%AE%E7%BB%8F%E5%BE%AA%E7%8E%AF%E9%87%87%E9%9B%86%E6%8C%89%E7%BB%88%E7%AB%AF%E8%A7%84%E5%88%99%E9%81%AE%E4%BD%8F%E6%95%8F%E6%84%9F%E9%94%AE%E4%B8%8E%E8%AE%A4%E8%AF%81%E5%A4%B4%EF%BC%8Cevidence.get%20%E8%BF%94%E5%9B%9E%E5%AD%98%E5%82%A8%E5%86%85%E5%AE%B9%E4%B8%8D%E5%9B%9E%E8%AF%BB`
 
 ## 内容进入哪条通道
 

@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 09-result-matrix
 topic: "09"
-title: 六类run的权限与结果
+title: 六类领域 run：权限与结果矩阵
 viewType: guide
 truthKind: current-code
 reviewDepth: L3
@@ -136,6 +136,60 @@ validateRunInput→compileProfile→若concurrency非none则Coordinator；否则
 - 严格每次修复携带同一timeoutMs，它是每次Service run期限，不是本helper所有修复共享总期限。
 
 ## Scan（extract / summarize）
+
+### 为什么调用了三次提交，却只有一条候选？
+
+假设三次调用依次返回重复、整合提案、创建待复核候选。`knowledgeSubmitCallCount` 为 3，`recipesFound` 为 1。就算此后任务超时，已确认的一条仍可保留，同时结果带有错误信息。
+
+```mermaid
+flowchart TB
+  accTitle: 扫描从工具历史提取已确认的候选
+  accDescr: 过滤工具身份和失败包装，再核对创建状态、编号和生命周期。没有合格项时回退。
+  log["运行中的工具记录"]
+  checked["提交动作与外层状态"]
+  created["创建身份有效"]
+  fallback["不计入候选"]
+  result["返回已确认候选"]
+  stop["保留结果及错误"]
+  log -->|"E-SCAN-01 提取提交动作"| checked
+  checked -->|"E-SCAN-02 失败或非创建"| fallback
+  checked -->|"E-SCAN-03 核对编号与生命周期"| created
+  created -->|"E-SCAN-04 按原编号投影"| result
+  result -->|"E-SCAN-05 独立报告运行错误"| stop
+```
+
+### 本图术语说明
+
+| 名称 | 精确条件 |
+| --- | --- |
+| 提交动作 | `tool === 'knowledge'` 且 `action === 'submit'`。相同结构出现在管理或查询动作里不计数。 |
+| 失败包装 | 外层信封、原结果或展开到的业务对象只要明确失败，就不能用里面看似成功的载荷抵消。 |
+| 创建身份 | 业务状态是 `created`，id 为去掉首尾空白后非空的字符串，lifecycle 为 `pending` 或 `staging`。就绪为 false 不会删除已确认的身份。 |
+
+
+| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
+| --- | --- | --- | --- |
+| E-SCAN-01 | `src/agent/utils/toolOutcomes.ts#isKnowledgeSubmit` · `src/agent/runs/scan/ScanRunProjection.ts#buildScanDiagnostics` | `test/scan-run-projection.test.ts#case:reports%20knowledgeCallCount%2C%20keeps%20the%20deprecated%20alias%20and%20drops%20parseError` | knowledgeCallCount 统计所有知识工具调用，旧别名 collectScanRecipeCallCount 仍取这个数。提交次数另算。 |
+| E-SCAN-02 | `src/agent/utils/toolOutcomes.ts#readToolObservation` | `test/scan-run-projection.test.ts#case:never%20projects%20a%20created%20payload%20inside%20an%20explicitly%20failed%20receipt` | 即使内部字段看起来已经创建，外层 blocked 仍使本项失效。 |
+| E-SCAN-03 | `src/agent/utils/toolOutcomes.ts#isPersistedSubmission` → `src/agent/utils/toolOutcomes.ts#hasPersistedCandidate` | `test/scan-run-projection.test.ts#case:keeps%20only%20persisted%20pending%20or%20staging%20created%20envelopes%20from%20a%20mixed%20batch` | 混合批次只留下有效的 pending 和 staging 两条。 |
+| E-SCAN-04 | `src/agent/runs/scan/ScanRunProjection.ts#extractCreatedRecipes` | `test/scan-run-projection.test.ts#case:keeps%20created%20results%20wrapped%20in%20a%20successful%20host%20envelope` | 成功包装中的创建载荷可被读取，candidateId 使用规范化后的真实 id。 |
+| E-SCAN-05 | `src/agent/runs/scan/ScanRunProjection.ts#projectScanRunResult` | `test/scan-run-projection.test.ts#case:does%20not%20hide%20scan%20timeout%20while%20preserving%20confirmed%20partial%20receipts%3D%25s` | 服务超时和已确认的候选同时报告，不丢弃已确认子集。 |
+
+`readToolObservation` 优先读取信封的 `structuredContent`，同时检查原始结果。如果包装层出现 `ok: false`、已定义的 `error` 或 `error / blocked / aborted / timeout / needs-confirmation` 状态，失败事实持续有效。`partial` 本身不在这个失败集合内，仍要核对其余条件。该判断仅描述投影函数接受什么输入，并不宣称生产网关会生成这种组合。
+
+`extractCreatedRecipes` 按工具历史的次序筛选并映射，没有再按标题或 id 去重。`summarize` 取第一条有效候选填充顶层字段，也保留全部 `recipes`。只有没有任何合格项时才进入任务回退，不能从模型文本补造候选。
+
+| diagnostics.persistenceOutcome | 什么已经得到确认 |
+| --- | --- |
+| `no-submit-attempt` | 已知历史中没有提交动作。不能由此证明外部没有在途请求。 |
+| `submit-without-created-recipe` | 有提交记录，但没有满足上述条件的候选。 |
+| `created` | 至少一条有效创建回执。与 `runStatus` 分别读取。 |
+
+- 摘要投影保留真实编号和就绪状态。　`test/scan-run-projection.test.ts#case:summarize%20projection%20retains%20the%20persisted%20Recipe%20identity%20and%20readiness`
+- 无提交记录时，不能把模型输出直接转成候选。　`test/scan-run-projection.test.ts#case:returns%20no%20Recipes%20when%20the%20production%20scan%20never%20submits%20provider%20output`
+
+[核对网关各类去向](../08-evidence-knowledge/failure-and-receipts.md) · [按运行状态排查](../03-runtime-lifecycle/state-and-recovery.md)
+
 
 | 维度 | 当前行为 |
 | --- | --- |

@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 10-authority-boundaries
 topic: "10"
-title: Strict 权威与停止边界
+title: 严格生产：权威在哪里停止
 viewType: recovery
 truthKind: current-code
 reviewDepth: L2
@@ -10,6 +10,7 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/agent/strategies/PipelineStrategy.ts
   - src/agent/evaluation/IndependentValueReviewer.ts
   - src/agent/production/StrictProductionPrompts.ts
   - src/agent/production/StrictProductionStages.ts
@@ -17,6 +18,7 @@ sourcePaths:
   - src/evaluation.ts
   - src/production.ts
 testPaths:
+  - test/pipeline-strategy-strict-timeout-terminal.test.ts
   - test/contract-surface.test.ts
   - test/independent-value-reviewer-core-g2-contract.test.ts
   - test/strict-iterative-analysis.test.ts
@@ -26,7 +28,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:2aef5a8a56cfb371975c11e2ece9e0034e3b4ac6a4a8ae2665ce3ea5bf46551d
+sourceFingerprint: sha256:371167389d7dc227d110c088e6af598e63e846aea4512080b372946432a08ea6
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -43,6 +45,43 @@ generatedBy: mixed
 公开入口当前分工：`src/evaluation.ts` 只导出独立 reviewer 与 frozen evidence projection；`src/production.ts` 保留 durable review factory/error 与相关类型。重复出口撤回不代表 durable 能力删除。`test/contract-surface.test.ts#case:withdraws%20FanOutStrategy%20from%20%60.%60%20and%20%60.%2Fagent%60%20and%20the%20durable%20runtime%20from%20%60.%2Fevaluation%60`定位名集与保留入口；断言已定位，实际执行见页面证据。
 
 Strict pipeline、旧 IndependentValueReviewer 与 durable review 是不同路径。下图选取最关键的门调用；外部宿主返回值必须经过本仓验证，不能从静态注入端口推导生产已接通。
+
+## 宿主回了 pass，为什么后续阶段仍可能不执行？
+
+先分开两个问题。第一，宿主提交的状态变化是否合法。第二，产生这些材料的阶段是否已经超时。检查通过不代表原始阶段一定完整结束。
+
+### 第一关按实际差集查授权
+
+假设核验前只有义务 A，核验后出现 B 和 C，返回值却只声明了 B。只读返回值会漏掉 C。`invokeStrictAnalysisGate` 先读取前后两份状态，对真实新增集合逐个调用 `assertExecutionAllowed`，随后还要检查返回声明是否完整描述了变化。即使 C 已有预授权，声明遗漏仍然不能通过。
+
+1. 调用前校验严格生产端口、当前状态和取消信号。等待宿主返回后再次检查信号和结果的类型、版本。
+2. 以事实查询义务编号的实际差集核对授权。已有最终日程时不能继续申请 `analysis_retry`。
+3. 校验完整状态转换及预算。只有通过后才把最终日程的摘要交给 `seal`。失败与取消不能被描述为已经封存。
+
+核对 `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate`、`src/agent/production/StrictProductionStages.ts#getAppendedAnalysisObligationIds` 和 `src/agent/production/strict/analysisLoop.ts#validateStrictAnalysisEpochTransitionV1`。
+
+- 已预授权、存在于实际差集、却未在重试裁决里列明的额外义务会被拒绝。　`test/strict-iterative-analysis.test.ts#case:rejects%20a%20pre-authorized%20shadow%20obligation%20omitted%20from%20the%20typed%20retry%20outcome`
+- 即使是带类型的重试，超出明确的轮次上限也会失败。　`test/strict-iterative-analysis.test.ts#case:fails%20closed%20when%20a%20typed%20retry%20would%20exceed%20the%20explicit%20epoch%20bound`
+
+### 两种超时沿不同路径收尾
+
+| 阶段最终回执 | 门返回 | 管线行为 |
+| --- | --- | --- |
+| 分析阶段超时 | G1 pass | 不启动生产，不追加通过的返回记录，按最终超时停止。 |
+| 分析阶段超时 | G1 degrade | 走严格门明确拒绝的路径，不改写成普通分析超时的终止诊断。 |
+| 生产阶段超时 | G2 pass | G2 的通过记录可以保留，生产不自动重跑。管线仍报告 failed 与 timedOut，原有产物事实另读。 |
+
+区别在 `src/agent/strategies/PipelineStrategy.ts#PipelineStrategy.timedOutGateSource`。从阶段配置识别为生产任务时，不应用分析来源的超时拦截。**保留门的通过记录不等于消除生产超时**。
+
+- 受控运行时验证分析超时后 G1 通过也不运行生产。　`test/pipeline-strategy-strict-timeout-terminal.test.ts#case:%E4%B8%A5%E6%A0%BC%20analyst%20%E8%B6%85%E6%97%B6%20%2B%20G1%20pass%20%E2%86%92%20%E7%BB%88%E6%AD%A2%EF%BC%9A%E4%B8%8D%E8%B7%91%20strict%20producer%E3%80%81%E4%B8%8D%E8%BF%BD%E5%8A%A0%20pass%20typed%20return%E3%80%81%E5%86%99%20pipeline_timeout_terminal`
+- 对照 G1 降级路径的返回记录与诊断。　`test/pipeline-strategy-strict-timeout-terminal.test.ts#case:%E4%B8%A5%E6%A0%BC%20analyst%20%E8%B6%85%E6%97%B6%20%2B%20G1%20degrade%20%E2%86%92%20%E4%BB%8D%E6%98%AF%E6%97%A2%E6%9C%89%20fail-closed%EF%BC%9Atyped%20failed%20return%EF%BC%8C%E4%B8%8D%E5%86%99%20pipeline_timeout_terminal`
+- 核对生产阶段只运行一次，G2 通过和管线失败同时成立。　`test/pipeline-strategy-strict-timeout-terminal.test.ts#case:%E4%B8%A5%E6%A0%BC%20producer%20%E8%B6%85%E6%97%B6%20%2B%20G2%20pass%20%E2%86%92%20%E8%A7%84%E5%88%99%E4%B8%8D%E8%A6%86%E7%9B%96%20producer%EF%BC%9AG2%20%E8%BF%BD%E5%8A%A0%20pass%20typed%20return%E3%80%81%E4%B8%8D%E9%87%8D%E8%B7%91%20produce%E3%80%81%E9%A6%96%E8%BD%AE%E5%9B%9E%E6%89%A7%E4%BF%9D%E7%95%99%E3%80%81%E4%B8%8D%E5%86%99%20pipeline_timeout_terminal`
+
+### 第二关还有哪些边界没有被证明？
+
+`test/independent-value-reviewer-core-g2-contract.test.ts` 用测试内的宿主映射重建返回形状。其中五个预期失败组合分成两组。三个组合涉及修复字段与最终判断不一致，另两个涉及重复结论在映射中丢失。它们保留目标行为与现状的差距，不能作为生产宿主已经兼容的证据。
+
+同样，生产者的模型摘要和评审者的提供方加模型名不是同一种身份坐标。两个不同字符串不足以证明实际使用了不同模型。该边界与下方独立的持久化评审路径分别核对。
 
 ## 严格门与权威端口
 

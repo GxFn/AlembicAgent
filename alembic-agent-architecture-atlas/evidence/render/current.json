@@ -1,10 +1,17 @@
 {
   "renderer": "mermaid",
   "rendererVersion": "12.2.0",
-  "checkedAt": "2026-12-12T13:30:32.270Z",
+  "checkedAt": "2026-12-12T14:09:15.608Z",
   "results": [
     {
       "id": "00-core-objects#1",
+      "digest": "sha256:bcc96b125b1ce680521b5bc3be33dd20b238a6865a10aa5109274d7796f0c2fd",
+      "status": "pass",
+      "width": 598.7109375,
+      "height": 562
+    },
+    {
+      "id": "00-core-objects#2",
       "digest": "sha256:d0505f6a894249768947bf312523ed9f8708497d7d6b80eb204a657e32933307",
       "status": "pass",
       "width": 194.2421875,
@@ -110,20 +117,27 @@
     },
     {
       "id": "02-stage-failures-and-prompts#1",
+      "digest": "sha256:3625c2f95dc3af23f5ca5a5de3e0526f18e9605842105c67a11c312c8586a3af",
+      "status": "pass",
+      "width": 676.8359375,
+      "height": 537.9921875
+    },
+    {
+      "id": "02-stage-failures-and-prompts#2",
       "digest": "sha256:ac754a59ab070706154c96b734fb5242bb383690e69e36b74e65db655b4207aa",
       "status": "pass",
       "width": 814.71875,
       "height": 1204
     },
     {
-      "id": "02-stage-failures-and-prompts#2",
+      "id": "02-stage-failures-and-prompts#3",
       "digest": "sha256:f092fd617b9a38da5d42bfe79853200717a39fadde83ad827a0d490b67492d4c",
       "status": "pass",
       "width": 907.484375,
       "height": 170.328125
     },
     {
-      "id": "02-stage-failures-and-prompts#3",
+      "id": "02-stage-failures-and-prompts#4",
       "digest": "sha256:74aa29259da68be7e9bb0bfa6dd813650254143db311a889508df8ce83ec52f8",
       "status": "pass",
       "width": 586.9375,
@@ -215,34 +229,48 @@
     },
     {
       "id": "03-state-and-recovery#1",
-      "digest": "sha256:8ff7bc7e5c2bd1dffe3fb886ae8feea3cc83a0f2a1b17e882943323c52282381",
+      "digest": "sha256:badeb88b9c936a3e944eef228c3e82951494b1545f5e6879eac11fa465e17b37",
       "status": "pass",
       "width": 907.484375,
-      "height": 319.7109375
+      "height": 274.3125
+    },
+    {
+      "id": "03-state-and-recovery#2",
+      "digest": "sha256:9dab7e57a475555116af61354dac935d9f7a1be5484d1e4d1a1b9d864d5fbd7b",
+      "status": "pass",
+      "width": 540.875,
+      "height": 579.59375
     },
     {
       "id": "04-ai-protocols-calls#1",
+      "digest": "sha256:3f660ace5a3c542da221626bd76a598f050a72db4bdbf4cdc3d40fd65e59b35e",
+      "status": "pass",
+      "width": 385.3046875,
+      "height": 956.3984375
+    },
+    {
+      "id": "04-ai-protocols-calls#2",
       "digest": "sha256:7b466950fe2e03101c766e8ddd15604505cf3213e6188808a26847b3eaf5914a",
       "status": "pass",
       "width": 574.921875,
       "height": 519.1953125
     },
     {
-      "id": "04-ai-protocols-calls#2",
+      "id": "04-ai-protocols-calls#3",
       "digest": "sha256:00f570c4eac0d09141c67f72d4dd0e404d384e2e0e69e824d7c746a8d88fcfc5",
       "status": "pass",
       "width": 382.421875,
       "height": 765.1953125
     },
     {
-      "id": "04-ai-protocols-calls#3",
+      "id": "04-ai-protocols-calls#4",
       "digest": "sha256:3c7c3531f04459e9c154977bfd7f451b158699f5b09006007a4d72ea828ab0d5",
       "status": "pass",
       "width": 196.921875,
       "height": 310
     },
     {
-      "id": "04-ai-protocols-calls#4",
+      "id": "04-ai-protocols-calls#5",
       "digest": "sha256:549155929659b865be56bf70fad14df9a64b2585bbd537bf793887027f9e2e37",
       "status": "pass",
       "width": 216.484375,
@@ -271,20 +299,27 @@
     },
     {
       "id": "05-tool-contracts-calls#1",
+      "digest": "sha256:b622ec3d93cbe0689c4e30daedb3e701b550d3842256d338ae85033ba5bd25a5",
+      "status": "pass",
+      "width": 625.921875,
+      "height": 747.1953125
+    },
+    {
+      "id": "05-tool-contracts-calls#2",
       "digest": "sha256:c98a4347e545201e4e3771e0c089347b2d8e19a5ba7938ae472d0b712e58174c",
       "status": "pass",
       "width": 456.421875,
       "height": 567.1953125
     },
     {
-      "id": "05-tool-contracts-calls#2",
+      "id": "05-tool-contracts-calls#3",
       "digest": "sha256:b59233a88da8f4fa65f26717390c76de5f0e818f426a0185e1fbe89cda10dc1f",
       "status": "pass",
       "width": 645.84375,
       "height": 327.59375
     },
     {
-      "id": "05-tool-contracts-calls#3",
+      "id": "05-tool-contracts-calls#4",
       "digest": "sha256:2b0eaa886e69850e3f7816aded91d4a8597e05ee98e4e085354449cc06d77d35",
       "status": "pass",
       "width": 552,
@@ -474,10 +509,10 @@
     },
     {
       "id": "08-failure-and-receipts#1",
-      "digest": "sha256:f688c11d77ddda809681802510999df11f6f92d3e651444c172b26aa6459e2e7",
+      "digest": "sha256:ac18741cbd64a448ddfcf1fc9e021f29ab178e8f0231ce8649d886a0dee3c632",
       "status": "pass",
-      "width": 529.5,
-      "height": 399.1953125
+      "width": 856.5,
+      "height": 537.1953125
     },
     {
       "id": "08-evidence-knowledge-imports#1",
@@ -534,6 +569,13 @@
       "status": "pass",
       "width": 623.140625,
       "height": 437.5
+    },
+    {
+      "id": "09-result-matrix#1",
+      "digest": "sha256:341ff33ceed4de2be2589b7bab895547b29e07b3a6b42c8f2048fe439c058b9e",
+      "status": "pass",
+      "width": 396.0234375,
+      "height": 747.1953125
     },
     {
       "id": "10-authority-boundaries#1",
@@ -747,17 +789,17 @@
     },
     {
       "id": "13-receipt-and-recovery#1",
-      "digest": "sha256:c4a97c5f8575d87cffda9c3ed40f9dfe51ee0e07ffae959682d951956d725043",
+      "digest": "sha256:5cd59339ec65e9acd4c5b2d8cc5c3d1fd24d4348827ae3a0a8f11ac302bff016",
       "status": "pass",
-      "width": 574.421875,
-      "height": 375.59375
+      "width": 546.515625,
+      "height": 714
     },
     {
       "id": "13-receipt-and-recovery#2",
-      "digest": "sha256:c45eb5ff1018186c413dffb0d1847a3df14107e4888f88232b28b2e222907890",
+      "digest": "sha256:b0c7a43a1d64731b17ed027f7f96f570bc760994b64097d9118319906fd2b10f",
       "status": "pass",
-      "width": 374.421875,
-      "height": 351.59375
+      "width": 382.421875,
+      "height": 590.796875
     }
   ]
 }

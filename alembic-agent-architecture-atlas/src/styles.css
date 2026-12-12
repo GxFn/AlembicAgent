@@ -1847,6 +1847,8 @@ body:not(.home) .article > h1 + p {
   opacity: 0;
 }
 .case-options label > span {
+  flex: none;
+  white-space: nowrap;
   font: 12px var(--mono);
   color: var(--subtle);
 }
@@ -2861,4 +2863,23 @@ summary {
 .home .snapshot-switch {
   margin: 16px 0 0;
   max-width: 45ch;
+}
+
+.relation-kind {
+  display: inline-block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.evidence-table .relation-kind {
+  display: block;
+  margin-top: 4px;
+}
+.step-detail .relation-kind {
+  border-radius: 5px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  padding: 2px 6px;
+  margin-right: 8px;
+  font-weight: 550;
 }

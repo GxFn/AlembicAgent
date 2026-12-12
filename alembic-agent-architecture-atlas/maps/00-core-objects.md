@@ -10,6 +10,11 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构图谱维护者
 sourcePaths:
+  - src/agent/service/AgentService.ts
+  - src/agent/runtime/MessageAdapter.ts
+  - src/agent/runtime/LoopContext.ts
+  - src/agent/runtime/AgentRuntime.ts
+  - src/agent/coordination/AgentRunCoordinator.ts
   - src/agent/runtime/toolPipeline/engine.ts
   - src/agent/runtime/toolPipeline/runtimeBridge.ts
   - src/agent/runtime/toolReceipt.ts
@@ -17,12 +22,14 @@ sourcePaths:
   - src/tools/runtime/handlers/code.ts
   - src/tools/runtime/router.ts
 testPaths:
+  - test/tool-resource-scope.test.ts
+  - test/agent-runtime-internal-cleanup.test.ts
   - alembic-agent-architecture-atlas/test/pilot.test.ts
 contractPaths:
   - package.json
 refreshTriggers:
   - tsconfig.json
-sourceFingerprint: sha256:41c91004995f31d1416dfdb5e36519317dbb8011ff1115bba9861bc688289a24
+sourceFingerprint: sha256:acd4d4285723085ab032668c3d29b3c6f01ebcd628e5825c0e9d70e0d73df72d
 testEvidence: anchored
 generatedBy: mixed
 ---
@@ -41,7 +48,71 @@ generatedBy: mixed
 | ToolResultEnvelope | 路由适配器 | 哪次调用收到了什么，执行到哪一步 |
 | AgentRunResult | 服务 | 整次任务怎样结束，哪些结果已经确认 |
 
-样板中的调用编号是 **pilot-read**。模型提出读取后，回执消息中的 toolCallId 指回同一个调用。正文可以因预算缩短，原始状态仍在工具历史里。运行编号 runId 管整次任务，读取视图 viewId 在每个循环内独立，revision 变化会使旧的可见内容基线失效。
+## 一个文件读取为什么有四种编号？
+
+[文件问答样板](13-end-to-end/complete-sequence.md)只执行了一次读取。模型提出的 `pilot-read` 出现在下一轮工具消息里。打开服务返回的 `toolCalls[0].envelope`，却会看到另一个 `callId`。这两个编号都正确，配对范围不同。
+
+| 要回答的问题 | 从哪里取值 | 在什么范围内有效 |
+| --- | --- | --- |
+| 这份回答来自哪个运行实例？ | `AgentRunResult.runId` | 单实例路径优先取 `runtime.id`。预检结束而未构建实例时生成新 UUID。内置父合并结果使用配置名加 `:parent`，可跨请求重复。 |
+| 该清理哪次工具资源？ | `request.runtime.resourceScope.runId` | 每次进入资源运行边界都生成新 UUID。同一运行的多个循环共享这个值，各有独立的 `viewId`。 |
+| 模型应把这条观察配给哪项请求？ | `functionCalls[i].id` → `message.toolCallId` | 这一轮模型消息及其工具回复。样板中二者都是 `pilot-read`。 |
+| 哪次路由调用返回了这个执行状态？ | `ToolResultEnvelope.callId` | 自带路由适配器进入单次调用时另建 UUID。它甚至可以出现在处理器尚未开始的拒绝回执里。 |
+
+`request.runtime.agentId` 才是这条内置链路传给工具侧的运行实例标识。不要把资源范围的 UUID 与服务结果的 `runId` 直接相等连接。`createToolReceipt` 也没有把模型的调用编号另存到工具历史顶层，因此仅凭服务返回的这条历史，不能反推出原始模型消息编号。
+
+```mermaid
+flowchart TB
+  accTitle: 一次读取的身份和配对边界
+  accDescr: 左侧追踪模型消息，右侧追踪独立路由回执，资源范围沿本次请求交给宿主。
+  r["执行循环"]
+  a["工具请求"]
+  v["资源范围与读取视图"]
+  m["模型工具消息"]
+  t["路由适配器"]
+  e["工具历史中的回执"]
+  r -->|"E-ID-01 传递实例身份"| a
+  v -->|"E-ID-02 携带独立资源编号"| a
+  a -->|"E-ID-03 调用执行端口"| t
+  t -->|"E-ID-04 另建回执编号"| e
+  r -->|"E-ID-05 沿用模型调用编号"| m
+```
+
+### 本图术语说明
+
+| 对象 | 边界 |
+| --- | --- |
+| 工具请求 | 宿主执行端口接收的请求，项目上下文由宿主提供。 |
+| 读取视图 | 同一次循环里对文件可见性的跟踪。`revision` 发生变化时，需要重新确认模型看到过什么。 |
+| 历史与消息 | 历史供本次运行核对事实，消息携带按配额整理的文本。 |
+
+| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
+| --- | --- | --- | --- |
+| E-ID-01 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#buildRuntimeToolCallRequest` · `src/agent/service/AgentService.ts#AgentService.run` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` | 检查实际传给路由的 agentId 与单实例服务结果的 runId 相同。 |
+| E-ID-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.withToolResourceRun` · `src/agent/runtime/LoopContext.ts#LoopContext.resourceScope` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` | 检查资源 runId 存在且不同于实例 id，同时取得独立 viewId 和非负 revision。 |
+| E-ID-03 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.execute` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` | 样板观察到一次真实路由调用。这里只说明选择了该端口。 |
+| E-ID-04 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` · `src/agent/runtime/toolReceipt.ts#createToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` | 回执编号不同于 pilot-read，工具历史顶层没有 callId。 |
+| E-ID-05 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.appendToolResult` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` | 第二次请求里的 toolCallId 等于 pilot-read，且内容包含读取到的代码。 |
+
+## 情境对照 · 只看到一个编号，能确认什么？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 拿到路由回执编号 | 确认有路由回执 | 调用尚未通过准入也可能有编号，是否进入处理器仍要核对状态和诊断。 | [E-ID-04](00-core-objects.md#evidence-E-ID-04) |
+| 拿到下一轮工具消息 | 可以核对模型收到的观察 | 对照 toolCallId 和消息正文，不能用另一份回执的 UUID 代替。 | [E-ID-05](00-core-objects.md#evidence-E-ID-05) |
+
+## 哪些编号能跨阶段使用？
+
+在一次 `execute` 中，两个阶段可以共用资源运行编号，但两个 `reactLoop` 各自建立读取视图。两次直接调用 `reactLoop` 则各自进入新的资源运行边界。循环结束先释放对应视图，运行结束再释放整次资源。这里的释放指调用可选的宿主接口。
+
+同一实例内新建的证据存储还可以共享原文摘要表。另建一个同名实例不会因此共享这张表。默认的证据任务名也有独立随机部分。显式指定 `jobId` 时按调用者配置处理。
+
+- 同一次执行，两次循环，核对三个释放请求及先后顺序。　`test/tool-resource-scope.test.ts#case:shares%20the%20run%20across%20stages%2C%20assigns%20distinct%20views%2C%20then%20releases%20both%20views%20and%20the%20run`
+- 复用同一实例直接进入两次循环，资源编号不同。　`test/tool-resource-scope.test.ts#case:uses%20a%20new%20run%20when%20the%20same%20runtime%20is%20called%20directly%20again`
+- 文件读取结果因模型历史配额被裁剪，下一次读取不能沿用旧视图。　`test/tool-resource-scope.test.ts#case:invalidates%20the%20next%20read%20view%20when%20the%20model%20history%20quota%20truncates%20a%20read%20result`
+- 宿主传相同实例名时，默认台账仍彼此隔离。　`test/agent-runtime-internal-cleanup.test.ts#case:gives%20each%20runtime%20its%20own%20fallback%20ledger%20even%20when%20the%20host%20passes%20the%20same%20stable%20id`
+
+服务与父结果的取值分别见 `src/agent/service/AgentService.ts#AgentService.run` 和 `src/agent/coordination/AgentRunCoordinator.ts#defaultMerge`。视图失效条件见 `src/agent/runtime/toolReceipt.ts#projectToolReceipt`，摘要共享的具体范围见[证据回读](08-evidence-knowledge/call-flow.md)。
 
 ## 从返回值到下一轮
 

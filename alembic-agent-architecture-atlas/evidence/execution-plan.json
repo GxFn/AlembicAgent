@@ -383,7 +383,7 @@
     {
       "id": "current-agent-lifecycle",
       "file": "test/agent-lifecycle.test.ts",
-      "pattern": "(?:(?:(?:(?:(?:(?:(?:(?:(?:^| )(?:service compilation preserves explicit preset params at the real builder seam|permits the first model call when the iteration budget is one|keeps confirmed tool receipts when cancellation interrupts a later model request|direct runtime builder preserves preset parameter overrides|a coordinator that returns no result for a coordinatable profile rejects without building a runtime|waits for started children, preserves their facts, and never starts queued children after consumer failure|shares the hard deadline across asynchronous preparation and execution|重跑仍超时且额度用尽 → 终止\\(attempts/maxRetries 可定位\\)，produce 不跑|stops on host-reported cancellation even with timedOut=[\\s\\S]*|settles parent cancellation during [\\s\\S]* and ignores late work|stops host-reported cancellation during [\\s\\S]* without reevaluating its gate|cancels a pending gate without publishing its late verdict or starting repair/producer|isolates late diagnostics and tool callbacks from the parent attempt ledger|consumes host-reported partial evidence: [\\s\\S]*|keeps a hard timeout authoritative when strategy resolves synchronously on abort|settles cancellation without waiting for an uncooperative provider and preserves the reason|keeps confirmed tool receipts and usage when a later model request reaches the hard timeout|retains the returned host receipt when default [\\s\\S]* postprocessing fails|keeps a confirmed result when resource cleanup and its diagnostic observer both fail|reports policy rejection as blocked without calling the provider|factory contexts retain scoped mutable resources but isolate separate runs|honors an asynchronous tool blocking hook before the router|keeps the original failure when the diagnostic logger throws on idle abort and failure|binds a strategy failure snapshot as \\{ phase: failed \\})$)|(?:(?:^| )(?:a real post-execution failure preserves already confirmed tool receipts in the service result)$))|(?:(?:^| )(?:lets explicit non-undefined options override conflicting metadata keys)$))|(?:(?:^| )(?:keeps metadata values when the explicit option is absent or undefined)$))|(?:(?:^| )(?:reports a policy rejection as \\{ phase: idle \\})$))|(?:(?:^| )(?:reports a manual abort\\(\\) during execute as \\{ phase: aborted \\} and publishes AGENT_ABORTED once)$))|(?:(?:^| )(?:isolates a [\\s\\S]*? tool observer failure without replaying the tool)$))|(?:(?:^| )(?:reports a successful run as exactly \\{ phase: completed \\} without data or history)$))|(?:(?:^| )(?:idle abort\\(\\) only logs from the private phase: no AGENT_ABORTED and the next execute completes)$)",
+      "pattern": "(?:(?:(?:(?:(?:(?:(?:(?:(?:^| )(?:service compilation preserves explicit preset params at the real builder seam|permits the first model call when the iteration budget is one|keeps confirmed tool receipts when cancellation interrupts a later model request|direct runtime builder preserves preset parameter overrides|a coordinator that returns no result for a coordinatable profile rejects without building a runtime|waits for started children, preserves their facts, and never starts queued children after consumer failure|shares the hard deadline across asynchronous preparation and execution|重跑仍超时且额度用尽 → 终止\\(attempts/maxRetries 可定位\\)，produce 不跑|stops on host-reported cancellation even with timedOut=[\\s\\S]*|settles parent cancellation during [\\s\\S]* and ignores late work|stops host-reported cancellation during [\\s\\S]* without reevaluating its gate|cancels a pending gate without publishing its late verdict or starting repair/producer|isolates late diagnostics and tool callbacks from the parent attempt ledger|consumes host-reported partial evidence: [\\s\\S]*|keeps a hard timeout authoritative when strategy resolves synchronously on abort|settles cancellation without waiting for an uncooperative provider and preserves the reason|keeps confirmed tool receipts and usage when a later model request reaches the hard timeout|retains the returned host receipt when default [\\s\\S]* postprocessing fails|keeps a confirmed result when resource cleanup and its diagnostic observer both fail|reports policy rejection as blocked without calling the provider|factory contexts retain scoped mutable resources but isolate separate runs|honors an asynchronous tool blocking hook before the router|keeps the original failure when the diagnostic logger throws on idle abort and failure|binds a strategy failure snapshot as \\{ phase: failed \\})$)|(?:(?:^| )(?:a real post-execution failure preserves already confirmed tool receipts in the service result)$))|(?:(?:^| )(?:lets explicit non-undefined options override conflicting metadata keys)$))|(?:(?:^| )(?:keeps metadata values when the explicit option is absent or undefined)$))|(?:(?:^| )(?:reports a policy rejection as \\{ phase: idle \\})$))|(?:(?:^| )(?:reports a manual abort\\(\\) during execute as \\{ phase: aborted \\} and publishes AGENT_ABORTED once)$))|(?:(?:^| )(?:isolates a [\\s\\S]*? tool observer failure without replaying the tool)$))|(?:(?:^| )(?:reports a successful run as exactly \\{ phase: completed \\} without data or history)$))|(?:(?:^| )(?:idle abort\\(\\) only logs from the private phase: no AGENT_ABORTED and the next execute completes)$)|(?:(?:^| )distinguishes stage-timeout propagation from explicit pipeline cancellation: [\\s\\S]*?$)|(?:(?:^| )produce 超时但已持久化提交 \\+ rejection_gate pass → 不重跑 produce、首轮回执保留、status=timeout、timedOutStages=\\[produce\\]\\(宿主可救回路径不变\\)$)|(?:(?:^| )门动作 [\\s\\S]*? → analysis_retry 重跑成功且 produce 持久化 2 条候选：出口 timedOutStages=\\[\\]、recoveredTimedOutStages=\\[analyze\\]、cancelReason 清除，宿主等价判定无 runIssue$)|(?:(?:^| )对照一：重跑仍超时 → pipeline_timeout_terminal 终态，出口不搬移：timedOutStages=\\[analyze\\]、cancelReason=stage_timeout、无 recoveredTimedOutStages$)|(?:(?:^| )全部恢复时清除派生 cancelReason=[\\s\\S]*?，且只改返回副本、不回写 runtime 的诊断对象$)|(?:(?:^| )全部恢复但 cancelReason 不是超时派生\\(stage_aborted\\) → 搬移超时阶段，cancelReason 原样保留$)|(?:(?:^| )[\\s\\S]*? → 不搬移：timedOutStages 与 cancelReason 原样透传、status=timeout$)|(?:(?:^| )untrusted error\\.partialResult fields do not fabricate confirmed work$)|(?:(?:^| )a throwing profile compile rejects run\\(\\) and logs profile compile failed$)|(?:(?:^| )an async shouldAbort preflight spends the runtime deadline instead of extending it$)|(?:(?:^| )a preflight that exhausts the deadline before resolving takes the preflight timeout branch$)|(?:(?:^| )classifies [\\s\\S]*? thrown by the strategy as [\\s\\S]*?$)|(?:(?:^| )a real hard timeout keeps timeout status with a stable name and code and its own snapshot$)|(?:(?:^| )an outer runtime neither adopts nor rewrites a nested runtime timeout snapshot$)|(?:(?:^| )does not announce completion of tiers that cancellation prevented from starting$)|(?:(?:^| )a coordinated [\\s\\S]*? run rethrows a failing shouldAbort as the coordination error$)|(?:(?:^| )a coordinated parallel run raises the coordination error when the inherited predicate fails on [\\s\\S]*?$)|(?:(?:^| )retains distinct completed call identities even when arguments and outputs are identical$)|(?:(?:^| )does not double-count callback observations copied into the returned stage result$)|(?:(?:^| )retains completed native tool envelopes and observed cost without replaying side effects$)|(?:(?:^| )does not infer zero side effects from an interrupted [\\s\\S]*?$)|(?:(?:^| )a throwing runtimeBuilder\\.build still rejects run\\(\\) and logs runtime build failed with trace$)",
       "selectedDefinitions": [
         {
           "title": "service compilation preserves explicit preset params at the real builder seam",
@@ -1062,6 +1062,292 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "distinguishes stage-timeout propagation from explicit pipeline cancellation: %s",
+          "definitionLines": [
+            1194
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "produce 超时但已持久化提交 + rejection_gate pass → 不重跑 produce、首轮回执保留、status=timeout、timedOutStages=[produce](宿主可救回路径不变)",
+          "definitionLines": [
+            2183
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "门动作 %s → analysis_retry 重跑成功且 produce 持久化 2 条候选：出口 timedOutStages=[]、recoveredTimedOutStages=[analyze]、cancelReason 清除，宿主等价判定无 runIssue",
+          "definitionLines": [
+            2327
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "对照一：重跑仍超时 → pipeline_timeout_terminal 终态，出口不搬移：timedOutStages=[analyze]、cancelReason=stage_timeout、无 recoveredTimedOutStages",
+          "definitionLines": [
+            2386
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "全部恢复时清除派生 cancelReason=%s，且只改返回副本、不回写 runtime 的诊断对象",
+          "definitionLines": [
+            2444
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "全部恢复但 cancelReason 不是超时派生(stage_aborted) → 搬移超时阶段，cancelReason 原样保留",
+          "definitionLines": [
+            2466
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "$name → 不搬移：timedOutStages 与 cancelReason 原样透传、status=timeout",
+          "definitionLines": [
+            2481
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "untrusted error.partialResult fields do not fabricate confirmed work",
+          "definitionLines": [
+            3277
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "a throwing profile compile rejects run() and logs profile compile failed",
+          "definitionLines": [
+            3381
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "an async shouldAbort preflight spends the runtime deadline instead of extending it",
+          "definitionLines": [
+            3410
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "a preflight that exhausts the deadline before resolving takes the preflight timeout branch",
+          "definitionLines": [
+            3438
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "classifies $label thrown by the strategy as $status",
+          "definitionLines": [
+            3788
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "a real hard timeout keeps timeout status with a stable name and code and its own snapshot",
+          "definitionLines": [
+            3851
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "an outer runtime neither adopts nor rewrites a nested runtime timeout snapshot",
+          "definitionLines": [
+            3894
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "does not announce completion of tiers that cancellation prevented from starting",
+          "definitionLines": [
+            1494
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/overview.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "a coordinated %s run rethrows a failing shouldAbort as the coordination error",
+          "definitionLines": [
+            3141
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/overview.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "a coordinated parallel run raises the coordination error when the inherited predicate fails on $failure",
+          "definitionLines": [
+            3165
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/overview.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "retains distinct completed call identities even when arguments and outputs are identical",
+          "definitionLines": [
+            747
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/stage-failures-and-prompts.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "does not double-count callback observations copied into the returned stage result",
+          "definitionLines": [
+            771
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/stage-failures-and-prompts.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "retains completed native tool envelopes and observed cost without replaying side effects",
+          "definitionLines": [
+            908
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/stage-failures-and-prompts.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "does not infer zero side effects from an interrupted %s",
+          "definitionLines": [
+            969
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/stage-failures-and-prompts.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "a throwing runtimeBuilder.build still rejects run() and logs runtime build failed with trace",
+          "definitionLines": [
+            3315
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/state-and-recovery.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:6c93fb91628dc3e07f3b6be26113bd49539b3f6adb27e4645a831497165c5c49",
@@ -1676,12 +1962,38 @@
     {
       "id": "current-agent-run-coordinator-duration",
       "file": "test/agent-run-coordinator-duration.test.ts",
-      "pattern": "(?:^| )(?:reports wall-clock durationMs for 3 concurrent 60ms children and keeps the child sum in phases\\.childDurationMsTotal)$",
+      "pattern": "(?:^| )(?:reports wall-clock durationMs for 3 concurrent 60ms children and keeps the child sum in phases\\.childDurationMsTotal)$|(?:(?:^| )tiered coordination reports the wall clock across sequential tiers, not the child sum$)|(?:(?:^| )coordination failure partialResult also carries wall-clock durationMs and the child total$)",
       "selectedDefinitions": [
         {
           "title": "reports wall-clock durationMs for 3 concurrent 60ms children and keeps the child sum in phases.childDurationMsTotal",
           "definitionLines": [
             98
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/overview.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "tiered coordination reports the wall clock across sequential tiers, not the child sum",
+          "definitionLines": [
+            140
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/overview.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "coordination failure partialResult also carries wall-clock durationMs and the child total",
+          "definitionLines": [
+            247
           ],
           "origins": [
             {
@@ -1766,7 +2078,7 @@
     {
       "id": "current-agent-runtime-internal-cleanup",
       "file": "test/agent-runtime-internal-cleanup.test.ts",
-      "pattern": "(?:^| )(?:deletes FanOutStrategy and rejects the fan_out runtime vocabulary at build time|builds the [\\s\\S]* preset system prompt byte-identically without passing memoryMode to capabilities)$",
+      "pattern": "(?:^| )(?:deletes FanOutStrategy and rejects the fan_out runtime vocabulary at build time|builds the [\\s\\S]* preset system prompt byte-identically without passing memoryMode to capabilities)$|(?:(?:^| )gives each runtime its own fallback ledger even when the host passes the same stable id$)",
       "selectedDefinitions": [
         {
           "title": "deletes FanOutStrategy and rejects the fan_out runtime vocabulary at build time",
@@ -1869,6 +2181,19 @@
             }
           ],
           "parameterized": true
+        },
+        {
+          "title": "gives each runtime its own fallback ledger even when the host passes the same stable id",
+          "definitionLines": [
+            241
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/00-core-objects.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:1fa2097db71cbd36a91b9c7711085200f7ad515d1599b3411d9574966f3a6152",
@@ -2130,7 +2455,7 @@
     {
       "id": "current-agent-runtime-tool-registry-port",
       "file": "test/agent-runtime-tool-registry-port.test.ts",
-      "pattern": "(?:(?:^| )(?:still resolves the router from the host container when no explicit router is passed|rejects a registry that only offers getRouter and never consults it|accepts the production RuntimeCapabilityCatalog as the registry port through the builder)$)|(?:(?:^| )(?:fails the builder at build time when the router only lives on the registry)$)",
+      "pattern": "(?:(?:^| )(?:still resolves the router from the host container when no explicit router is passed|rejects a registry that only offers getRouter and never consults it|accepts the production RuntimeCapabilityCatalog as the registry port through the builder)$)|(?:(?:^| )(?:fails the builder at build time when the router only lives on the registry)$)|(?:(?:^| )uses the explicit toolRouter and keeps a manifest-only catalog as the registry port$)",
       "selectedDefinitions": [
         {
           "title": "still resolves the router from the host container when no explicit router is passed",
@@ -2259,6 +2584,19 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "uses the explicit toolRouter and keeps a manifest-only catalog as the registry port",
+          "definitionLines": [
+            66
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/01-overall-architecture/public-api-and-hosts.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:96190ff21a4a00cfea06c5bf5776a7f9aeebe71e02f7c89358a014a20e7376e3",
@@ -3110,7 +3448,7 @@
     {
       "id": "current-ai-provider-probe-thinking",
       "file": "test/ai-provider-probe-thinking.test.ts",
-      "pattern": "(?:^| )(?:[\\s\\S]* probe resolves true for a billed reasoning-only response|resolves false with a diagnostic when a successful response carries no evidence at all|still selects the configured fallback when a successful primary probe carries no evidence|warns with a summary when every configured fallback fails to construct and the primary is retained)$",
+      "pattern": "(?:^| )(?:[\\s\\S]* probe resolves true for a billed reasoning-only response|resolves false with a diagnostic when a successful response carries no evidence at all|still selects the configured fallback when a successful primary probe carries no evidence|warns with a summary when every configured fallback fails to construct and the primary is retained)$|(?:(?:^| )still selects the configured fallback when the primary probe gets a provider restriction$)",
       "selectedDefinitions": [
         {
           "title": "$id probe resolves true for a billed reasoning-only response",
@@ -3235,6 +3573,19 @@
             }
           ],
           "parameterized": false
+        },
+        {
+          "title": "still selects the configured fallback when the primary probe gets a provider restriction",
+          "definitionLines": [
+            352
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/04-ai-protocols/call-flow.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:3d78de0f9f1e124fd9a1291742852ce33e7fc81797c827bf5138ec336a0acaac",
@@ -3257,7 +3608,7 @@
     {
       "id": "current-budget-controller-l4-switch",
       "file": "test/budget-controller-l4-switch.test.ts",
-      "pattern": "(?:(?:^| )(?:lets an explicit enableL4Compaction config win over env and syncs it)$)|(?:(?:^| )(?:classifies an out-of-sync l4_disabled short-circuit as a skip, not an L4 failure)$)",
+      "pattern": "(?:(?:^| )(?:lets an explicit enableL4Compaction config win over env and syncs it)$)|(?:(?:^| )(?:classifies an out-of-sync l4_disabled short-circuit as a skip, not an L4 failure)$)|(?:(?:^| )writes the level compactIfNeeded actually reached on the aggressive path$)",
       "selectedDefinitions": [
         {
           "title": "lets an explicit enableL4Compaction config win over env and syncs it",
@@ -3300,6 +3651,19 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "writes the level compactIfNeeded actually reached on the aggressive path",
+          "definitionLines": [
+            143
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/overview.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:edaee89d931a117d6ea1c79ac7cc55d4b9d318169a4c6c97008b4a147c2098c6",
@@ -3322,7 +3686,7 @@
     {
       "id": "current-budget-controller",
       "file": "test/BudgetController.test.ts",
-      "pattern": "(?:(?:(?:(?:(?:^| )(?:measures a micro-stage budget against in-stage input, not the run-level cumulative input|writes in-stage usage back to the shared run accumulator while ratios and summary stay in-stage)$)|(?:(?:^| )(?:does not start L4 compaction after abort)$))|(?:(?:^| )(?:initializes and resets per-round quotas without a context window)$))|(?:(?:^| )(?:clears stale session pressure when a budget-less loop reuses the window without a stage reset)$))|(?:(?:^| )(?:clamps in-stage usage to zero and warns once if the shared accumulator drops below the baseline)$)",
+      "pattern": "(?:(?:(?:(?:(?:^| )(?:measures a micro-stage budget against in-stage input, not the run-level cumulative input|writes in-stage usage back to the shared run accumulator while ratios and summary stay in-stage)$)|(?:(?:^| )(?:does not start L4 compaction after abort)$))|(?:(?:^| )(?:initializes and resets per-round quotas without a context window)$))|(?:(?:^| )(?:clears stale session pressure when a budget-less loop reuses the window without a stage reset)$))|(?:(?:^| )(?:clamps in-stage usage to zero and warns once if the shared accumulator drops below the baseline)$)|(?:(?:^| )keeps L4 compaction disabled by default under pressure$)|(?:(?:^| )hard-stops L4 compaction when failure happens under runaway budget pressure$)",
       "selectedDefinitions": [
         {
           "title": "measures a micro-stage budget against in-stage input, not the run-level cumulative input",
@@ -3405,6 +3769,32 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "keeps L4 compaction disabled by default under pressure",
+          "definitionLines": [
+            92
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/overview.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "hard-stops L4 compaction when failure happens under runaway budget pressure",
+          "definitionLines": [
+            143
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/overview.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:75dda0540c2017b4c8c7f52af059b7f0b5abcddaa607bec7a819bfadc9813210",
@@ -5789,7 +6179,7 @@
     {
       "id": "full-depth-exit-controller",
       "file": "test/exit-controller.test.ts",
-      "pattern": "(?:(?:(?:(?:(?:(?:(?!))|(?:(?:^| )(?:阶段未声明 maxSessionInputTokens：策略层 input 会话拒绝被屏蔽、写一次诊断，并继续评估后续策略)$))|(?:(?:^| )(?:策略未实现 name 时诊断退回构造函数名)$))|(?:(?:^| )(?:abort 信号先于阶段超时：已超时 \\+ tracker 要求退出时仍报 abort_signal，且不触碰 tracker/policy)$))|(?:(?:^| )(?:阶段超时先于 tracker：超时轮不调用 tick/shouldExit，也不进入 policy 判定)$))|(?:(?:^| )(?:非 PolicyEngine 的 validateDuring 源：可屏蔽 code 仍按 code 屏蔽并在诊断中注明后续策略无法逐个评估)$))|(?:(?:^| )(?:宿主夹具同形 \\+ 活跃 tracker：首次 grace（forceTerminal），第二次 exit，诊断每个 loop 只发一次)$)",
+      "pattern": "(?:(?:(?:(?:(?:(?:(?!))|(?:(?:^| )(?:阶段未声明 maxSessionInputTokens：策略层 input 会话拒绝被屏蔽、写一次诊断，并继续评估后续策略)$))|(?:(?:^| )(?:策略未实现 name 时诊断退回构造函数名)$))|(?:(?:^| )(?:abort 信号先于阶段超时：已超时 \\+ tracker 要求退出时仍报 abort_signal，且不触碰 tracker/policy)$))|(?:(?:^| )(?:阶段超时先于 tracker：超时轮不调用 tick/shouldExit，也不进入 policy 判定)$))|(?:(?:^| )(?:非 PolicyEngine 的 validateDuring 源：可屏蔽 code 仍按 code 屏蔽并在诊断中注明后续策略无法逐个评估)$))|(?:(?:^| )(?:宿主夹具同形 \\+ 活跃 tracker：首次 grace（forceTerminal），第二次 exit，诊断每个 loop 只发一次)$)|(?:(?:^| )阶段声明了 maxSessionInputTokens：策略层 input 会话拒绝照常退出（token_budget_exhausted）$)",
       "selectedDefinitions": [
         {
           "title": "阶段未声明 maxSessionInputTokens：策略层 input 会话拒绝被屏蔽、写一次诊断，并继续评估后续策略",
@@ -5868,6 +6258,19 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "阶段声明了 maxSessionInputTokens：策略层 input 会话拒绝照常退出（token_budget_exhausted）",
+          "definitionLines": [
+            510
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/03-runtime-lifecycle/overview.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:398a759da6f85736e0be433236944968360b0af2136f1f1c1194c5fb94bf2123",
@@ -7137,7 +7540,7 @@
     {
       "id": "current-llm-input-layering",
       "file": "test/llm-input-layering.test.ts",
-      "pattern": "(?:(?:(?:^| )(?:propagates [\\s\\S]* through the actual Analyst preset prompt boundary|keeps crossRefs and suggestionsForNextTier in the real Analyst prompt with [\\s\\S]* prior dimensions|re-injects reflections when a port truncated to a larger budget than the analyst session budget|preserves the analysis task when session memory cannot be read|asks only for verification in verify-only rescan mode|reports reflections that alone exceed the session budget instead of re-injecting them)$)|(?:(?:^| )(?:cuts deterministic refs at entry boundaries and records only the visible prefix)$))|(?:(?:^| )(?:leaves the visible-ref ledger fields absent for assemblies that do not report them)$)",
+      "pattern": "(?:(?:(?:^| )(?:propagates [\\s\\S]* through the actual Analyst preset prompt boundary|keeps crossRefs and suggestionsForNextTier in the real Analyst prompt with [\\s\\S]* prior dimensions|re-injects reflections when a port truncated to a larger budget than the analyst session budget|preserves the analysis task when session memory cannot be read|asks only for verification in verify-only rescan mode|reports reflections that alone exceed the session budget instead of re-injecting them)$)|(?:(?:^| )(?:cuts deterministic refs at entry boundaries and records only the visible prefix)$))|(?:(?:^| )(?:leaves the visible-ref ledger fields absent for assemblies that do not report them)$)|(?:(?:^| )does not start provider work after [\\s\\S]*? cancels$)|(?:(?:^| )renders missing host evidence as unknown and records one diagnostic$)",
       "selectedDefinitions": [
         {
           "title": "propagates %s through the actual Analyst preset prompt boundary",
@@ -7301,6 +7704,32 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "does not start provider work after %s cancels",
+          "definitionLines": [
+            1618
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/07-memory-context/source-review-and-recovery.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "renders missing host evidence as unknown and records one diagnostic",
+          "definitionLines": [
+            2730
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/07-memory-context/source-review-and-recovery.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:f04815ea6c58675e75d30beff67ce1452de344c9d4c752f540b8a3ba4b4105d4",
@@ -7459,7 +7888,7 @@
     {
       "id": "current-memory-context",
       "file": "test/memory-context.test.ts",
-      "pattern": "(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:^| )(?:returns an empty dynamic memory prompt without scopeId when several scopes are active|returns visible degraded diagnostics when evidence search fails|normalizes invalid time limits without creating an unbounded request|fits actual rendered memory text within the supplied token budget|preserves prior bootstrap memory when a replacement INSERT fails|fails fast when the Core semantic memory schema shape drifts|keeps the single-scope implicit fallback writable and logs implicit-current-scope at debug|reports non-Error throws by value in noteFinding receipts instead of \"undefined\"|bad report replacement must not remove the live report indexes|keeps an earlier digest and its crossRefs when a resumed report omits digest|migrates legacy ledger-label evidence indexes before replacing a restored report|legacy snapshots infer report ownership without deleting distinct independent evidence|rejects noteFinding without scopeId when two scopes are active and warns with the scope count|isolates per-scope budgets when asynchronous reads finish in reverse order|keeps the complete request budget stable across concurrent reconfiguration|locates the missing-SessionStore degradation in logs when get_previous_evidence runs through the handler|new report generations retain unrelated and independent restored evidence|clears the digest and its crossRefs only when a report passes digest: null|normalizes a malformed AI digest at addDimensionDigest with a located warning|normalizes a malformed tier reflection at addTierReflection and keeps it round-trippable|snapshot edits do not mutate the current session|preserves evidence through a persisted JSON snapshot round trip|rejects malformed nested session data before replacing state: [\\s\\S]*)$)|(?:(?:^| )(?:keeps the previous index intact when an index write is interrupted)$))|(?:(?:^| )(?:logs why conversation history is empty when the file is missing or unreadable)$))|(?:(?:^| )(?:persists conversation index and loads only valid JSONL messages within budget)$))|(?:(?:^| )(?:rejects conversation ids that escape the store for reads and appends)$))|(?:(?:^| )(?:warns when an evicted conversation history file cannot be deleted)$))|(?:(?:^| )(?:warns when the index cannot be parsed instead of silently resetting it)$))|(?:(?:^| )(?:warns with the number of index entries dropped by validation)$))|(?:(?:^| )(?:downgrades MERGE to ADD when the merged text would exceed 500 characters)$))|(?:(?:^| )(?:drops malformed candidate provenance with warnings and caps merged lists without losing existing items)$))|(?:(?:^| )(?:keeps a same-batch contradiction from another dimension as a separate memory with a diagnostic)$))|(?:(?:^| )(?:preserves a committed consolidation receipt if final logger fails)$))|(?:(?:^| )(?:replaces a cross-generation contradiction and moves source metadata to the new statement)$))|(?:(?:^| )(?:rolls back bootstrap deletion and an earlier successful replacement insert)$))|(?:(?:^| )(?:logs swallowed conversation summary failures instead of dropping them)$))|(?:(?:^| )(?:marks missing SessionStore evidence search as degraded instead of silently empty)$))|(?:(?:^| )(?:rebuilds legacy evidence only when the persisted evidence field is absent)$))|(?:(?:^| )(?:rejects a malformed persisted snapshot through fromJSON and validateSessionStoreShape)$)",
+      "pattern": "(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:^| )(?:returns an empty dynamic memory prompt without scopeId when several scopes are active|returns visible degraded diagnostics when evidence search fails|normalizes invalid time limits without creating an unbounded request|fits actual rendered memory text within the supplied token budget|preserves prior bootstrap memory when a replacement INSERT fails|fails fast when the Core semantic memory schema shape drifts|keeps the single-scope implicit fallback writable and logs implicit-current-scope at debug|reports non-Error throws by value in noteFinding receipts instead of \"undefined\"|bad report replacement must not remove the live report indexes|keeps an earlier digest and its crossRefs when a resumed report omits digest|migrates legacy ledger-label evidence indexes before replacing a restored report|legacy snapshots infer report ownership without deleting distinct independent evidence|rejects noteFinding without scopeId when two scopes are active and warns with the scope count|isolates per-scope budgets when asynchronous reads finish in reverse order|keeps the complete request budget stable across concurrent reconfiguration|locates the missing-SessionStore degradation in logs when get_previous_evidence runs through the handler|new report generations retain unrelated and independent restored evidence|clears the digest and its crossRefs only when a report passes digest: null|normalizes a malformed AI digest at addDimensionDigest with a located warning|normalizes a malformed tier reflection at addTierReflection and keeps it round-trippable|snapshot edits do not mutate the current session|preserves evidence through a persisted JSON snapshot round trip|rejects malformed nested session data before replacing state: [\\s\\S]*)$)|(?:(?:^| )(?:keeps the previous index intact when an index write is interrupted)$))|(?:(?:^| )(?:logs why conversation history is empty when the file is missing or unreadable)$))|(?:(?:^| )(?:persists conversation index and loads only valid JSONL messages within budget)$))|(?:(?:^| )(?:rejects conversation ids that escape the store for reads and appends)$))|(?:(?:^| )(?:warns when an evicted conversation history file cannot be deleted)$))|(?:(?:^| )(?:warns when the index cannot be parsed instead of silently resetting it)$))|(?:(?:^| )(?:warns with the number of index entries dropped by validation)$))|(?:(?:^| )(?:downgrades MERGE to ADD when the merged text would exceed 500 characters)$))|(?:(?:^| )(?:drops malformed candidate provenance with warnings and caps merged lists without losing existing items)$))|(?:(?:^| )(?:keeps a same-batch contradiction from another dimension as a separate memory with a diagnostic)$))|(?:(?:^| )(?:preserves a committed consolidation receipt if final logger fails)$))|(?:(?:^| )(?:replaces a cross-generation contradiction and moves source metadata to the new statement)$))|(?:(?:^| )(?:rolls back bootstrap deletion and an earlier successful replacement insert)$))|(?:(?:^| )(?:logs swallowed conversation summary failures instead of dropping them)$))|(?:(?:^| )(?:marks missing SessionStore evidence search as degraded instead of silently empty)$))|(?:(?:^| )(?:rebuilds legacy evidence only when the persisted evidence field is absent)$))|(?:(?:^| )(?:rejects a malformed persisted snapshot through fromJSON and validateSessionStoreShape)$)|(?:(?:^| )does not accept late embedding results or touch memories after cancellation$)",
       "selectedDefinitions": [
         {
           "title": "returns an empty dynamic memory prompt without scopeId when several scopes are active",
@@ -8172,6 +8601,19 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "does not accept late embedding results or touch memories after cancellation",
+          "definitionLines": [
+            162
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/07-memory-context/source-review-and-recovery.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:bc2c757da2aa0a5a7cd840fe2958d940626a93a4a301281395a6ec58e576dcfc",
@@ -8957,7 +9399,7 @@
     {
       "id": "current-native-provider-sdk",
       "file": "test/native-provider-sdk.test.ts",
-      "pattern": "(?:^| )(?:keeps DeepSeek reasoning after the runtime truncates a nine-call round \\([\\s\\S]* history\\)|executes one actual Runtime tool round and keeps native reasoning out of progress events)$",
+      "pattern": "(?:^| )(?:keeps DeepSeek reasoning after the runtime truncates a nine-call round \\([\\s\\S]* history\\)|executes one actual Runtime tool round and keeps native reasoning out of progress events)$|(?:(?:^| )preserves the current assistant text when continuation coverage changed: [\\s\\S]*?$)|(?:(?:^| )honors explicit Claude retry configuration while keeping SDK attempts single$)|(?:(?:^| )keeps DeepSeek reasoning for a knowledge submit round the agent compacted, without repeated warnings$)|(?:(?:^| )sends a compacted [\\s\\S]*? round as unsigned history; only the Gemini 3 SDK sentinel warning repeats per request$)|(?:(?:^| )falls back to unsigned DeepSeek reasoning only when a rejected continuation still matches the current identity$)",
       "selectedDefinitions": [
         {
           "title": "keeps DeepSeek reasoning after the runtime truncates a nine-call round (%s history)",
@@ -8995,6 +9437,71 @@
             {
               "kind": "map",
               "path": "alembic-agent-architecture-atlas/maps/11-observability/overview.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "preserves the current assistant text when continuation coverage changed: %s",
+          "definitionLines": [
+            279
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/04-ai-protocols/call-flow.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "honors explicit Claude retry configuration while keeping SDK attempts single",
+          "definitionLines": [
+            684
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/04-ai-protocols/call-flow.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "keeps DeepSeek reasoning for a knowledge submit round the agent compacted, without repeated warnings",
+          "definitionLines": [
+            1461
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/04-ai-protocols/call-flow.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "sends a compacted $model round as unsigned history; only the Gemini 3 SDK sentinel warning repeats per request",
+          "definitionLines": [
+            1627
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/04-ai-protocols/call-flow.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "falls back to unsigned DeepSeek reasoning only when a rejected continuation still matches the current identity",
+          "definitionLines": [
+            1716
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/04-ai-protocols/call-flow.md"
             }
           ],
           "parameterized": false
@@ -9111,7 +9618,7 @@
     {
       "id": "current-pipeline-outcome-abandoned",
       "file": "test/pipeline-outcome-abandoned.test.ts",
-      "pattern": "(?:^| )(?:gate pass → outcome=completed，无 abandon 字段|counts the cost of a returned timed-out attempt before successful fast retry|analysis_retry 耗尽 → outcome=abandoned\\(action=retry_exhausted\\)，degraded 保持 false|gate degrade → outcome=abandoned 携带 stage/action/reason，且下游执行阶段被跳过|record_repair 救不回 → degraded_no_findings 同样进入一等结局\\(第二个降级点\\)|rescan \\+ rejection_gate 判 retry：首轮按 cap=2 封顶；首轮持久化 1 条、拒绝 2 条 → 重试轮 maxSubmits=1\\(retryBudget 其余原值、无 targetSubmits\\)，真实 tracker 第 1 次持久化后进入 SUMMARIZE|returns the latest main-stage reply after rewrite falls back to analysis retry|retry 耗尽但 skipOnFail=false → 仍写 pipeline_gate_retry_exhausted，message 说明下游继续执行|自定义门返回拼错动作 \"analysis-retry\" → 下游被终止且 warnings 含 pipeline_gate_non_pass_terminated|评估器抛错 → 抛出前写 pipeline_gate_evaluation_failed\\(门名、源阶段\\)，原错误仍原样抛出|评估器返回非对象 → 同样写 pipeline_gate_evaluation_failed 并抛出 Error|rescan \\+ rejection_gate 判 retry：首轮已持久化 2 条\\(满额\\)、拒绝 3 条 → 跳过门重试，outcome=completed，warn 日志与诊断 producer_retry_skipped_cap_exhausted|Factory：rescanContext\\.createBudget=2 → produce\\.budget 写入 hardSubmitCap=2\\(与 maxSubmits/softSubmitLimit 同值\\))$",
+      "pattern": "(?:^| )(?:gate pass → outcome=completed，无 abandon 字段|counts the cost of a returned timed-out attempt before successful fast retry|analysis_retry 耗尽 → outcome=abandoned\\(action=retry_exhausted\\)，degraded 保持 false|gate degrade → outcome=abandoned 携带 stage/action/reason，且下游执行阶段被跳过|record_repair 救不回 → degraded_no_findings 同样进入一等结局\\(第二个降级点\\)|rescan \\+ rejection_gate 判 retry：首轮按 cap=2 封顶；首轮持久化 1 条、拒绝 2 条 → 重试轮 maxSubmits=1\\(retryBudget 其余原值、无 targetSubmits\\)，真实 tracker 第 1 次持久化后进入 SUMMARIZE|returns the latest main-stage reply after rewrite falls back to analysis retry|retry 耗尽但 skipOnFail=false → 仍写 pipeline_gate_retry_exhausted，message 说明下游继续执行|自定义门返回拼错动作 \"analysis-retry\" → 下游被终止且 warnings 含 pipeline_gate_non_pass_terminated|评估器抛错 → 抛出前写 pipeline_gate_evaluation_failed\\(门名、源阶段\\)，原错误仍原样抛出|评估器返回非对象 → 同样写 pipeline_gate_evaluation_failed 并抛出 Error|rescan \\+ rejection_gate 判 retry：首轮已持久化 2 条\\(满额\\)、拒绝 3 条 → 跳过门重试，outcome=completed，warn 日志与诊断 producer_retry_skipped_cap_exhausted|Factory：rescanContext\\.createBudget=2 → produce\\.budget 写入 hardSubmitCap=2\\(与 maxSubmits/softSubmitLimit 同值\\))$|(?:(?:^| )abandoned child 聚合进父结果 phases\\.abandonedModules\\(含 stage/action/reason\\)$)|(?:(?:^| )rescan 硬上限：createBudget=2 \\+ 10 条 findings → maxSubmits=2/targetSubmits=2，第 2 次提交后进入 SUMMARIZE 且完成文本被接受$)|(?:(?:^| )rescan \\+ 首轮硬超时且零工具调用 → fast-retry 预算 maxSubmits=softSubmitLimit=2\\(=cap\\)，retryBudget 其余原值、无 targetSubmits$)",
       "selectedDefinitions": [
         {
           "title": "gate pass → outcome=completed，无 abandon 字段",
@@ -9348,6 +9855,45 @@
           "title": "Factory：rescanContext.createBudget=2 → produce.budget 写入 hardSubmitCap=2(与 maxSubmits/softSubmitLimit 同值)",
           "definitionLines": [
             788
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/stage-failures-and-prompts.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "abandoned child 聚合进父结果 phases.abandonedModules(含 stage/action/reason)",
+          "definitionLines": [
+            351
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/overview.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "rescan 硬上限：createBudget=2 + 10 条 findings → maxSubmits=2/targetSubmits=2，第 2 次提交后进入 SUMMARIZE 且完成文本被接受",
+          "definitionLines": [
+            803
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/02-service-orchestration/stage-failures-and-prompts.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "rescan + 首轮硬超时且零工具调用 → fast-retry 预算 maxSubmits=softSubmitLimit=2(=cap)，retryBudget 其余原值、无 targetSubmits",
+          "definitionLines": [
+            1255
           ],
           "origins": [
             {
@@ -10154,7 +10700,7 @@
     {
       "id": "current-recipe-production-profile-adapter",
       "file": "test/recipe-production-profile-adapter.test.ts",
-      "pattern": "(?:^| )(?:checks cancellation after preparation yields and before starting the Core write|knowledge\\.submit keeps a CRLF coreCode cited from a CRLF file, sending it LF-normalized to the gateway|retains the confirmed identity when real Core relation readback makes created\\.raw null|surfaces Core readiness violations structurally while the candidate remains pending|ignores a top-level _submitTitleAttempts dictionary for the hard stop-loss|keeps the title attempt count only inside the session counter box)$",
+      "pattern": "(?:^| )(?:checks cancellation after preparation yields and before starting the Core write|knowledge\\.submit keeps a CRLF coreCode cited from a CRLF file, sending it LF-normalized to the gateway|retains the confirmed identity when real Core relation readback makes created\\.raw null|surfaces Core readiness violations structurally while the candidate remains pending|ignores a top-level _submitTitleAttempts dictionary for the hard stop-loss|keeps the title attempt count only inside the session counter box)$|(?:(?:^| )keeps a Core commit confirmed after cancellation [\\s\\S]*? a session store and skips new post-commit work$)|(?:(?:^| )keeps the persisted receipt when [\\s\\S]*? post-processing fails$)|(?:(?:^| )retains the confirmed created wrapper when its optional [\\s\\S]*? fails$)|(?:(?:^| )maps a Core consolidation proposal to merged_into_proposal with a warn trace and no persisted count$)|(?:(?:^| )marks a consolidation proposal confirmed after cancellation as a completed mutation$)|(?:(?:^| )attaches Core pendingSemanticReview to a created receipt$)|(?:(?:^| )returns a degraded traced receipt instead of a bare processed result for [\\s\\S]*?$)|(?:(?:^| )the producer prompt routes every non-created ok status the submit handler returns$)",
       "selectedDefinitions": [
         {
           "title": "checks cancellation after preparation yields and before starting the Core write",
@@ -10262,6 +10808,110 @@
             {
               "kind": "rebase-exact",
               "origin": "tools"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "keeps a Core commit confirmed after cancellation %s a session store and skips new post-commit work",
+          "definitionLines": [
+            806
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/08-evidence-knowledge/failure-and-receipts.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "keeps the persisted receipt when %s post-processing fails",
+          "definitionLines": [
+            874
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/08-evidence-knowledge/failure-and-receipts.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "retains the confirmed created wrapper when its optional %s fails",
+          "definitionLines": [
+            1776
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/08-evidence-knowledge/failure-and-receipts.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "maps a Core consolidation proposal to merged_into_proposal with a warn trace and no persisted count",
+          "definitionLines": [
+            2752
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/08-evidence-knowledge/failure-and-receipts.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "marks a consolidation proposal confirmed after cancellation as a completed mutation",
+          "definitionLines": [
+            2800
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/08-evidence-knowledge/failure-and-receipts.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "attaches Core pendingSemanticReview to a created receipt",
+          "definitionLines": [
+            2834
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/08-evidence-knowledge/failure-and-receipts.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "returns a degraded traced receipt instead of a bare processed result for %s",
+          "definitionLines": [
+            2866
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/08-evidence-knowledge/failure-and-receipts.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "the producer prompt routes every non-created ok status the submit handler returns",
+          "definitionLines": [
+            2905
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/08-evidence-knowledge/failure-and-receipts.md"
             }
           ],
           "parameterized": false
@@ -13557,7 +14207,7 @@
     {
       "id": "current-runtime-bridge-private-fields",
       "file": "test/runtime-bridge-private-fields.test.ts",
-      "pattern": "(?:^| )(?:removes threadId, reasoningContent and apiKey from the result the model receives|keeps a top-level string result verbatim in both carriers \\(L3-P7c\\))$",
+      "pattern": "(?:^| )(?:removes threadId, reasoningContent and apiKey from the result the model receives|keeps a top-level string result verbatim in both carriers \\(L3-P7c\\))$|(?:(?:^| )keeps business fields whose names only resemble private fields$)|(?:(?:^| )keeps plain, non-JSON text untouched$)",
       "selectedDefinitions": [
         {
           "title": "removes threadId, reasoningContent and apiKey from the result the model receives",
@@ -13595,6 +14245,32 @@
               "kind": "prior-executed",
               "group": "runtime-runtime-bridge-private-fields",
               "priorTitle": "keeps a top-level string result verbatim in both carriers (L3-P7c)"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "keeps business fields whose names only resemble private fields",
+          "definitionLines": [
+            227
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/13-end-to-end/receipt-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "keeps plain, non-JSON text untouched",
+          "definitionLines": [
+            410
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/13-end-to-end/receipt-and-recovery.md"
             }
           ],
           "parameterized": false
@@ -13748,7 +14424,7 @@
     {
       "id": "current-runtime-efficiency",
       "file": "test/runtime-efficiency.test.ts",
-      "pattern": "(?:(?:(?:(?:^| )(?:captures evidence before tracker and trace consume the same envelope|awaits before hooks and invokes after hooks in registration order|short-circuits a [\\s\\S]* verdict but still runs all after hooks|keeps reused errors isolated by invocation and call, then consumes each receipt once|counts a non-blocked short circuit as a cache hit only when the middleware declares it|keeps an undeclared short-circuit result when the runtime logger throws|keeps numeric token metrics but redacts secret-like and non-metric token fields)$)|(?:(?:^| )(?:never treats an error payload as a returned receipt when a before hook fails)$))|(?:(?:^| )(?:wraps a success-shaped blocked verdict as a failure payload in the engine \\(I44\\))$))|(?:(?:^| )(?:blocks [\\s\\S]*? before host dispatch)$)",
+      "pattern": "(?:(?:(?:(?:^| )(?:captures evidence before tracker and trace consume the same envelope|awaits before hooks and invokes after hooks in registration order|short-circuits a [\\s\\S]* verdict but still runs all after hooks|keeps reused errors isolated by invocation and call, then consumes each receipt once|counts a non-blocked short circuit as a cache hit only when the middleware declares it|keeps an undeclared short-circuit result when the runtime logger throws|keeps numeric token metrics but redacts secret-like and non-metric token fields)$)|(?:(?:^| )(?:never treats an error payload as a returned receipt when a before hook fails)$))|(?:(?:^| )(?:wraps a success-shaped blocked verdict as a failure payload in the engine \\(I44\\))$))|(?:(?:^| )(?:blocks [\\s\\S]*? before host dispatch)$)|(?:(?:^| )makes the runtime receipt and PCV read a success-shaped blocked verdict as failure$)|(?:(?:^| )projects a blocked [\\s\\S]*? verdict without result as a failure instead of throwing$)|(?:(?:^| )retries the host after a [\\s\\S]*? failure instead of caching it$)",
       "selectedDefinitions": [
         {
           "title": "captures evidence before tracker and trace consume the same envelope",
@@ -13944,6 +14620,45 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "makes the runtime receipt and PCV read a success-shaped blocked verdict as failure",
+          "definitionLines": [
+            243
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/13-end-to-end/receipt-and-recovery.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "projects a blocked %s verdict without result as a failure instead of throwing",
+          "definitionLines": [
+            282
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/13-end-to-end/receipt-and-recovery.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "retries the host after a $label failure instead of caching it",
+          "definitionLines": [
+            788
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/13-end-to-end/receipt-and-recovery.md"
+            }
+          ],
+          "parameterized": true
         }
       ],
       "sourceTestFingerprint": "sha256:bff820baab86eb4571caa927d5c6b40627abb531cc4759d11728c69677f574b1",
@@ -14904,7 +15619,7 @@
     {
       "id": "current-scan-run-projection",
       "file": "test/scan-run-projection.test.ts",
-      "pattern": "(?:^| )(?:runScanAgentTask passes per-file language into the run file cache|projects a knowledge\\.submit created envelope as an existing staging Recipe|returns no Recipes when the production scan never submits provider output|does not manufacture a Recipe from provider text after rejected or failed submits|does not hide scan timeout while preserving confirmed partial receipts=[\\s\\S]*)$",
+      "pattern": "(?:^| )(?:runScanAgentTask passes per-file language into the run file cache|projects a knowledge\\.submit created envelope as an existing staging Recipe|returns no Recipes when the production scan never submits provider output|does not manufacture a Recipe from provider text after rejected or failed submits|does not hide scan timeout while preserving confirmed partial receipts=[\\s\\S]*)$|(?:(?:^| )keeps only persisted pending or staging created envelopes from a mixed batch$)|(?:(?:^| )summarize projection retains the persisted Recipe identity and readiness$)|(?:(?:^| )never projects a created payload inside an explicitly failed receipt$)|(?:(?:^| )keeps created results wrapped in a successful host envelope$)|(?:(?:^| )reports knowledgeCallCount, keeps the deprecated alias and drops parseError$)",
       "selectedDefinitions": [
         {
           "title": "runScanAgentTask passes per-file language into the run file cache",
@@ -15002,6 +15717,71 @@
             }
           ],
           "parameterized": true
+        },
+        {
+          "title": "keeps only persisted pending or staging created envelopes from a mixed batch",
+          "definitionLines": [
+            81
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/09-domain-runs/result-matrix.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "summarize projection retains the persisted Recipe identity and readiness",
+          "definitionLines": [
+            182
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/09-domain-runs/result-matrix.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "never projects a created payload inside an explicitly failed receipt",
+          "definitionLines": [
+            244
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/09-domain-runs/result-matrix.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "keeps created results wrapped in a successful host envelope",
+          "definitionLines": [
+            253
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/09-domain-runs/result-matrix.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "reports knowledgeCallCount, keeps the deprecated alias and drops parseError",
+          "definitionLines": [
+            497
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/09-domain-runs/result-matrix.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:585b2eee4fbc430361d2ec5908152ae494b0251fb433f2297780acef05af00b5",
@@ -15105,7 +15885,7 @@
     {
       "id": "current-strict-iterative-analysis",
       "file": "test/strict-iterative-analysis.test.ts",
-      "pattern": "(?:^| )(?:rejects an untyped analysis_retry instead of entering the strict retry loop|enrolls and executes a discovered counterquery, then reruns Analyst to a stable fixpoint|fails closed when a typed retry would exceed the explicit epoch bound|fails closed when a retry does not advance the append-only epoch state|checks an expected schedule hash before committing seal and caches the sealed schedule)$",
+      "pattern": "(?:^| )(?:rejects an untyped analysis_retry instead of entering the strict retry loop|enrolls and executes a discovered counterquery, then reruns Analyst to a stable fixpoint|fails closed when a typed retry would exceed the explicit epoch bound|fails closed when a retry does not advance the append-only epoch state|checks an expected schedule hash before committing seal and caches the sealed schedule)$|(?:(?:^| )rejects a pre-authorized shadow obligation omitted from the typed retry outcome$)",
       "selectedDefinitions": [
         {
           "title": "rejects an untyped analysis_retry instead of entering the strict retry loop",
@@ -15214,6 +15994,19 @@
             {
               "kind": "map",
               "path": "alembic-agent-architecture-atlas/maps/10-strict-production/overview.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "rejects a pre-authorized shadow obligation omitted from the typed retry outcome",
+          "definitionLines": [
+            477
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/10-strict-production/authority-boundaries.md"
             }
           ],
           "parameterized": false
@@ -15581,7 +16374,7 @@
     {
       "id": "current-tool-availability",
       "file": "test/tool-availability.test.ts",
-      "pattern": "(?:^| )(?:explains the same capability rejection as execute without allocating a context|keeps safe-integer admission for the review queue limit before host allocation|refreshes host availability after a queued call gains its execution slot|blocks terminal\\.exec before starting a process when the injected executor has no exec method)$",
+      "pattern": "(?:^| )(?:explains the same capability rejection as execute without allocating a context|keeps safe-integer admission for the review queue limit before host allocation|refreshes host availability after a queued call gains its execution slot|blocks terminal\\.exec before starting a process when the injected executor has no exec method)$|(?:(?:^| )rejects malformed [\\s\\S]*? [\\s\\S]*? before host allocation or writes$)|(?:(?:^| )preserves wildcard, empty, and own-key semantics for valid [\\s\\S]*? contracts$)|(?:(?:^| )rechecks changed [\\s\\S]*? action permissions when a queued writer gains its slot$)",
       "selectedDefinitions": [
         {
           "title": "explains the same capability rejection as execute without allocating a context",
@@ -15646,6 +16439,45 @@
             }
           ],
           "parameterized": false
+        },
+        {
+          "title": "rejects malformed $source $kind before host allocation or writes",
+          "definitionLines": [
+            185
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/05-tool-contracts/call-flow.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "preserves wildcard, empty, and own-key semantics for valid %s contracts",
+          "definitionLines": [
+            304
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/05-tool-contracts/call-flow.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "rechecks changed %s action permissions when a queued writer gains its slot",
+          "definitionLines": [
+            341
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/05-tool-contracts/call-flow.md"
+            }
+          ],
+          "parameterized": true
         }
       ],
       "sourceTestFingerprint": "sha256:3255829d5156945523e50a76728f3394a2a8e8b5735533da8a2edfb8aa248002",
@@ -16080,7 +16912,7 @@
     {
       "id": "current-tool-resource-scope",
       "file": "test/tool-resource-scope.test.ts",
-      "pattern": "(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:^| )(?:reports cleanup errors without replacing the completed result|does not resurrect a timed-out run when a legacy strategy starts a late loop without its signal|shares the run across stages, assigns distinct views, then releases both views and the run)$)|(?:(?:^| )(?:retains rg exit 2 matches as diagnosed partial output and never caches them)$))|(?:(?:^| )(?:settles rg [\\s\\S]*? once, retaining observed matches without fallback or cache)$))|(?:(?:^| )(?:rejects invalid regex rather than reporting no matches \\(fallback=[\\s\\S]*?\\))$))|(?:(?:^| )(?:bounds structured search at the action/request quota \\([\\s\\S]*?\\) without inventing source evidence)$))|(?:(?:^| )(?:does not reuse full visibility after the router truncates an oversized single read)$))|(?:(?:^| )(?:rejects a freshness read error instead of treating an existing file as new)$))|(?:(?:^| )(?:honors the final cancellation boundary at [\\s\\S]*? without inventing a rollback)$))|(?:(?:^| )(?:invalidates [\\s\\S]*? search results once a write is attempted \\(failure=[\\s\\S]*?\\))$))|(?:(?:^| )(?:preserves a confirmed write when optional fingerprint maintenance will [\\s\\S]*?)$)",
+      "pattern": "(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:^| )(?:reports cleanup errors without replacing the completed result|does not resurrect a timed-out run when a legacy strategy starts a late loop without its signal|shares the run across stages, assigns distinct views, then releases both views and the run)$)|(?:(?:^| )(?:retains rg exit 2 matches as diagnosed partial output and never caches them)$))|(?:(?:^| )(?:settles rg [\\s\\S]*? once, retaining observed matches without fallback or cache)$))|(?:(?:^| )(?:rejects invalid regex rather than reporting no matches \\(fallback=[\\s\\S]*?\\))$))|(?:(?:^| )(?:bounds structured search at the action/request quota \\([\\s\\S]*?\\) without inventing source evidence)$))|(?:(?:^| )(?:does not reuse full visibility after the router truncates an oversized single read)$))|(?:(?:^| )(?:rejects a freshness read error instead of treating an existing file as new)$))|(?:(?:^| )(?:honors the final cancellation boundary at [\\s\\S]*? without inventing a rollback)$))|(?:(?:^| )(?:invalidates [\\s\\S]*? search results once a write is attempted \\(failure=[\\s\\S]*?\\))$))|(?:(?:^| )(?:preserves a confirmed write when optional fingerprint maintenance will [\\s\\S]*?)$)|(?:(?:^| )uses a new run when the same runtime is called directly again$)|(?:(?:^| )invalidates the next read view when the model history quota truncates a read result$)",
       "selectedDefinitions": [
         {
           "title": "reports cleanup errors without replacing the completed result",
@@ -16258,6 +17090,32 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "uses a new run when the same runtime is called directly again",
+          "definitionLines": [
+            675
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/00-core-objects.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "invalidates the next read view when the model history quota truncates a read result",
+          "definitionLines": [
+            691
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/00-core-objects.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:4a23d2b1fd3df4cdcd528a8908cf0e674751a848bd1e2bacf09f443f8f3f0841",
@@ -16280,7 +17138,7 @@
     {
       "id": "current-tool-runtime-contract",
       "file": "test/tool-runtime-contract.test.ts",
-      "pattern": "(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:^| )(?:surfaces the denial as a blocked envelope with the diagnostic through the host adapter|state 2 \\(CG-3\\): rejects a write when the file changed externally since last read|rejects code\\.[\\s\\S]* through a symlink outside the project)$)|(?:(?:^| )(?:reports a repeated all-pattern search as a cache hit so the runtime bridge stops counting a miss)$))|(?:(?:^| )(?:marks a partially cached search with code_search_cache_hit without claiming a whole hit)$))|(?:(?:^| )(?:continues past a pattern whose output overflowed before enough hits and names it in the warning)$))|(?:(?:^| )(?:finishes as satisfied once maxResults hits are collected without waiting for rg to exit)$))|(?:(?:^| )(?:rejects a glob shape the fallback cannot evaluate instead of reporting zero hits)$))|(?:(?:^| )(?:stops at the global fallback file cap and reports the unsatisfied pattern as partial)$))|(?:(?:^| )(?:counts unreadable subdirectories and files in a warning instead of failing or hiding them)$))|(?:(?:^| )(?:classifies cancellation during the fallback scan as [\\s\\S]*? and stops walking)$))|(?:(?:^| )(?:serves requested ranges after a cached read of [\\s\\S]*? lines)$))|(?:(?:^| )(?:rejects a non-positive-integer range [\\s\\S]*?)$))|(?:(?:^| )(?:returns an empty range with a warning when startLine is past the end of the file)$))|(?:(?:^| )(?:keeps CRLF range reads byte-aligned with the evidence ledger freshness slice)$))|(?:(?:^| )(?:reports a batch with a missing file as partial while keeping ok and the data shape)$))|(?:(?:^| )(?:reports a batch cancelled after the first file as aborted with the skipped files named)$))|(?:(?:^| )(?:reports a batch stopped by the run deadline after the first file as timeout, not aborted)$))|(?:(?:^| )(?:returns the partial tree when cancelled during the walk and stops reading directories)$))|(?:(?:^| )(?:marks an unreadable subdirectory as <unreadable> instead of failing the whole tree)$))|(?:(?:^| )(?:stops walking at the entry cap and reports code_structure_truncated)$))|(?:(?:^| )(?:does not let Unicode folding turn a non-template \\.env\\.\\* spelling into an allowed template)$))|(?:(?:^| )(?:state 4: writes a brand-new \\(disk-absent\\) file without requiring a prior read)$))|(?:(?:^| )(?:state 1: rejects a write to a disk-existing file that was NOT read this run)$))|(?:(?:^| )(?:state 3: allows a write after a consistent read \\(same ctx, disk unchanged\\))$))|(?:(?:^| )(?:passthrough: with no deltaCache injected the gate does not false-reject a disk-existing write)$))|(?:(?:^| )(?:degrades the write gate to an exact content comparison for a cache without isFresh)$)",
+      "pattern": "(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:(?:^| )(?:surfaces the denial as a blocked envelope with the diagnostic through the host adapter|state 2 \\(CG-3\\): rejects a write when the file changed externally since last read|rejects code\\.[\\s\\S]* through a symlink outside the project)$)|(?:(?:^| )(?:reports a repeated all-pattern search as a cache hit so the runtime bridge stops counting a miss)$))|(?:(?:^| )(?:marks a partially cached search with code_search_cache_hit without claiming a whole hit)$))|(?:(?:^| )(?:continues past a pattern whose output overflowed before enough hits and names it in the warning)$))|(?:(?:^| )(?:finishes as satisfied once maxResults hits are collected without waiting for rg to exit)$))|(?:(?:^| )(?:rejects a glob shape the fallback cannot evaluate instead of reporting zero hits)$))|(?:(?:^| )(?:stops at the global fallback file cap and reports the unsatisfied pattern as partial)$))|(?:(?:^| )(?:counts unreadable subdirectories and files in a warning instead of failing or hiding them)$))|(?:(?:^| )(?:classifies cancellation during the fallback scan as [\\s\\S]*? and stops walking)$))|(?:(?:^| )(?:serves requested ranges after a cached read of [\\s\\S]*? lines)$))|(?:(?:^| )(?:rejects a non-positive-integer range [\\s\\S]*?)$))|(?:(?:^| )(?:returns an empty range with a warning when startLine is past the end of the file)$))|(?:(?:^| )(?:keeps CRLF range reads byte-aligned with the evidence ledger freshness slice)$))|(?:(?:^| )(?:reports a batch with a missing file as partial while keeping ok and the data shape)$))|(?:(?:^| )(?:reports a batch cancelled after the first file as aborted with the skipped files named)$))|(?:(?:^| )(?:reports a batch stopped by the run deadline after the first file as timeout, not aborted)$))|(?:(?:^| )(?:returns the partial tree when cancelled during the walk and stops reading directories)$))|(?:(?:^| )(?:marks an unreadable subdirectory as <unreadable> instead of failing the whole tree)$))|(?:(?:^| )(?:stops walking at the entry cap and reports code_structure_truncated)$))|(?:(?:^| )(?:does not let Unicode folding turn a non-template \\.env\\.\\* spelling into an allowed template)$))|(?:(?:^| )(?:state 4: writes a brand-new \\(disk-absent\\) file without requiring a prior read)$))|(?:(?:^| )(?:state 1: rejects a write to a disk-existing file that was NOT read this run)$))|(?:(?:^| )(?:state 3: allows a write after a consistent read \\(same ctx, disk unchanged\\))$))|(?:(?:^| )(?:passthrough: with no deltaCache injected the gate does not false-reject a disk-existing write)$))|(?:(?:^| )(?:degrades the write gate to an exact content comparison for a cache without isFresh)$)|(?:(?:^| )does not execute a queued mutation after cancellation$)|(?:(?:^| )tags an availability re-read failure after scheduling as a host context failure$)|(?:(?:^| )passes an immutable registry view with the actual handler and preserves execution errors$)",
       "selectedDefinitions": [
         {
           "title": "surfaces the denial as a blocked envelope with the diagnostic through the host adapter",
@@ -16632,6 +17490,45 @@
               "path": "evidence/reviews/source-full-v6.json"
             }
           ]
+        },
+        {
+          "title": "does not execute a queued mutation after cancellation",
+          "definitionLines": [
+            489
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/05-tool-contracts/call-flow.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "tags an availability re-read failure after scheduling as a host context failure",
+          "definitionLines": [
+            3590
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/05-tool-contracts/call-flow.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "passes an immutable registry view with the actual handler and preserves execution errors",
+          "definitionLines": [
+            410
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/05-tool-contracts/call-flow.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
       "sourceTestFingerprint": "sha256:533a5a6acdc469a19106a39239a5329bd415be65cc858072d7781876fe1efecf",

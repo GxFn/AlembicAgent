@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: reading-index
 topic: "00"
-title: 阅读路线
+title: AlembicAgent 架构图谱
 viewType: guide
 truthKind: current-code
 reviewDepth: L0
@@ -27,6 +27,19 @@ generatedBy: mixed
 # AlembicAgent 架构图谱
 
 初次阅读先看[项目总览](00-project-overview.md)，跟随[一次文件问答](13-end-to-end/complete-sequence.md)，再理解[核心对象](00-core-objects.md)与[设计原则](00-design-principles.md)。各专题的情境对照可切换条件，沿依据链接找到实际代码和断言。
+
+## 带着一个反例读实现
+
+| 读者遇到的现象 | 先核对什么 | 深入位置 |
+| --- | --- | --- |
+| 模型的调用编号与路由回执不同 | 两者分别为哪条消息或哪次执行配对 | [四种编号](00-core-objects.md) |
+| 超时历史非空，最后仍成功 | 每个超时阶段的最终回执是否全部恢复 | [状态优先级](03-runtime-lifecycle/state-and-recovery.md) |
+| 工具历史为空却没有重试 | 是否真的观察到零次开始，宿主有无要求读回 | [快速重试](02-service-orchestration/stage-failures-and-prompts.md) |
+| 一轮模型建议有九项，只执行了部分 | 单轮上限如何影响下一轮原生续接 | [模型回放](04-ai-protocols/call-flow.md) |
+| 看到工具说明仍然被拒绝 | 宿主分配前、排队前、取得位置后分别查了什么 | [三次准入](05-tool-contracts/call-flow.md) |
+| 有标准输出但执行结局不是成功 | 取消信号、进程状态与显示内容是否被混读 | [终端状态](06-tool-execution/call-flow.md) |
+| 提交调用成功，扫描新增数仍是零 | 新建、重复、整合提案与未知回执如何区分 | [网关去向](08-evidence-knowledge/failure-and-receipts.md) |
+| 宿主检查通过，严格生产仍然停止 | 分析和生产两次超时的收尾规则 | [两道检查](10-strict-production/authority-boundaries.md) |
 
 ## 按问题选择专题
 

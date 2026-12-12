@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-12T13:35:17.077Z",
+  "checkedAt": "2026-12-12T14:13:28.256Z",
   "status": "pass",
   "command": "npm run test:pilot",
-  "baselineCommit": "ce17ea7b17cdd497484a295c1aae40241a0264cd",
+  "baselineCommit": "e8afee9637279dbe9c74df3802c914d043905136",
   "sourcePatterns": [
     "src/**/*.ts",
     "package.json",
     "tsconfig.json"
   ],
   "sourceFingerprint": "sha256:5b233027299835958e20b6b7ef9f2ab51bb547161ac89ff22a96e83bd57a1daf",
-  "testFingerprint": "sha256:f425bccc8da62339ebd0bef210b860cb48e40be0b6a51101208d39426ef5ea14",
+  "testFingerprint": "sha256:4b2a9b4e7d77723b68ced68b295157e2541a645a798faa132e5e92d580192e9e",
   "harnessPatterns": [
     "test/pilot.test.ts",
     "vitest.config.ts",
@@ -26,7 +26,7 @@
     "scripts/render-state.mjs",
     "metadata.schema.json"
   ],
-  "harnessFingerprint": "sha256:7c555e1de2dff1279cc005078c0bae854f83b93b04c547ff1e888571b9bb6f9e",
+  "harnessFingerprint": "sha256:e7755ec698233239144455b11df43250a323292e4c3e2c4b2c40a6ac3343799f",
   "inputStableDuringRun": true,
   "executionEnvironment": {
     "node": "v26.13.1",
@@ -68,7 +68,7 @@
       ],
       "toolReceipts": 1,
       "routerDispatches": 1,
-      "assertion": "真实读取→信封→下一轮模型输入→Service.toolCalls，内容与不可信标记保留。"
+      "assertion": "确认工具资源和服务的运行编号独立，模型调用编号与路由回执编号分离。第二轮消息含实际文件内容，信封保留不可信标记。"
     },
     {
       "id": "denied",

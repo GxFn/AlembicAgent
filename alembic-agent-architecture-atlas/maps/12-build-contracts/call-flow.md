@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 12-build-contracts-calls
 topic: "12"
-title: 构建、边界与发布 · 调用
+title: 构建、边界与发布 · 真实调用
 viewType: call-flow
 truthKind: current-code
 reviewDepth: L2
@@ -49,7 +49,20 @@ generatedBy: mixed
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。测试表记录已定位的精确声明和断言边界；实际执行、展开后的参数化用例身份及当前输入一致性见页面证据。
 
-## 交接 · build-agent · result、外部端口 · node:child_process
+## 为什么工作区能运行，发布前还要重新检查？
+
+工作区依赖相邻源码，发布包则必须能在另一台机器上找到依赖。两条路径验证不同的事实。
+
+| 检查时点 | 实际读什么 | 发现不一致时的行为 |
+| --- | --- | --- |
+| 在产品根目录打包之前 | 根 package.json 和锁文件根记录的 dependencies、optionalDependencies、peerDependencies、devDependencies | 发现以 `file:../` 开头的依赖时，保护脚本阻断发布。不能据此推断它扫描了所有可能的本地路径写法。 |
+| 准备独立的暂存包 | Agent 和 Core 清单、构建目录、Core 提交与工作树 | Core 有未提交变化时不能把它描述为精确源码提交，暂存停止。Agent 的工作树状态单独记录。 |
+| 生成暂存清单 | 克隆开发清单，读取 Core 的 package version | 在副本中改用该版本、加入来源记录、移除开发期 prepack，随后复查剩余工作区依赖。 |
+| 下游使用 | 入口、运行时签名、类型和宿主环境 | 导出存在与宿主能成功消费是两项判断。Atlas 的独立构建只验证图谱。 |
+
+核对 `scripts/guard-agent-release-package.mjs#collectLocalWorkspaceDependencies`、`scripts/stage-agent-publish-package.mjs#createStagedManifest` 和 `scripts/stage-agent-publish-package.mjs#withoutLifecycleHardGate`。这里按脚本读取执行条件，本次没有生成或发布产品包。
+
+## 本地构建与发布清单各检查什么
 
 ```mermaid
 flowchart TB
@@ -89,7 +102,7 @@ flowchart TB
 | E-T12-C1-03 | `scripts/lint-agent-public-api-boundary.mjs#validatePublicContractMatrix` → `scripts/lint-agent-public-api-boundary.mjs#compareSets` | `test/contract-surface.test.ts#case:classifies%20the%20new%20facades%20as%20stable%20with%20exact%20runtime%20signatures`；关联测试检查 strict facade 在 stable 分类和签名表中；不直接执行 lint helper，因此此边的运行结果未在本轮验证。 | 验证 matrix 每项必需字段/Host owns 边界后，实际 compareSets 将矩阵 exports 与 package exports 对齐。 |
 | E-T12-C1-04 | `scripts/smoke-agent-public-signatures.mjs#compareEntries` → `scripts/smoke-agent-public-signatures.mjs#fail` | `test/contract-surface.test.ts#case:keeps%20the%20context%2Fmemory%2Fprompts%20runtime%20names%2C%20kinds%20and%20hashes%20equal%20to%20the%20frozen%20snapshot`；关联测试重复检查 names/kinds/hash；该契约不比较函数参数、返回类型或业务语义 ABI。 | 比较动态 import 结果中的缺失/新增名字、runtime kind、count 与 hash，发现任一漂移就累计 failure 并令脚本失败。 |
 
-## 交接 · fixtures/strict-public-connected-probe · runProbe、fixtures/strict-public-connected-probe · createRealExecutorFixture
+## 评估脚本实际接入了哪些公开能力
 
 ```mermaid
 flowchart TB

@@ -31,7 +31,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:7904366c1f26e676cd0dae2f39e4b0af1839f2c3c72ba2c9fe98996448408d3d
+sourceFingerprint: sha256:42e7c5412a67b3db5b8ea8e8a8bb0c5f260bc7d0f7b0ae271deff9f482fe0d9a
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -47,7 +47,7 @@ generatedBy: mixed
 
 ## 01　模型提出读取
 
-第一轮的关键是调用编号 `pilot-read`。模型提出动作和路径，运行时核对这次请求能否进入工具管道。到这里还没有读取文件。
+第一轮的关键是模型调用编号 `pilot-read`。模型提出动作和路径，运行时核对这次请求能否进入工具管道。到这里还没有读取文件。
 
 ```mermaid
 sequenceDiagram
@@ -125,7 +125,7 @@ sequenceDiagram
 
 ## 03　把结果送回模型
 
-工具先交回执行状态和内容。运行时按 `pilot-read` 配对工具消息，再把它送到模型。样板在第二轮输入中查找 `answer = 42`，并检查服务只记录了一次工具调用。
+工具先交回执行状态和内容。运行时按模型原始编号 `pilot-read` 配对工具消息，再把它送到模型。样板在第二轮输入中查找 `answer = 42`，并检查服务只记录了一次工具调用。
 
 ```mermaid
 sequenceDiagram
@@ -161,13 +161,15 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | E-SLICE-12 | `src/tools/runtime/router.ts#ToolRouter.execute` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.toEnvelope` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 路由把执行状态和实际内容一起交回适配器，状态与显示文本分别保留。 |
 | E-SLICE-13 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.toEnvelope` → `src/agent/runtime/toolPipeline/runtimeBridge.ts#recordExecutedEnvelope` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 适配器把结果装入统一回执，让调用方能同时检查状态、内容和诊断。 |
-| E-SLICE-14 | `src/agent/runtime/toolPipeline/engine.ts#executeToolPipeline` → `src/agent/runtime/toolReceipt.ts#createToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 管道交回已确认的结果。之后即使发生中断，运行时仍可保留这条记录。 |
-| E-SLICE-15 | `src/agent/runtime/toolReceipt.ts#projectToolReceipt` → `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.appendToolResult` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 运行时按显示预算整理内容，以原调用编号追加一条工具消息。 |
-| E-SLICE-16 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` → `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.toMessages` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 第二轮请求携带 pilot-read 对应的工具消息。这是文件内容真正送回模型的时点。 |
+| E-SLICE-14 | `src/agent/runtime/toolPipeline/engine.ts#executeToolPipeline` · `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` · `src/agent/runtime/toolReceipt.ts#createToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 管道交回已确认的结果。之后即使发生中断，运行时仍可保留这条记录。 |
+| E-SLICE-15 | `src/agent/runtime/toolReceipt.ts#projectToolReceipt` · `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` · `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.appendToolResult` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 运行时按显示预算整理内容，以原调用编号追加一条工具消息。 |
+| E-SLICE-16 | `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.toMessages` · `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 第二轮请求携带 pilot-read 对应的工具消息。这是文件内容真正送回模型的时点。 |
 | E-SLICE-17 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processTextResponse` → `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 脚本模型根据收到的观察返回文本。模型的回答不会改变文件工具的执行状态。 |
 | E-SLICE-18 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` → `src/agent/service/AgentService.ts#inferRunStatus` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 服务分别交付回复、运行状态、工具历史、用量与诊断。核对运行状态后仍需检查实际读到了什么。 |
 
 工具读取成功、第二轮收到内容、模型给出正确解释是三个不同问题。这个测试直接验证前两个问题。
+
+**查证时不要混用编号。** 路由回执中的 callId 是适配器另外生成的 UUID。下一轮工具消息的 toolCallId 仍然是 pilot-read。参见[同一条读取的编号对照](../00-core-objects.md)。
 
 ## 只改变一个条件，结论有什么不同？
 

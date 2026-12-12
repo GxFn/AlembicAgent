@@ -38,6 +38,7 @@ sourcePaths:
   - src/tools/runtime/index.ts
   - src/tools/runtime/router.ts
 testPaths:
+  - test/agent-runtime-tool-registry-port.test.ts
   - test/runtime-terminal-safety.test.ts
   - test/agent-runtime-provider-contract-defect.test.ts
   - test/code-outline-port.test.ts
@@ -51,7 +52,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:9166e9985b9dab2a7aeb7bdf1b9deb333eab609309226d8f52245b99e51d7310
+sourceFingerprint: sha256:3de49ec2d6261fd5c07d9a76c7fd186d5c6ca88c25a7576720cdcb57756f6413
 testEvidence: anchored
 externalContracts:
   - Core 仅以公开包合同或宿主注入端口出现；此页不复制、审阅或验收 Core 内部实现。
@@ -66,6 +67,23 @@ generatedBy: mixed
 这页沿“公开入口→必需端口→最小输入→结果判断→失败与释放责任”给出宿主接入路线。15 个精确出口来自 package exports 与原有 API 边界政策；源码路径按当前 TypeScript 的 rootDir/outDir 映射并核对存在。这里没有运行 dist 的公开导入 smoke，也不把冻结签名数量当作本轮执行验证。
 
 [总体边界](overview.md) · [入口数据（阅读器内查看）](../../evidence/public-entrypoints.json) · [知识生产纵切](../13-end-to-end/knowledge-production.md)
+
+## 同样是“工具用不了”，从哪一层查？
+
+| 观察点 | 可以排除什么 | 下一处看什么 |
+| --- | --- | --- |
+| 构造实例时直接报需要 ToolRouter | 还没开始模型请求 | 先查显式 `toolRouter`，再查容器里的同名服务。旧目录上的 getRouter 只影响报错提示，不会被调用。 |
+| 实例已构造，但模型没有看到预期动作 | 至少有执行路由，不代表能力已经装好 | 查看能力和阶段的动作集合、目录投影及宿主可用性。 |
+| 模型提出动作，路由没有收到请求 | 不能据此判断处理器出错 | 先检查取消信号、执行前钩子及工具管道是否已经短路。 |
+| 适配器返回拒绝信封，处理器没有被调用 | 路由收到请求不代表授权成功 | 对照拒绝阶段与写入状态，确认是参数错误、权限变化还是服务不可用。 |
+
+`AgentRuntimeBuilder.build` 把目录与执行路由分别交给实例。运行时只根据显式选项或容器确定执行路由。有路由仍然不保证每个动作所需的宿主服务都已提供。
+
+实现见 `src/agent/runtime/AgentRuntime.ts#AgentRuntime.constructor`、`src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` 和[三次准入](../05-tool-contracts/call-flow.md)。
+
+- 只给旧式目录时构造失败，旧方法调用次数为零。　`test/agent-runtime-tool-registry-port.test.ts#case:rejects%20a%20registry%20that%20only%20offers%20getRouter%20and%20never%20consults%20it`
+- 给出明确路由时，保留仅提供清单的目录。　`test/agent-runtime-tool-registry-port.test.ts#case:uses%20the%20explicit%20toolRouter%20and%20keeps%20a%20manifest-only%20catalog%20as%20the%20registry%20port`
+- 不传显式路由时可以由宿主容器接入。　`test/agent-runtime-tool-registry-port.test.ts#case:still%20resolves%20the%20router%20from%20the%20host%20container%20when%20no%20explicit%20router%20is%20passed`
 
 ## 15 个精确入口
 

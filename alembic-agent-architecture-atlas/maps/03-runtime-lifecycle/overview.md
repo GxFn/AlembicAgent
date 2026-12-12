@@ -10,6 +10,7 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/agent/policies/BudgetPolicy.ts
   - src/agent/service/AgentRuntimeBuilder.ts
   - src/agent/profiles/presets/index.ts
   - src/agent/runtime/AgentExecutionTimeoutError.ts
@@ -24,6 +25,8 @@ sourcePaths:
   - src/agent/strategies/pipeline/attempt.ts
   - src/shared/operation.ts
 testPaths:
+  - test/exit-controller.test.ts
+  - test/budget-controller-l4-switch.test.ts
   - test/BudgetController.test.ts
   - test/agent-lifecycle.test.ts
   - test/agent-runtime-provider-contract-defect.test.ts
@@ -34,7 +37,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:b258c16f66f7711d2181f3ede8982044e3256bf5777eda254d68a6b9d4bb99a7
+sourceFingerprint: sha256:35d5ebb10a884e0bce698894892632a6c428c8441aadb22235cc4ed1bf95fc5d
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -106,6 +109,28 @@ flowchart TB
 | 发出取消信号 | aborted | 保留已确认的回执，停止继续派发。 | [E-STATE-04](state-and-recovery.md#evidence-E-STATE-04) |
 | 先到运行期限 | timeout | 期限先固定结果，再取消子操作。 | [E-STATE-05](state-and-recovery.md#evidence-E-STATE-05) |
 | 工具返回后观察失败 | 保留回执并报错 | 观察失败不会导致工具重放。 | [E-V4R-26](runtime-failure-deep-review.md#evidence-E-V4R-26) |
+
+## 用一组数字区分压缩和停机
+
+假设某阶段输入限额为 10,000。开始阶段时，整次运行已累计使用 12,000。当前累计为 19,000，下一次请求预计使用 2,000。下表只讨论阶段预算控制器，假定本轮已经通过策略检查。
+
+| 变量 | 算式 | 实际用途 |
+| --- | --- | --- |
+| 阶段已用 | 19,000 − 12,000 = 7,000 | 窗口接收 70% 的已用压力。 |
+| 预计总量 | 7,000 + 2,000 = 9,000 | 投影压力为 90%，进入额外压缩判断。 |
+| 运行累计 | 19,000 | 运行级策略另按自己的限额检查。不能把它当成当前阶段已用量。 |
+
+预测压力不超过 75% 时，这次预检不额外压缩。**恰好 90% 不进入激进分支**。若估算增至 2,001，结果为 90.01%，才进入激进分支。窗口是否存在、是否启用模型摘要、是否在冷却期仍会影响结果。压缩请求也可能没有删掉任何消息。
+
+模型摘要压缩通常称为 L4。只有在 L4 真正失败后，才检查这条路径的硬停条件。取当前使用比例与最近一次预检预测比例的较大者。达到 130% 时一次失败即可请求停止，达到 100% 且连续失败至少两次也会请求停止。不能把单纯达到 100% 写成必然停机。
+
+运行级 `BudgetPolicy` 另看轮数、已用时间以及按条件生效的累计输入限制。没有声明阶段输入预算的循环会屏蔽对应的会话输入拒绝，仍要评估其他策略。核对 `src/agent/runtime/BudgetController.ts#BudgetController.checkBeforeLLMCall`、`src/agent/runtime/BudgetController.ts#BudgetController.isL4HardStop` 和 `src/agent/policies/BudgetPolicy.ts#BudgetPolicy.validateDuring`。
+
+- 默认配置下，即使有预算压力也不会自动开启 L4。　`test/BudgetController.test.ts#case:keeps%20L4%20compaction%20disabled%20by%20default%20under%20pressure`
+- 激进路径记录的是窗口实际达到的压缩层级。　`test/budget-controller-l4-switch.test.ts#case:writes%20the%20level%20compactIfNeeded%20actually%20reached%20on%20the%20aggressive%20path`
+- 失控压力下，L4 失败会请求硬停。　`test/BudgetController.test.ts#case:hard-stops%20L4%20compaction%20when%20failure%20happens%20under%20runaway%20budget%20pressure`
+- 没有声明阶段限额时跳过会话输入拒绝，但后续策略继续判断。　`test/exit-controller.test.ts#case:%E9%98%B6%E6%AE%B5%E6%9C%AA%E5%A3%B0%E6%98%8E%20maxSessionInputTokens%EF%BC%9A%E7%AD%96%E7%95%A5%E5%B1%82%20input%20%E4%BC%9A%E8%AF%9D%E6%8B%92%E7%BB%9D%E8%A2%AB%E5%B1%8F%E8%94%BD%E3%80%81%E5%86%99%E4%B8%80%E6%AC%A1%E8%AF%8A%E6%96%AD%EF%BC%8C%E5%B9%B6%E7%BB%A7%E7%BB%AD%E8%AF%84%E4%BC%B0%E5%90%8E%E7%BB%AD%E7%AD%96%E7%95%A5`
+- 已声明阶段限额时，同一运行级策略拒绝可以触发退出。　`test/exit-controller.test.ts#case:%E9%98%B6%E6%AE%B5%E5%A3%B0%E6%98%8E%E4%BA%86%20maxSessionInputTokens%EF%BC%9A%E7%AD%96%E7%95%A5%E5%B1%82%20input%20%E4%BC%9A%E8%AF%9D%E6%8B%92%E7%BB%9D%E7%85%A7%E5%B8%B8%E9%80%80%E5%87%BA%EF%BC%88token_budget_exhausted%EF%BC%89`
 
 ## 中断或失败时，先查什么？
 

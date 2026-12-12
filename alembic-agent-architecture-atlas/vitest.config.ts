@@ -13,7 +13,12 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['test/pilot.test.ts', 'test/reader.test.ts', 'test/loader.test.ts'],
+    include: [
+      'test/pilot.test.ts',
+      'test/reader.test.ts',
+      'test/reader-contracts.test.ts',
+      'test/loader.test.ts',
+    ],
     maxWorkers: 1,
     fileParallelism: false,
     testTimeout: 15000,

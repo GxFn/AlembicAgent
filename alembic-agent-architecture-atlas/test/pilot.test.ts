@@ -68,7 +68,8 @@ function assemble(provider: { chatWithTools: (...args: unknown[]) => Promise<LLM
       projectRoot: root,
       tokenBudget: 8_000,
       runtime: request.runtime,
-      abortSignal: request.abortSignal,
+      // 请求允许显式 null，处理器上下文只接受 AbortSignal 或 undefined。
+      abortSignal: request.abortSignal ?? undefined,
     })),
   };
   const router = new ToolRouterAdapter({ contextFactory });
@@ -220,19 +221,33 @@ describe('一次请求到工具回执：真实组合样板', () => {
     expect(h.contextFactory.create).toHaveBeenCalledOnce();
     expect(result.status).toBe('success');
     expect(result.reply).toBe(finish.text);
+    // 读取关联按两个空间分别验证。服务返回实例标识，资源范围由 execute 另行分配。
+    const req = h.dispatch.mock.calls[0][0];
+    const scope = req.runtime?.resourceScope;
+    expect(req.runtime?.agentId).toBe(result.runId);
+    expect(scope?.runId).toEqual(expect.any(String));
+    expect(scope?.runId).not.toBe(result.runId);
+    expect(scope?.viewId).toEqual(expect.any(String));
+    expect(scope?.revision).toBeGreaterThanOrEqual(0);
+    expect(chatWithTools).toHaveBeenCalledTimes(2);
     expect(result.toolCalls).toHaveLength(1);
     expect(result.toolCalls[0].envelope).toMatchObject({
       ok: true,
       status: 'success',
       toolId: 'code',
     });
+    // Adapter 每次生成自己的 callId；模型下一轮仍按 fc.id 取回对应消息。
+    const entry = result.toolCalls[0];
+    expect(entry.envelope?.callId).toEqual(expect.any(String));
+    expect(entry.envelope?.callId).not.toBe('pilot-read');
+    expect(entry).not.toHaveProperty('callId');
     expect(secondTurnToolText(chatWithTools.mock.calls[1][1])).toContain('answer = 42');
     expect(result.toolCalls[0].envelope?.trust.containsUntrustedText).toBe(true);
     record(
       'success',
       result,
       h.dispatch.mock.calls.length,
-      '真实读取→信封→下一轮模型输入→Service.toolCalls，内容与不可信标记保留。',
+      '确认工具资源和服务的运行编号独立，模型调用编号与路由回执编号分离。第二轮消息含实际文件内容，信封保留不可信标记。',
     );
   });
 

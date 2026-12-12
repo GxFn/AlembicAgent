@@ -20,6 +20,7 @@ sourcePaths:
   - src/agent/service/SystemRunContextFactory.ts
   - src/agent/strategies/PipelineStrategy.ts
 testPaths:
+  - test/pipeline-outcome-abandoned.test.ts
   - test/module-mining-agent-run.test.ts
   - test/agent-lifecycle.test.ts
   - test/agent-run-coordinator-duration.test.ts
@@ -31,7 +32,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:e0fc1453536159d1a98c94cb3c23f3c9de0051ab28413dc3e61175213c6b0760
+sourceFingerprint: sha256:20aeb3a5e7c705856641adb7954df046bf3f1f9d6d2537a2773d4b0e3109a52e
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -113,9 +114,38 @@ flowchart TB
 
 未注册的配置在模型调用前就会报错。已经分派的任务遇到取消时各自收尾，协调器停止派发新任务。如果负责保存子结果的回调失败，父任务会带着已确认的部分结果报错。
 
-### 例子：两个模块，一个先完成
+## 三个子任务，为什么父任务有时返回、有时抛错？
 
-假设甲、乙两个模块同时开始。甲先交回结果，乙还在等待模型。此时取消会阻止排队中的丙开工。已交回的甲仍有记录，乙根据自己的取消信号收尾。总耗时按父任务实际经过的时间计算，各子任务耗时之和单独保留。
+假设甲、乙并行运行，丙排队。甲已经交出结果。下面只改变乙遇到的问题。
+
+| 乙遇到什么情况 | 丙会怎样 | 调用者拿到什么 |
+| --- | --- | --- |
+| 子任务自身执行抛错，或延迟构造输入失败 | 单个错误不会自动停止整批，仍受取消与后续检查约束 | 乙转换成 `status: error` 的子结果，内置合并按状态收口。 |
+| 父任务要求取消 | 停止新派发，为未启动项记录 `aborted` | 已启动项各自结算。内置拆分器会传递父信号，不能据此宣布宿主写入已经停止。 |
+| 宿主保存子结果的回调抛错 | 失败登记后不再派发新任务，已开始的任务仍要结算 | 协调器抛出异常。查看 `cause`、`coordinationFailures` 和 `partialResult.phases.childResults`。 |
+| 质量门放弃继续挖掘 | 不会仅凭这个业务结论取消兄弟任务 | 查看子结果的 `_pipelineOutcome`，以及模块或维度合并结果中的放弃列表。 |
+
+### 结果次序、状态和耗时分别计算
+
+1. **次序**。按计划索引写回。甲先结束还是乙先结束，不改变 `childResults` 的位置。分层时按层号排序，同一层内按并发上限派发。
+2. **状态**。内置合并在整批中按 `error → aborted → timeout → blocked → success` 选第一个出现的状态。例如甲超时、乙报错，父状态为 `error`。模块和维度合并额外投影 `abandonedModules` 或 `abandonedDimensions`。没有被放弃的单元时字段可以缺省。
+3. **耗时**。三项各用 60 ms，若同时开始且没有其他耗时，父级用时为 60 ms，`phases.childDurationMsTotal` 为 180 ms。输入、输出令牌和迭代数按子任务加总。内置父结果的 `diagnostics` 为 null，排查时需要下钻到子结果。
+
+自定义合并器可以定义其他业务字段。协调器会统一父级耗时。消费失败路径使用默认合并结果并将状态置为 error，不能假定仍有正常路径专属的模块索引。
+
+代码入口为 `src/agent/coordination/AgentRunCoordinator.ts#runChildren`、`src/agent/coordination/AgentRunCoordinator.ts#aggregateStatus`、`src/agent/coordination/AgentRunCoordinator.ts#applyParentTiming` 和 `src/agent/coordination/AgentRunCoordinator.ts#collectAbandonedUnits`。
+
+### 同一个取消检查，为什么结果不同？
+
+独立运行只在开工前调用 `shouldAbort`。协调器还会在层边界、子任务派发前和延迟构造输入之后检查。继承的父级检查在子任务首次预检时复用刚刚得到的结论。探针抛错与探针报告停止分开处理。协调器等待探针超过单次期限时停止派发，独立服务预检耗尽期限则返回 timeout。此处的期限不等于整批任务共享一个总截止时刻。
+
+- 取消阻止某层开始时，不发出该层完成通知。　`test/agent-lifecycle.test.ts#case:does%20not%20announce%20completion%20of%20tiers%20that%20cancellation%20prevented%20from%20starting`
+- 并行和分层计划中的父级探针异常都记为协调失败。　`test/agent-lifecycle.test.ts#case:a%20coordinated%20%25s%20run%20rethrows%20a%20failing%20shouldAbort%20as%20the%20coordination%20error`
+- 延迟装配完成后的检查仍可能失败，不能复用更早的决定。　`test/agent-lifecycle.test.ts#case:a%20coordinated%20parallel%20run%20raises%20the%20coordination%20error%20when%20the%20inherited%20predicate%20fails%20on%20%24failure`
+- 消费失败停止新派发，已启动成员仍保留各自结果。　`test/agent-lifecycle.test.ts#case:waits%20for%20started%20children%2C%20preserves%20their%20facts%2C%20and%20never%20starts%20queued%20children%20after%20consumer%20failure`
+- 模拟时钟核对顺序执行的层与并发执行的成员。　`test/agent-run-coordinator-duration.test.ts#case:tiered%20coordination%20reports%20the%20wall%20clock%20across%20sequential%20tiers%2C%20not%20the%20child%20sum`
+- 失败异常上的部分结果仍区分墙钟与子任务耗时之和。　`test/agent-run-coordinator-duration.test.ts#case:coordination%20failure%20partialResult%20also%20carries%20wall-clock%20durationMs%20and%20the%20child%20total`
+- 被门放弃的模块保留单元标识、阶段、动作和原因。　`test/pipeline-outcome-abandoned.test.ts#case:abandoned%20child%20%E8%81%9A%E5%90%88%E8%BF%9B%E7%88%B6%E7%BB%93%E6%9E%9C%20phases.abandonedModules(%E5%90%AB%20stage%2Faction%2Freason)`
 
 [查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 

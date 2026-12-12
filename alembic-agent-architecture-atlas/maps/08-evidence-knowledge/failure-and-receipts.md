@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 08-failure-and-receipts
 topic: "08"
-title: 证据提交的失败与回执
+title: 知识提交后，哪些结果能计为新候选？
 viewType: recovery
 truthKind: current-code
 reviewDepth: L3
@@ -10,6 +10,8 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/agent/utils/toolOutcomes.ts
+  - src/agent/runtime/toolPipeline/submissionLedger.ts
   - src/agent/coordination/AgentRunCoordinator.ts
   - src/agent/evaluation/gateEvaluators.ts
   - src/agent/evaluation/qualityGates.ts
@@ -30,6 +32,7 @@ sourcePaths:
   - src/tools/runtime/handlers/memory.ts
   - src/tools/runtime/handlers/submitEvidenceExpansion.ts
 testPaths:
+  - test/scan-run-projection.test.ts
   - test/EvidenceCapture.test.ts
   - test/mining-e2e-pipeline.test.ts
   - test/recipe-production-profile-adapter.test.ts
@@ -37,7 +40,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:bb8d4db188d32a208f52972b45823d327fd7c9704c9b631620471b00427a424e
+sourceFingerprint: sha256:2dab2dcbd6f07e4b267f4d395ec1ae426104fca367f830dcfe0a7eaad7aa356f
 testEvidence: anchored
 externalContracts:
   - Core 仅以公开包合同或宿主注入端口出现；此页不复制、审阅或验收 Core 内部实现。
@@ -45,48 +48,106 @@ reviewRecord: evidence/scoped-execution.json
 generatedBy: mixed
 ---
 
-# 证据、提交与回执：在哪里停止
+# 知识提交后，哪些结果能计为新候选？
 
-先看写入口有没有被调用，再看候选编号是否已经返回。准备阶段失败、写入结果未知、已创建但未就绪需要三种不同的处理，只有缺少确认时才需要进一步核查去向。
+用户看到“工具调用成功”，仍有可能得到零条新增知识。先看调用是否到达写入口，再区分新候选、已有内容的整合提案和无法确认的结果。最后单独核对候选是否就绪。
 
-[完整知识生产纵切](../13-end-to-end/knowledge-production.md) · [Core去向与返回状态](overview.md)
+[沿完整挖掘案例走一遍](../13-end-to-end/knowledge-production.md) · [查看扫描如何计数](../09-domain-runs/result-matrix.md)
 
-先区分观察原文、结构化发现、工具执行状态、领域 outcome、知识生命周期和检索就绪。这些字段回答不同问题；取消也不能把已经确认的写入改写为从未发生。
-
-## 提交边界的解释流程
+## 从请求到写入确认
 
 ```mermaid
 stateDiagram-v2
-  accTitle: Agent 知识提交的停止与确认边界
-  accDescr: 这是Agent对准备和回执的解释流程，不是Core持久化状态机，也不表示自动重试或回滚。
+  accTitle: 知识提交的实际去向
+  accDescr: 准备阶段可以阻止写入，端口返回后按非空列表决定去向。创建后的读取失败仍保留身份。
   state "准备输入与证据" as prepare
-  state "拒绝并提示重采" as reject
-  state "外部写口已调用" as sent
-  state "确认创建且投影readiness" as confirmed
-  state "确认创建但后置降级" as degraded
-  state "去向不明processed" as unknown
-  prepare --> reject: E-KSTOP-01 证据或作者门拒绝
-  prepare --> sent: E-KSTOP-02 通过后调用写口
-  sent --> confirmed: E-KSTOP-03 created确认
-  sent --> degraded: E-KSTOP-04 创建后附属故障
-  sent --> unknown: E-KSTOP-05 没有可识别去向
+  state "尚未调用写入口" as reject
+  state "已调用写入口" as sent
+  state "创建已确认" as confirmed
+  state "保留创建身份" as degraded
+  state "无法确认去向" as unknown
+  state "重复或已整合" as other
+  state "写口拒绝或阻断" as declined
+  prepare --> reject: E-KSTOP-01 准备未通过
+  prepare --> sent: E-KSTOP-02 写前检查通过
+  sent --> confirmed: E-KSTOP-03 已创建候选
+  confirmed --> degraded: E-KSTOP-04 后续检查未完成
+  sent --> unknown: E-KSTOP-05 列表均无内容
+  sent --> other: E-KSTOP-06 查重或已有提案
+  sent --> declined: E-KSTOP-07 拒绝或阻断
+  prepare --> reject: E-KSTOP-08 写前取消
 ```
 
 ### 本图术语说明
 
-| 节点／术语 | 本图中的含义 |
+| 节点 | 确认范围 |
 | --- | --- |
-| 准备 | 尚未进入Core写口；仅此时可证明阻止创建。 |
-| 确认/降级 | ID与lifecycle来自端口真实回执；readiness与附属操作另记。 |
-| processed | 保守处理未知去向，ok不等于已确认落库。 |
+| 准备 | `handleSubmit` 先检查网关是否存在和必需字段，再等待材料准备。等待结束后紧接着检查取消。 |
+| 已调用写入口 | `createOrStage` 本次只提交一个条目。该接口没有接收取消信号，处理器仍要等候真实结果。 |
+| 创建已确认 | 返回候选身份。后续查询就绪状态或记录会话失败时，不能把已经创建的事实改成未写入。 |
+| 无法确认去向 | 端口返回了对象，但找不到可识别的非空去向数组。这与调用抛出异常的路径不同。 |
+
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
 | E-KSTOP-01 | `src/tools/runtime/handlers/knowledge/submission.ts#handleSubmit` → `src/tools/runtime/handlers/knowledge/authoring.ts#prepareSubmission` | 间接覆盖：`test/mining-e2e-pipeline.test.ts#case:EVIDENCE_STALE%20%E8%B4%9F%E4%BE%8B%EF%BC%9Aproduce%20%E9%A6%96%E8%B0%83%E5%89%8D%E6%94%B9%E5%86%99%E8%A2%AB%E5%BC%95%E7%94%A8%E6%96%87%E4%BB%B6%20%E2%86%92%20%E6%96%B0%E9%B2%9C%E5%BA%A6%E9%87%8D%E5%93%88%E5%B8%8C%E6%8B%92%E7%BB%9D%EF%BC%8C%E9%9B%B6%E5%80%99%E9%80%89`；断言已定位，实际执行见页面证据，真实 Agent 组合、脚本模型与内存 gateway。不是对每个内部函数的独立 spy 断言。 | 准备阶段展开真实refs并检查freshness，失败时不进入写口。EVIDENCE_STALE用例只断言零created与错误记录，不断言整个Service必须error。 |
 | E-KSTOP-02 | `src/tools/runtime/handlers/knowledge/submission.ts#handleSubmit` → `src/tools/runtime/handlers/knowledge/contracts.ts#RecipeGatewayLike` | 间接覆盖：`test/mining-e2e-pipeline.test.ts#case:%E5%81%A5%E5%BA%B7%E6%A8%A1%E5%9D%97%EF%BC%9Aanalyze(%E7%9C%9F%E5%8F%B0%E8%B4%A6)%E2%86%92note_finding(ledger-id)%E2%86%92%E8%B4%A8%E9%87%8F%E9%97%A8%E2%86%92produce%E2%86%92submit%20%E5%85%A8%E9%93%BE%E4%BA%A7%E5%87%BA%201%20%E6%9D%A1%20rule`；断言已定位，实际执行见页面证据，真实 Agent 组合、脚本模型与内存 gateway。不是对每个内部函数的独立 spy 断言。 | 准备后再次检查取消；真正创建通过注入的createOrStage。该定位用例的端口是内存 fake。 |
 | E-KSTOP-03 | `src/tools/runtime/handlers/knowledge/submissionResult.ts#completeCreatedSubmission` | 间接覆盖：`test/mining-e2e-pipeline.test.ts#case:%E5%81%A5%E5%BA%B7%E6%A8%A1%E5%9D%97%EF%BC%9Aanalyze(%E7%9C%9F%E5%8F%B0%E8%B4%A6)%E2%86%92note_finding(ledger-id)%E2%86%92%E8%B4%A8%E9%87%8F%E9%97%A8%E2%86%92produce%E2%86%92submit%20%E5%85%A8%E9%93%BE%E4%BA%A7%E5%87%BA%201%20%E6%9D%A1%20rule`；断言已定位，实际执行见页面证据，真实 Agent 组合、脚本模型与内存 gateway。不是对每个内部函数的独立 spy 断言。 | 保留created identity并读取readiness；ready:false不取消创建确认。 |
-| E-KSTOP-04 | `src/tools/runtime/handlers/knowledge/submissionResult.ts#completeCreatedSubmission` | 未覆盖：这里只核对当前实现与合同，不声明该分支已经执行。 | 已确认创建后的readiness/session等附属失败只降级并保留ID，不盲目重复create；所引用 mining 健康用例没有注入此故障；该分支的独立测试不能由健康路径代替。 |
-| E-KSTOP-05 | `src/tools/runtime/handlers/knowledge/submissionResult.ts#unrecognizedOutcomeResult` | 未覆盖：这里只核对当前实现与合同，不声明该分支已经执行。 | 无可识别Core去向时返回processed+degraded并提示勿重提；写入事实不确定，不能归为已创建。 |
+| E-KSTOP-04 | `src/tools/runtime/handlers/knowledge/submissionResult.ts#completeCreatedSubmission` | `test/recipe-production-profile-adapter.test.ts#case:keeps%20the%20persisted%20receipt%20when%20%25s%20post-processing%20fails` | 就绪查询或会话保存失败，仍返回确认的候选编号与诊断，不能第二次调用创建端口。 |
+| E-KSTOP-05 | `src/tools/runtime/handlers/knowledge/submissionResult.ts#unrecognizedOutcomeResult` | `test/recipe-production-profile-adapter.test.ts#case:returns%20a%20degraded%20traced%20receipt%20instead%20of%20a%20bare%20processed%20result%20for%20%25s` | 空结果列表和缺席列表都返回 processed 及降级诊断，明确提示不要重提。 |
+| E-KSTOP-06 | `src/tools/runtime/handlers/knowledge/submissionResult.ts#duplicateBlockedResult` · `src/tools/runtime/handlers/knowledge/submissionResult.ts#mergedIntoProposalResult` | `test/recipe-production-profile-adapter.test.ts#case:the%20producer%20prompt%20routes%20every%20non-created%20ok%20status%20the%20submit%20handler%20returns` | 两种结果都可为 ok，却没有新增候选。提案另有 proposalId。 |
+| E-KSTOP-07 | `src/tools/runtime/handlers/knowledge/submissionResult.ts#gatewayRejectedResult` · `src/tools/runtime/handlers/knowledge/submissionResult.ts#consolidationBlockedResult` | 间接覆盖：`test/scan-run-projection.test.ts#case:does%20not%20manufacture%20a%20Recipe%20from%20provider%20text%20after%20rejected%20or%20failed%20submits`。只验证拒绝或失败不能生成候选，不覆盖每种网关错误文案。 | 两种分支返回失败。工具传输状态与网关的 blocked 列表不是同一个字段。 |
+| E-KSTOP-08 | `src/tools/runtime/handlers/knowledge/submission.ts#handleSubmit` | `test/recipe-production-profile-adapter.test.ts#case:checks%20cancellation%20after%20preparation%20yields%20and%20before%20starting%20the%20Core%20write` | 准备工作让出执行权后，写入前再次检查取消。已取消时不调用创建端口。 |
+
+## 情境对照 · 新增数为零，能否再次提交？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 写入前已经取消 | 本次没有调用写入口 | 先判断调用方为何取消，不能把取消当成自动重试指令。 | [E-KSTOP-08](failure-and-receipts.md#evidence-E-KSTOP-08) |
+| 已有整合提案 | 已处理但没有新建候选 | 查提案编号和目标条目，不能按未写入再提交。 | [E-KSTOP-06](failure-and-receipts.md#evidence-E-KSTOP-06) |
+| 没有可识别的去向 | 先核查外部记录 | 保留 processed 及降级诊断，不能推断写入一定失败。 | [E-KSTOP-05](failure-and-receipts.md#evidence-E-KSTOP-05) |
+
+## 多个列表都有值时，先看哪一个？
+
+`classifyProductionOutcome` 只看数组是否非空，按下表从上到下选第一项。它不验证每个元素是否构成有效业务实体。单条提交通常只对应一种去向。若同时带有创建记录和其他拒绝记录，先保留创建事实。
+
+| 端口返回的非空列表 | 工具处理器交出的结果 | 新候选数 | 还需要核对什么 |
+| --- | --- | --- | --- |
+| `created` | `ok: true`，`status: created` | 至多 1 | 首个条目的 id、lifecycle 与外层状态是否有效。 |
+| `duplicates` | `ok: true`，`duplicate_blocked` | 0 | 返回相似信息，查重命中不产生新身份。 |
+| `merged` | `ok: true`，`merged_into_proposal` | 0 | 看 proposalId 与 targetRecipeId。提案本身可能已经写入。 |
+| `rejected` 或 `blocked` | `ok: false` | 0 | 普通路径附错误信息。特定代码证据被移除时另有结构化原因。 |
+| 以上数组都缺席、非数组或为空 | `ok: true`，`processed`，标记降级 | 无法确认，投影为 0 | `KNOWLEDGE_SUBMIT_OUTCOME_UNRECOGNIZED` 表示去向未知，不能据此自动重提。 |
+
+`pendingSemanticReview` 只是一条需要进一步语义复核的附注，不参与上述优先级。准备或网关调用抛出异常时，`handleSubmit` 的异常路径返回失败。不能把“空列表”“调用异常”和“写入前被拒绝”合并成一个状态。
+
+代码入口为 `src/tools/runtime/handlers/knowledge/submissionResult.ts#classifyProductionOutcome` 和 `src/tools/runtime/handlers/knowledge/submissionResult.ts#pendingSemanticReviewOf`。
+
+- 整合提案有独立身份，不能增加持久化候选数。　`test/recipe-production-profile-adapter.test.ts#case:maps%20a%20Core%20consolidation%20proposal%20to%20merged_into_proposal%20with%20a%20warn%20trace%20and%20no%20persisted%20count`
+- 创建回执可以带有待复核附注，创建记录仍然成立。　`test/recipe-production-profile-adapter.test.ts#case:attaches%20Core%20pendingSemanticReview%20to%20a%20created%20receipt`
+- 实体的可选详情损坏时保留上层已确认的创建身份。　`test/recipe-production-profile-adapter.test.ts#case:retains%20the%20confirmed%20created%20wrapper%20when%20its%20optional%20%25s%20fails`
+
+## 从取消发生的时点判断下一步
+
+| 取消到达时点 | 处理器已经知道什么 | 后续行为 |
+| --- | --- | --- |
+| 准备完成，尚未调用创建 | 未向本次写入口派发 | 直接结束。 |
+| 创建正在等待，随后确认已创建 | 外部变更已经发生 | 带上 `KNOWLEDGE_MUTATION_COMPLETED_AFTER_ABORT`，不再发起新的就绪读取，另记 `KNOWLEDGE_READINESS_SKIPPED_AFTER_ABORT`。 |
+| 整合提案正在等待，随后确认提案 | 已有提案，没有新候选 | 同样记录取消后完成的变更，不能因为新增数为零就再次提交。 |
+| 读取就绪状态时失败 | 候选存在，是否就绪未知 | `readinessStatus: unavailable`。已取得的 `readiness.ready: false` 则明确表示当前未就绪，两种结果不可混读。 |
+
+上表是**处理器实际得到回执时**的判断。父运行可以先结束等待，不能保证这条迟到回执已经进入 `AgentRunResult.toolCalls`。对在途且未确认的写入，应从宿主侧核对真实记录。仅凭服务返回的空数组不能推断写入从未发生。
+
+- 对照有无会话存储。取消后到达的创建回执保留身份，不再开始新的后置读取。　`test/recipe-production-profile-adapter.test.ts#case:keeps%20a%20Core%20commit%20confirmed%20after%20cancellation%20%25s%20a%20session%20store%20and%20skips%20new%20post-commit%20work`
+- 取消期间确认整合提案也属于已完成的变更。　`test/recipe-production-profile-adapter.test.ts#case:marks%20a%20consolidation%20proposal%20confirmed%20after%20cancellation%20as%20a%20completed%20mutation`
+
+## 去重集合为什么复制一次？
+
+网关需要了解之前确认过的标题、触发词和代码指纹。`gatewayDedupSnapshot` 把这三个集合复制给网关，避免一次未落库的尝试先占用共享的标题。工具管道回程的 `submitDedup.after` 只处理未被阻断、符合持久化条件且有可用标题的提交。
+
+若准备过程修正了标题，去重集合同时保存模型提交的原名和回执的实际标题。生产阶段的内部清单按规范化标题替换同名条目，扫描投影则按有效工具回执逐条读取。二者统计单位不同。此处只讨论已注入的共享集合，不推断跨进程去重能力。
+
+实现见 `src/tools/runtime/handlers/knowledge/submission.ts#gatewayDedupSnapshot`、`src/agent/runtime/toolPipeline/submissionLedger.ts#submitDedup`、`src/agent/runtime/toolPipeline/submissionLedger.ts#recordProducerSubmitLedger` 和 `src/agent/utils/toolOutcomes.ts#isPersistedSubmission`。
 
 ## 失败、取消与恢复矩阵
 

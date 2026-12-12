@@ -4,7 +4,13 @@ import rawBootstrap from '../evidence/live/bootstrap.json';
 import { docRoute, embeddedEvidenceKey } from '../scripts/relations.mjs';
 import { renderInputKey } from '../scripts/render-contract.mjs';
 import { DiagramScope, verifyDiagrams } from './diagrams';
-import { comparisons, route as learningRoute, pageName, sequenceSteps } from './guide';
+import {
+  comparisons,
+  route as learningRoute,
+  pageName,
+  relationLabel,
+  sequenceSteps,
+} from './guide';
 import { overview, readingPath, showDecision } from './home';
 import { AtlasAssetLoader, digestText, LatestSelection } from './loader';
 import {
@@ -595,7 +601,7 @@ function pageEvidence(doc: AtlasDocument, edgeId?: string) {
     [passed ? `${passed} 次定向执行通过` : '', pilotBound ? `${pilotBound} 个样板场景通过` : '']
       .filter(Boolean)
       .join(' · ') || '尚无精确执行绑定';
-  return `<div class="evidence-block"><span class="tiny-label">${edgeId ? h(edgeId) : '本页'} · 精确断言</span>${badge(`${snapshot ? '历史 · ' : ''}${executionLabel}`, (passed > 0 || pilotBound > 0) && !stale ? 'good' : 'neutral')}<p>${assertions.length} 条断言定位，${pilotBound} 个精确样板场景；${pending} 条尚无精确执行绑定${stale ? `；${stale} 次结果待复核` : ''}。<br>只证明对应断言，不能推出本页全部行为已覆盖。</p><button class="text-button" data-page-executions>查看采集身份与命令 →</button>${edgeId ? `<p><a href="${docRoute(doc.id)}">回到整页证据</a></p>` : ''}<details><summary>结论与图边 ${claims.length}</summary>${claims.map((c) => `<p><button class="edge-ref" data-claim="${h(c.id)}">${h(c.id)}</button> · ${c.assertions.length} 条断言</p>`).join('')}</details></div>`;
+  return `<div class="evidence-block"><span class="tiny-label">${edgeId ? h(edgeId) : '本页'} · 精确断言</span>${badge(`${snapshot ? '历史 · ' : ''}${executionLabel}`, (passed > 0 || pilotBound > 0) && !stale ? 'good' : 'neutral')}<p>${assertions.length} 条断言定位，${pilotBound} 个精确样板场景；${pending} 条尚无精确执行绑定${stale ? `；${stale} 次结果待复核` : ''}。<br>只证明对应断言，不能推出本页全部行为已覆盖。</p><button class="text-button" data-page-executions>查看采集身份与命令 →</button>${edgeId ? `<p><a href="${docRoute(doc.id)}">回到整页证据</a></p>` : ''}<details><summary>结论与图边 ${claims.length}</summary>${claims.map((c) => `<p><button class="edge-ref" data-claim="${h(c.id)}">${h(c.id)}</button> · ${relationLabel(c.kind)} · ${c.assertions.length} 条断言</p>`).join('')}</details></div>`;
 }
 function scenariosPage(main: HTMLElement) {
   const relations = selectedRelations();
@@ -818,6 +824,12 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
       code.replaceWith(button);
     }
   });
+  // 以页面和原始边编号共同绑定。同名历史页不能借用当前的分类。
+  const edgeKinds = new Map(
+    (selectedRelations()?.claims ?? [])
+      .filter((claim) => claim.docId === doc.id)
+      .map((claim) => [claim.id, claim.kind]),
+  );
   main.querySelectorAll<HTMLTableRowElement>('.prose tr').forEach((row) => {
     const id = row.cells[0]?.textContent?.trim();
     if (id && /^E-[A-Z0-9-]+-\d{2}$/u.test(id)) {
@@ -839,7 +851,10 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
         graph.scrollIntoView({ behavior: 'smooth', block: 'start' });
         sideEvidence(doc, id);
       });
-      row.cells[0].replaceChildren(button);
+      const kind = document.createElement('small');
+      kind.className = 'relation-kind';
+      kind.textContent = relationLabel(edgeKinds.get(id));
+      row.cells[0].replaceChildren(button, kind);
     }
   });
   groupReferences(prose);
@@ -849,7 +864,7 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
     host.innerHTML = '<p class="empty">正在排布图形…</p>';
     const diagram = doc.diagrams[index];
     if (diagram) {
-      return scope.mermaid(host, diagram, selectGraph, doc);
+      return scope.mermaid(host, diagram, selectGraph, doc, edgeKinds);
     }
     return Promise.resolve();
   });

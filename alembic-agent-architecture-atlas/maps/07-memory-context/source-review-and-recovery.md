@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 07-source-review-and-recovery
 topic: "07"
-title: scope与会话恢复逐文件深读
+title: scope、会话换代与恢复：逐文件深读
 viewType: recovery
 truthKind: current-code
 reviewDepth: L3
@@ -10,12 +10,17 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/agent/runtime/toolReceipt.ts
+  - src/agent/runtime/MessageAdapter.ts
+  - src/agent/runtime/LoopContext.ts
   - src/agent/memory/ActiveContext.ts
   - src/agent/memory/MemoryCoordinator.ts
   - src/agent/memory/SessionStore.ts
   - src/agent/memory/SessionStoreSchema.ts
   - src/agent/memory/index.ts
 testPaths:
+  - test/tool-resource-scope.test.ts
+  - test/llm-input-layering.test.ts
   - test/ActiveContext.test.ts
   - test/memory-context.test.ts
   - test/memory-retired-members.test.ts
@@ -24,7 +29,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:2896c8b2a3efb2d5c3b5b1ee533ad355bac2dc5a0a8b6d34378a59819fb97718
+sourceFingerprint: sha256:c3bc2d4929d6a55d7301747ae6ead463e4b0d71d0a7a12954416b51db1b53111
 testEvidence: anchored
 externalContracts:
   - Core仅作为公开包合同；本页不审阅、修改或验收Core内部。
@@ -39,6 +44,26 @@ generatedBy: mixed
 v6 已顺序读完当时的 ActiveContext、MemoryCoordinator、SessionStore、SessionStoreSchema 与 memory 出口的全部正文；逐段与SHA记录见新的全文深读页。下面分开描述默认消费链、宿主注入责任和保留的便利API。所引断言包括真实内存对象/JSON快照、受控端口与编译探针；本轮未运行这些测试，没有真实AI服务或宿主文件耐久性验证。
 
 [专题职责](overview.md) · [v6 的 15 份全文记录](full-source-review.md) · [逐文件索引](../file-index.md) · [执行记录](../../evidence/scoped-execution.json)
+
+## 看过文件之后，为什么还要重新读取？
+
+文件版本是否变了，与模型当前是否看得到全文是两个判断。即使磁盘字节未变，如果上次读到的内容只剩摘要，也不能把“文件未变”当作完整内容再次交给模型。
+
+| 情形 | 仍然可信的事实 | 缺少的证据 |
+| --- | --- | --- |
+| 只读取某个范围 | 已经看到指定范围，可以记录对应版本指纹 | 不能据此证明整个文件已经展示。 |
+| 返回信封后，模型文本又因配额缩短 | 工具历史仍可保留真实回执 | 旧的全文可见性不能沿用。 |
+| 新阶段复用同一运行的资源 | 运行编号相同 | 读取视图不同。跨阶段共享的是显式传入的状态，不能借前一个循环的完整读取记录。 |
+| 取消到达后持久记忆端口迟到 | 已报告取消或超时 | 迟到的检索结果不能继续更新本次记忆。 |
+
+`LoopContext.resourceScope` 每次读取都会取当前的 revision。窗口适配器把自己的版本与 ContextWindow 的版本合并。缺少合法版本时，窗口装配失败。当前实现已移除无版本窗口的兼容回退。
+
+源码见 `src/agent/runtime/LoopContext.ts#LoopContext.resourceScope`、`src/agent/runtime/MessageAdapter.ts#ContextWindowAdapter.constructor` 和 `src/agent/runtime/toolReceipt.ts#projectToolReceipt`。
+
+- 持久记忆检索取消后，迟到的向量结果不能触碰本次记忆。　`test/memory-context.test.ts#case:does%20not%20accept%20late%20embedding%20results%20or%20touch%20memories%20after%20cancellation`
+- 最后一次模型请求前的观察回调触发取消时，不再开始新的提供方工作。　`test/llm-input-layering.test.ts#case:does%20not%20start%20provider%20work%20after%20%25s%20cancels`
+- 缺少宿主证据时保留未知状态并记录诊断，不能推算为零。　`test/llm-input-layering.test.ts#case:renders%20missing%20host%20evidence%20as%20unknown%20and%20records%20one%20diagnostic`
+- 模型历史裁剪读取内容后，下一次必须建立新的读取基线。　`test/tool-resource-scope.test.ts#case:invalidates%20the%20next%20read%20view%20when%20the%20model%20history%20quota%20truncates%20a%20read%20result`
 
 ## 工作scope的读写与所有权
 
