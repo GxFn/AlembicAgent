@@ -157,17 +157,23 @@ export function validateReadings(value) {
       return [`Invalid reading depth: ${f.path}`];
     }
     const p = f.provenance;
-    if (!p || !['retained', 'reviewed', 'delta', 'indexed'].includes(p.kind)) {
+    if (!p || !['retained', 'reviewed', 'delta', 'indexed', 'recorded'].includes(p.kind)) {
       return [`Missing reading provenance: ${f.path}`];
     }
     if (['retained', 'delta'].includes(p.kind) && (!text(p.snapshotId) || !sha(p.previousSha256))) {
       return [`Invalid inherited reading: ${f.path}`];
     }
     if (
-      ['reviewed', 'delta'].includes(p.kind) &&
+      ['reviewed', 'delta', 'recorded'].includes(p.kind) &&
       (!relative(f.reviewRecord) || !relative(f.reviewPage))
     ) {
       return [`Reading review links missing: ${f.path}`];
+    }
+    if (
+      p.kind === 'recorded' &&
+      (f.freshness !== 'inherited' || !/^[a-f0-9]{40}$/u.test(p.commit ?? ''))
+    ) {
+      return [`Invalid committed reading source: ${f.path}`];
     }
     if (p.kind === 'indexed' && (f.reading !== 'indexed' || f.freshness !== 'unreviewed')) {
       return [`Index cannot claim semantic reading: ${f.path}`];
@@ -366,8 +372,17 @@ export function readingLinkErrors(readings, inventory, documents, history, recor
         errors.push(`Reading inheritance mismatch: ${f.path}`);
       }
     }
-    if (['reviewed', 'delta'].includes(p.kind)) {
+    if (['reviewed', 'delta', 'recorded'].includes(p.kind)) {
       const proof = records[f.reviewRecord]?.files?.find((r) => r.path === f.path);
+      // 本机旧快照不随仓库分发。只继承在提交中能逐项对照的阅读记录，不把它当成可浏览的快照。
+      if (
+        p.kind === 'recorded' &&
+        (records[f.reviewRecord]?.commit !== p.commit ||
+          proof?.readingDepth !== f.reading ||
+          f.freshness !== 'inherited')
+      ) {
+        errors.push(`Committed reading mismatch: ${f.path}`);
+      }
       const proofDepth =
         proof?.readingDepth === 'full'
           ? 'full'

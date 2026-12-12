@@ -754,6 +754,19 @@ export function validateDocument(
 
 export { validateRenderReceipt } from './render-contract.mjs';
 
+// 首次检出不携带私有历史。存在指针、失效链接或不可读目录时仍保留明确的失败证据。
+export function localHistory(root, current) {
+  try {
+    const dir = 'evidence/snapshots';
+    if (!current && !fs.lstatSync(path.join(root, dir), { throwIfNoEntry: false })) {
+      return { history: [], errors: [] };
+    }
+    return readSnapshotHistory(safeFile(root, dir));
+  } catch {
+    return { history: [], errors: ['Snapshot root is unavailable or outside the Atlas boundary'] };
+  }
+}
+
 export function loadAtlas(root = repositoryRoot) {
   const configPath = path.join(atlasRoot, 'atlas.config.json');
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
@@ -819,14 +832,8 @@ export function loadAtlas(root = repositoryRoot) {
       ? []
       : ['Invalid current snapshot pointer'],
   );
-  let history = [];
-  try {
-    const loaded = readSnapshotHistory(safeFile(atlasRoot, 'evidence/snapshots'));
-    history = loaded.history;
-    evidenceDiagnostics.push(...loaded.errors);
-  } catch {
-    evidenceDiagnostics.push('Snapshot root is unavailable or outside the Atlas boundary');
-  }
+  const { history, errors: historyErrors } = localHistory(atlasRoot, current);
+  evidenceDiagnostics.push(...historyErrors);
   const duplicateIds = new Set(
     history
       .filter((s, i) => history.findIndex((other) => other.id === s.id) !== i)

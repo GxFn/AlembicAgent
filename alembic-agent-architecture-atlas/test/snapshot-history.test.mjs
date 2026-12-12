@@ -78,3 +78,14 @@ test('packed history preserves old schema/integrity and generates byte-identical
     assert.equal(loaded.history[0].integrity, undefined);
     assert.deepEqual(loaded.history[1].integrity, snapshots[1].integrity);
   }));
+
+test('a clean checkout has no local history, but a dangling store must still fail', async () => {
+  const { localHistory } = await import('../scripts/atlas-lib.mjs');
+  fixture((root) => {
+    fs.mkdirSync(path.join(root, 'evidence'));
+    assert.deepEqual(localHistory(root, null), { history: [], errors: [] });
+    assert.ok(localHistory(root, { id: 'old-one' }).errors.length);
+    fs.symlinkSync('missing', path.join(root, 'evidence/snapshots'), 'dir');
+    assert.ok(localHistory(root, null).errors.length);
+  });
+});

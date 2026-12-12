@@ -328,3 +328,36 @@ test('running groups remain unfinished; fail and aborted groups retain their ter
     assert.ok(scopedExecutionCurrentErrors({ schemaVersion: 2, groups: [g] }).length);
   }
 });
+
+test('portable reading references bind the original depth, commit and bytes without inventing a snapshot', async () => {
+  const { readingLinkErrors } = await import('../scripts/maintenance.mjs');
+  const path = 'src/a.ts';
+  const file = 'evidence/reviews/source-prior.json';
+  const commit = 'a'.repeat(40);
+  const row = {
+    path,
+    sha256: sha,
+    role: 'sample',
+    reading: 'partial',
+    freshness: 'inherited',
+    basis: 'record',
+    provenance: { kind: 'recorded', commit },
+    reviewRecord: file,
+    reviewPage: 'maps/file-index.md',
+  };
+  const check = (change, origin = commit) =>
+    readingLinkErrors(
+      [{ ...row, ...change }],
+      { files: [{ path, sha256: sha }] },
+      [{ path: row.reviewPage }],
+      [],
+      { [file]: { commit: origin, files: [{ path, sha256: sha, readingDepth: 'partial' }] } },
+    );
+  assert.deepEqual(validateReadings({ schemaVersion: 2, files: [row] }), []);
+  assert.deepEqual(check({}), []);
+  assert.ok(check({ reading: 'full' }).length);
+  assert.ok(check({}, 'b'.repeat(40)).length);
+  assert.ok(check({ reviewRecord: 'missing.json' }).length);
+  assert.ok(check({ sha256: `sha256:${'b'.repeat(64)}` }).length);
+  assert.ok(validateReadings({ schemaVersion: 2, files: [{ ...row, freshness: 'fresh' }] }).length);
+});

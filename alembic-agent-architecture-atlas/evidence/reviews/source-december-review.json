@@ -1,0 +1,34 @@
+{
+  "commit": "48cf4408e67246ca6d2eb519d9ba00538879f330",
+  "scope": "对照已提交阅读清单重审的变更。partial 仅覆盖所列部分。",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "sha256:c535411ef56c15f6f117628d301fe002cba4de81e1c08de552ebe5f5a28d8e1f",
+      "previous": "sha256:171cc896eef9603421d6e231ca9330278447360ab128dc46f4ad3414f0ec919c",
+      "readingDepth": "full",
+      "role": "工作流以 Node 26 检出相邻 Core，先构建 Core，再验证 Agent 和包导入。"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "sha256:fa86e11b0b25c101810b314bfd91c477bda186f55316d7aadaf07389b2cafebc",
+      "previous": "sha256:74616548557489324e6c775d8d42d99a71eee4bfcbcefd4162f97e7ddcf2f82a",
+      "readingDepth": "partial",
+      "role": "核对根包 engines、@types/node 和 Core 本地链接，未逐项审查传递依赖。"
+    },
+    {
+      "path": "package.json",
+      "sha256": "sha256:40ef2a77f4e8c7ab3662f4b7d654661ed0dc823e06c531a51b27ae867132b526",
+      "previous": "sha256:d0959241d6a68b8c7d9ea30111b34644febe55a1fe7117e8396df6b98474bd1d",
+      "readingDepth": "full",
+      "role": "ESM、Node >=26.13.1、15 个公开入口、本地 Core 依赖及构建发布脚本。"
+    },
+    {
+      "path": "src/tools/runtime/handlers/terminalSafety.ts",
+      "sha256": "sha256:4a0bf4ba67b06503d1a54123137b0988268426ab013cc294d65b2a51287bd96f",
+      "previous": "sha256:bc8d8eed27e9648d5e58fdff60dbc2267222e90c12d53bb97e2fffa57348a856",
+      "readingDepth": "partial",
+      "role": "重审已提交 v6 后的差异与调用位置。findDeniedNameHits、collectChunkHits、decodeRawChunk、normalizeBinName、privilegeFamilyRoot、privilegeFamilyLookalikeRoot、checkDeniedNameFallback 以及两组终端测试。此前全文行段只属于旧版。"
+    }
+  ]
+}

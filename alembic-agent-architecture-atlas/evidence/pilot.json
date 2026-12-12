@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-10-30T21:08:23.279Z",
+  "checkedAt": "2026-12-12T12:49:11.220Z",
   "status": "pass",
   "command": "npm run test:pilot",
-  "baselineCommit": "a2edf10bff82d4ee36109dc7a394881e858cdcb4",
+  "baselineCommit": "48cf4408e67246ca6d2eb519d9ba00538879f330",
   "sourcePatterns": [
     "src/**/*.ts",
     "package.json",
     "tsconfig.json"
   ],
-  "sourceFingerprint": "sha256:cb83d099458e1ecd90c29d210dbe05c10d5ed0d6bf044b8f5a8b2daec4bfa98d",
+  "sourceFingerprint": "sha256:5b233027299835958e20b6b7ef9f2ab51bb547161ac89ff22a96e83bd57a1daf",
   "testFingerprint": "sha256:f425bccc8da62339ebd0bef210b860cb48e40be0b6a51101208d39426ef5ea14",
   "harnessPatterns": [
     "test/pilot.test.ts",
@@ -26,10 +26,10 @@
     "scripts/render-state.mjs",
     "metadata.schema.json"
   ],
-  "harnessFingerprint": "sha256:4aebafb09e068ca7fd67a7676d2d09938b216ad459ecdf2bc861c42c3d944962",
+  "harnessFingerprint": "sha256:7c555e1de2dff1279cc005078c0bae854f83b93b04c547ff1e888571b9bb6f9e",
   "inputStableDuringRun": true,
   "executionEnvironment": {
-    "node": "v24.19.0",
+    "node": "v26.13.1",
     "platform": "darwin",
     "arch": "arm64"
   },

@@ -14029,7 +14029,7 @@
         {
           "title": "writes a stable audit classification for every failure path without the command text",
           "definitionLines": [
-            3668
+            3671
           ],
           "origins": [
             {
@@ -14076,7 +14076,7 @@
         {
           "title": "re-runs code.search after the executor was invoked (%s)",
           "definitionLines": [
-            5059
+            5062
           ],
           "origins": [
             {
@@ -14139,7 +14139,7 @@
         {
           "title": "keeps the cached search when $name blocks the command before execution",
           "definitionLines": [
-            5135
+            5138
           ],
           "origins": [
             {
@@ -14246,7 +14246,7 @@
         {
           "title": "merges malformed diagnostics with other malformed executor fields in one warning",
           "definitionLines": [
-            4685
+            4688
           ],
           "origins": [
             {
@@ -14389,7 +14389,7 @@
         {
           "title": "reserves room for the exit prefix and unsandboxed suffix so the router does not cut again",
           "definitionLines": [
-            3622
+            3625
           ],
           "origins": [
             {
@@ -14411,7 +14411,7 @@
         {
           "title": "keeps one truncation marker and the [stderr] tail under the host 8000 budget",
           "definitionLines": [
-            3599
+            3602
           ],
           "origins": [
             {
@@ -14433,7 +14433,7 @@
         {
           "title": "surfaces a compressor failure as a diagnostic and keeps the cleaned output",
           "definitionLines": [
-            4722
+            4725
           ],
           "origins": [
             {
@@ -14455,7 +14455,7 @@
         {
           "title": "logs audit sink failures with the command hash only",
           "definitionLines": [
-            4777
+            4780
           ],
           "origins": [
             {
@@ -14477,7 +14477,7 @@
         {
           "title": "falls back to the default timeout instead of interrupting at once for a $label timeout",
           "definitionLines": [
-            3769
+            3772
           ],
           "origins": [
             {
@@ -14490,7 +14490,7 @@
         {
           "title": "keeps valid timeouts, flooring fractions and clamping to the documented maximum",
           "definitionLines": [
-            3826
+            3829
           ],
           "origins": [
             {
@@ -14526,7 +14526,7 @@
         {
           "title": "names a compressor failure unknown without coercing a non-string error name: $label",
           "definitionLines": [
-            4508
+            4511
           ],
           "origins": [
             {
@@ -14550,7 +14550,7 @@
         {
           "title": "treats a non-string compressor result as a compressor failure",
           "definitionLines": [
-            4758
+            4761
           ],
           "origins": [
             {
@@ -14564,7 +14564,7 @@
         {
           "title": "treats a non-string result from a budgeted compression as a compressor failure",
           "definitionLines": [
-            4912
+            4915
           ],
           "origins": [
             {
@@ -14578,7 +14578,7 @@
         {
           "title": "fails closed on commands longer than the inspection limit without lexing them",
           "definitionLines": [
-            3263
+            3266
           ],
           "parameterized": false,
           "origins": [
@@ -14617,7 +14617,7 @@
         {
           "title": "keeps nested xargs chains linear in the nesting depth",
           "definitionLines": [
-            3462
+            3465
           ],
           "parameterized": false,
           "origins": [
@@ -14630,7 +14630,7 @@
         {
           "title": "blocks xargs input handed to an interpreter behind an unknown wrapper: %s",
           "definitionLines": [
-            3371
+            3374
           ],
           "parameterized": true,
           "origins": [
@@ -14643,7 +14643,7 @@
         {
           "title": "blocks evidence output that flows into an executing command: $command",
           "definitionLines": [
-            3400
+            3403
           ],
           "parameterized": true,
           "origins": [
@@ -14734,7 +14734,7 @@
         {
           "title": "normalizes a $label timeout that bypassed schema validation",
           "definitionLines": [
-            3803
+            3806
           ],
           "parameterized": true,
           "origins": [
@@ -14747,7 +14747,7 @@
         {
           "title": "hands the cut to the router with a warning when the compressor ignores the budget",
           "definitionLines": [
-            4870
+            4873
           ],
           "parameterized": false,
           "origins": [
@@ -14758,7 +14758,7 @@
           ]
         }
       ],
-      "sourceTestFingerprint": "sha256:be68762ad28d60f1968fd868759766a4575c1d8af879c69d9124d322af0d316a",
+      "sourceTestFingerprint": "sha256:fb726ca89b31281e174783c19a06184ece2c9de71d7bafb5fc5c07cfd8503299",
       "executionIdentity": "No execution identity assigned by this plan. Runner must capture collection digest + fileCaseIndex + fullName/ancestorTitles/location.",
       "sourcePatterns": [
         "src/**/*.ts",
@@ -15363,12 +15363,12 @@
     {
       "id": "current-terminal-safety-path-escape-wrappers",
       "file": "test/terminal-safety-path-escape-wrappers.test.ts",
-      "pattern": "(?:^| )(?:blocks every denied target spelling wrapped by [\\s\\S]*|still allows the read-only evidence form [\\s\\S]*|does not treat man as evidence in the executing form [\\s\\S]*|logs the normalized name and spelling kind of new blocks without the command text)$",
+      "pattern": "(?:^| )(?:blocks every denied target spelling wrapped by [\\s\\S]*|still allows the read-only evidence form [\\s\\S]*|does not treat man as evidence in the executing form [\\s\\S]*|logs the normalized name and spelling kind of new blocks without the command text)$|(?:^| )logs the escaped-separator spelling kind without the command text$|(?:^| )keeps blocking every spelling of the known program [\\s\\S]*$|(?:^| )logs a lookalike release with the family root only, never the word or the command text$",
       "selectedDefinitions": [
         {
           "title": "blocks every denied target spelling wrapped by $wrapper",
           "definitionLines": [
-            111
+            114
           ],
           "origins": [
             {
@@ -15397,7 +15397,7 @@
         {
           "title": "still allows the read-only evidence form %s",
           "definitionLines": [
-            196
+            261
           ],
           "origins": [
             {
@@ -15422,7 +15422,7 @@
         {
           "title": "does not treat man as evidence in the executing form %s",
           "definitionLines": [
-            256
+            338
           ],
           "origins": [
             {
@@ -15451,7 +15451,7 @@
         {
           "title": "logs the normalized name and spelling kind of new blocks without the command text",
           "definitionLines": [
-            276
+            373
           ],
           "origins": [
             {
@@ -15472,9 +15472,48 @@
             }
           ],
           "parameterized": false
+        },
+        {
+          "title": "logs the escaped-separator spelling kind without the command text",
+          "definitionLines": [
+            434
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/06-tool-execution/terminal-failures-and-contracts.md"
+            }
+          ],
+          "parameterized": false
+        },
+        {
+          "title": "keeps blocking every spelling of the known program %s",
+          "definitionLines": [
+            595
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/06-tool-execution/terminal-failures-and-contracts.md"
+            }
+          ],
+          "parameterized": true
+        },
+        {
+          "title": "logs a lookalike release with the family root only, never the word or the command text",
+          "definitionLines": [
+            661
+          ],
+          "origins": [
+            {
+              "kind": "map",
+              "path": "alembic-agent-architecture-atlas/maps/06-tool-execution/terminal-failures-and-contracts.md"
+            }
+          ],
+          "parameterized": false
         }
       ],
-      "sourceTestFingerprint": "sha256:f961148e111aab2affd82ed34f26bdf4a5de9d454e65b6668e3d1fba87fe62ca",
+      "sourceTestFingerprint": "sha256:77f95f584bc88e6fb32b53e09aa4de8f23140f9f5d361990d3668218498d5d15",
       "executionIdentity": "No execution identity assigned by this plan. Runner must capture collection digest + fileCaseIndex + fullName/ancestorTitles/location.",
       "sourcePatterns": [
         "src/**/*.ts",
