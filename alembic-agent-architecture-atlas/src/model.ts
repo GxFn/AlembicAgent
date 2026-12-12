@@ -11,6 +11,11 @@ export interface SourceFile {
   testCases?: string[];
 }
 export interface ImportEdge {
+  // 老快照只有行号和 typeOnly，阅读时不从当前源码补造历史证据。
+  binding?: 'type' | 'value' | 'mixed';
+  members?: { name: string; alias?: string; typeOnly: boolean }[];
+  column?: number;
+  endLine?: number;
   from: string;
   to: string;
   specifier: string;
@@ -195,34 +200,6 @@ export function renderMatches(
     results[0].width > 0 &&
     results[0].height > 0
   );
-}
-export function selectDependencyGraph(
-  inventory: Inventory,
-  focus: string,
-  direction: 'both' | 'out' | 'in',
-  types: boolean,
-  external: boolean,
-  limit = 32,
-) {
-  const all = [...inventory.edges, ...(external ? inventory.externalEdges : [])];
-  const selected = all.filter(
-    (e) =>
-      (types || !e.typeOnly) &&
-      ((direction !== 'in' && e.from === focus) || (direction !== 'out' && e.to === focus)),
-  );
-  const paths = [
-    focus,
-    ...new Set(selected.flatMap((e) => [e.from, e.to]).filter((p) => p !== focus)),
-  ];
-  const nodes = paths.slice(0, limit);
-  const kept = new Set(nodes);
-  const edges = selected.filter((e) => kept.has(e.from) && kept.has(e.to));
-  return {
-    nodes,
-    edges,
-    omittedNodes: Math.max(0, paths.length - nodes.length),
-    omittedEdges: selected.length - edges.length,
-  };
 }
 export function searchCatalog(documents: AtlasDocument[], files: SourceFile[], query: string) {
   const q = query.trim().toLocaleLowerCase();

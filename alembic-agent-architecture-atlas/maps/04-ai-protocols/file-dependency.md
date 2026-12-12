@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 04-ai-protocols-imports
 topic: "04"
-title: AI与原生协议 · 直接依赖
+title: 模型调用经过哪些协议和参数检查？
 viewType: file-dependency
 truthKind: current-code
 reviewDepth: L1
@@ -28,83 +28,67 @@ testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
 reviewRecord: evidence/readings.json
-generatedBy: AST
+generatedBy: mixed
 ---
 
-# AI与原生协议 · 精选直接依赖
+# 模型调用经过哪些协议和参数检查？
 
-沿模型配置、网关和协议的直接依赖查看厂商差异落在哪里。不要用某个 SDK 的存在推断当前请求选中了它。
-
-选取本专题入口的最多8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
-
-## 导入 · AgentRuntime、ModelRegistry
+点开 `AiProvider.ts` 到 `LLMGateway.ts` 的连线。同一对文件包含一处类型声明和两处动态加载。再看 Runtime 的类型查询，找出哪条边无法说明实际使用了哪个提供方。
 
 ```mermaid
-flowchart TB
-  accTitle: 导入 · AgentRuntime、ModelRegistry
-  accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
+flowchart LR
+  accTitle: 模型调用经过哪些协议和参数检查？
+  accDescr: 如何确认模型真的收到请求？
   n0["AgentRuntime.ts"]
   n1["ModelRegistry.ts"]
   n2["AiFactory.ts"]
   n3["configuration.ts"]
   n4["AiProvider.ts"]
   n5["LLMGateway.ts"]
-  n0 -->|"E-T04-D1-01 直接导入"| n1
-  n2 -->|"E-T04-D1-02 直接导入"| n3
+  n6["ParameterGuard.ts"]
+  n7["reliability.ts"]
+  n0 -->|"E-T04-D1-01 值导入"| n1
+  n2 -->|"E-T04-D1-02 值导入"| n3
   n2 -->|"E-T04-D1-03 再导出"| n4
-  n4 -->|"E-T04-D1-04 直接导入"| n5
+  n4 -->|"E-T04-D1-04 混合导入"| n5
+  n5 -->|"E-T04-D2-01 值导入"| n3
+  n5 -->|"E-T04-D2-02 混合导入"| n6
+  n5 -->|"E-T04-D2-03 值导入"| n1
+  n5 -->|"E-T04-D2-04 值导入"| n7
+  n0 -->|"E-T04-CTX-01 类型查询"| n4
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 节点 | 文件与阅读重点 |
 | --- | --- |
-| AgentRuntime.ts | `src/agent/runtime/AgentRuntime.ts`；文件直接依赖，箭头不表示执行先后。 |
-| ModelRegistry.ts | `src/ai/registry/ModelRegistry.ts`；文件直接依赖，箭头不表示执行先后。 |
-| AiFactory.ts | `src/ai/AiFactory.ts`；文件直接依赖，箭头不表示执行先后。 |
-| configuration.ts | `src/ai/configuration.ts`；文件直接依赖，箭头不表示执行先后。 |
-| AiProvider.ts | `src/ai/AiProvider.ts`；文件直接依赖，箭头不表示执行先后。 |
-| LLMGateway.ts | `src/ai/gateway/LLMGateway.ts`；文件直接依赖，箭头不表示执行先后。 |
+| AgentRuntime.ts | `src/agent/runtime/AgentRuntime.ts`　测量并组装模型输入，调用提供方并分类失败。 |
+| ModelRegistry.ts | `src/ai/registry/ModelRegistry.ts`　提供模型能力和限制查询。 |
+| AiFactory.ts | `src/ai/AiFactory.ts`　根据显式配置、环境与默认值选择模型提供方。 |
+| configuration.ts | `src/ai/configuration.ts`　解析提供方、模型及连接设置。 |
+| AiProvider.ts | `src/ai/AiProvider.ts`　为对话、嵌入和探测提供统一入口，按需取得网关。 |
+| **LLMGateway.ts** | `src/ai/gateway/LLMGateway.ts`　规范请求、调用传输层并验证响应。 |
+| ParameterGuard.ts | `src/ai/guard/ParameterGuard.ts`　按能力约束请求参数。 |
+| reliability.ts | `src/ai/shared/reliability.ts`　管理重试、退避与调用方取消。 |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
-| E-T04-D1-01 | `src/agent/runtime/AgentRuntime.ts` → `src/ai/registry/ModelRegistry.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 #ai/registry/ModelRegistry.js；第 44 行，kind=import，typeOnly=false。只证明结构关系。 |
-| E-T04-D1-02 | `src/ai/AiFactory.ts` → `src/ai/configuration.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./configuration.js；第 11 行，kind=import，typeOnly=false。只证明结构关系。 |
-| E-T04-D1-03 | `src/ai/AiFactory.ts` → `src/ai/AiProvider.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./AiProvider.js；第 237 行，kind=re-export，typeOnly=false。只证明结构关系。 |
-| E-T04-D1-04 | `src/ai/AiProvider.ts` → `src/ai/gateway/LLMGateway.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./gateway/LLMGateway.js；第 415 行，kind=dynamic-import，typeOnly=false。只证明结构关系。 |
+| E-T04-D1-01 | `src/agent/runtime/AgentRuntime.ts` → `src/ai/registry/ModelRegistry.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L44 值导入 · `getModelRegistry`。运行时查模型配置以准备输入。 |
+| E-T04-D1-02 | `src/ai/AiFactory.ts` → `src/ai/configuration.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L11–18 值导入 · `aiConfigInfo, availableFallbacks, configuredProvider, defaultModel, detectProvider, embedProviderOptions`。工厂选择与识别提供方。 |
+| E-T04-D1-03 | `src/ai/AiFactory.ts` → `src/ai/AiProvider.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L237 值再导出 · `AiProvider`。工厂模块向外转发门面类。 |
+| E-T04-D1-04 | `src/ai/AiProvider.ts` → `src/ai/gateway/LLMGateway.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L22 类型导入 · `type GatewayConfig, type LLMGateway` / L415 动态导入 · `LLMGateway` / L432 动态导入 · `LLMGateway`。两处动态加载分别用于普通请求和探测。 |
+| E-T04-D2-01 | `src/ai/gateway/LLMGateway.ts` → `src/ai/configuration.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L18 值导入 · `configuredProvider, resolveConnection`。解析提供方和连接配置。 |
+| E-T04-D2-02 | `src/ai/gateway/LLMGateway.ts` → `src/ai/guard/ParameterGuard.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L29 混合导入 · `type GuardedParams, ParameterGuard`。GuardedParams 描述结果，ParameterGuard 执行检查。 |
+| E-T04-D2-03 | `src/ai/gateway/LLMGateway.ts` → `src/ai/registry/ModelRegistry.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L31 值导入 · `getModelRegistry`。网关按模型能力准备请求。 |
+| E-T04-D2-04 | `src/ai/gateway/LLMGateway.ts` → `src/ai/shared/reliability.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L34 值导入 · `ReliabilityController`。可靠性控制器管理传输尝试。 |
+| E-T04-CTX-01 | `src/agent/runtime/AgentRuntime.ts` → `src/ai/AiProvider.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L1584 类型查询 · `type UnifiedMessage`。类型查询限定消息形状，实例由宿主注入。 |
 
-## 导入 · LLMGateway、configuration
+## 如何确认模型真的收到请求？
 
-```mermaid
-flowchart TB
-  accTitle: 导入 · LLMGateway、configuration
-  accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
-  n0["LLMGateway.ts"]
-  n1["configuration.ts"]
-  n2["ParameterGuard.ts"]
-  n3["ModelRegistry.ts"]
-  n4["reliability.ts"]
-  n0 -->|"E-T04-D2-01 直接导入"| n1
-  n0 -->|"E-T04-D2-02 直接导入"| n2
-  n0 -->|"E-T04-D2-03 直接导入"| n3
-  n0 -->|"E-T04-D2-04 直接导入"| n4
-```
+**谁选实现。** 工厂根据配置确定提供方。Runtime 在完成消息装配和最后一次取消检查后调用注入实例的 `chatWithTools`。它对 `UnifiedMessage` 的类型查询只规定消息形状。实际调用见[提供方端口](call-flow.md#evidence-E-T04-C1-02)。
 
-### 本图术语说明
+**哪一步可能中断。** 门面按需加载正常调用与探测各自的网关。网关查模型能力、整理参数，再让可靠性控制器包住传输。输入装配失败、传输取消、响应格式不合格对应不同位置。先看[重试与取消](call-flow.md#evidence-E-T04-C2-01)，再看[响应校验断言](call-flow.md#evidence-E-T04-C2-03)。
 
-| 术语／节点 | 含义与范围 |
-| --- | --- |
-| LLMGateway.ts | `src/ai/gateway/LLMGateway.ts`；文件直接依赖，箭头不表示执行先后。 |
-| configuration.ts | `src/ai/configuration.ts`；文件直接依赖，箭头不表示执行先后。 |
-| ParameterGuard.ts | `src/ai/guard/ParameterGuard.ts`；文件直接依赖，箭头不表示执行先后。 |
-| ModelRegistry.ts | `src/ai/registry/ModelRegistry.ts`；文件直接依赖，箭头不表示执行先后。 |
-| reliability.ts | `src/ai/shared/reliability.ts`；文件直接依赖，箭头不表示执行先后。 |
+**返回后能证明什么。** 工具名、调用标识和参数都要通过本次声明的校验。模型提出调用仍需经过工具准入。若下一轮只保留了部分调用，原生续接信息也可能作废。对照[九项只保留八项的回放](call-flow.md#evidence-E-REPLAY-01)，持久化结果另查工具回执。
 
-| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
-| --- | --- | --- | --- |
-| E-T04-D2-01 | `src/ai/gateway/LLMGateway.ts` → `src/ai/configuration.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../configuration.js；第 18 行，kind=import，typeOnly=false。只证明结构关系。 |
-| E-T04-D2-02 | `src/ai/gateway/LLMGateway.ts` → `src/ai/guard/ParameterGuard.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../guard/ParameterGuard.js；第 29 行，kind=import，typeOnly=false。只证明结构关系。 |
-| E-T04-D2-03 | `src/ai/gateway/LLMGateway.ts` → `src/ai/registry/ModelRegistry.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../registry/ModelRegistry.js；第 31 行，kind=import，typeOnly=false。只证明结构关系。 |
-| E-T04-D2-04 | `src/ai/gateway/LLMGateway.ts` → `src/ai/shared/reliability.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../shared/reliability.js；第 34 行，kind=import，typeOnly=false。只证明结构关系。 |
-
-本页直接依赖已对照当前AST逐边重查；沿用稳定边ID，行号按当前源码更新。导入存在不表示本轮行为已执行；实际执行见页面证据。
+[回到专题](overview.md) · [追踪实际调用](call-flow.md)

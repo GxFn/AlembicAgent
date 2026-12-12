@@ -27,6 +27,10 @@ const readerFiles = [
   'src/model.ts',
   'src/sections.ts',
   'src/diagrams.ts',
+  'src/dependencies.ts',
+  'src/dependency-layout.ts',
+  'src/dependency-explorer.ts',
+  'src/dependencies.css',
   'src/styles.css',
 ];
 const currentEvidence = [

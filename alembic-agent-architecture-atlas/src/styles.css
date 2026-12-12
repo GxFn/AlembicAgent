@@ -2204,6 +2204,12 @@ pre {
 .evidence-table th:nth-child(2) {
   width: 24%;
 }
+.dependency-proof th:nth-child(2) {
+  width: 39%;
+}
+.dependency-proof td:last-child {
+  overflow-wrap: anywhere;
+}
 .article .source-ref,
 .source-ref {
   font: 12.5px / 1.6 var(--mono);
@@ -2307,8 +2313,6 @@ summary {
 .empty {
   padding: 20px;
 }
-.file-controls,
-.graph-controls,
 .section-heading,
 .check-label {
   display: flex;
@@ -2319,17 +2323,9 @@ summary {
 .section-heading {
   justify-content: space-between;
 }
-.file-controls label,
-.graph-controls label {
-  font-size: 13px;
-  color: var(--muted);
-}
-.file-controls :is(input, select),
-.graph-controls select,
 .scenario-filter input,
 .snapshot-switch select,
-.button,
-.graph-controls button {
+.button {
   padding: 8px 12px;
   color: var(--foreground);
   background: var(--surface);
@@ -2337,7 +2333,6 @@ summary {
   border-radius: 8px;
   max-width: 100%;
 }
-.file-controls input,
 .scenario-filter input {
   min-width: min(315px, 80vw);
 }
@@ -2345,61 +2340,8 @@ summary {
 .text-link {
   font-size: 13px;
 }
-.button:hover,
-.graph-controls button:hover {
+.button:hover {
   background: var(--primary-soft);
-}
-.file-picker {
-  max-height: 255px;
-  overflow: auto;
-  margin-top: 18px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.file-picker a,
-.picker-count {
-  display: block;
-  text-decoration: none;
-  padding: 8px 16px;
-  font-size: 13px;
-}
-.picker-count,
-.file-picker span {
-  font-size: 12px;
-  color: var(--muted);
-}
-.file-picker a:hover,
-.file-picker a.selected {
-  background: var(--primary-soft);
-}
-.dependency-section {
-  margin-top: 18px;
-}
-.dependency-section table {
-  font-size: 12px;
-  width: 100%;
-  table-layout: fixed;
-}
-.dependency-section :is(td, th) {
-  text-align: left;
-  vertical-align: top;
-  padding: 7px;
-}
-#dependency-list button {
-  font-size: 12px;
-  color: var(--primary);
-  word-break: break-all;
-  text-align: left;
-}
-#dependency-graph {
-  height: 520px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  overflow: hidden;
-  position: relative;
-  margin: 15px 0;
 }
 .scenario-list,
 .health-grid {

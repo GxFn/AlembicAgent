@@ -221,6 +221,54 @@ export function parseCode(content, filename) {
     testCases = [],
     testDefinitions = [];
   const aliases = new Map();
+  // 依赖画布与边界检查共用同一次 AST 遍历。只记录声明的名字和位置，绝不执行导入。
+  // binding 与 kind 正交：例如一条 re-export 可以只转出类型，也可以同时转出值。
+  function addImport(node, specifier, kind, typeOnly, members = []) {
+    const start = source.getLineAndCharacterOfPosition(node.getStart());
+    imports.push({
+      specifier,
+      kind,
+      typeOnly,
+      line: start.line + 1,
+      column: start.character + 1,
+      endLine: source.getLineAndCharacterOfPosition(node.getEnd()).line + 1,
+      binding: typeOnly ? 'type' : members.some((m) => m.typeOnly) ? 'mixed' : 'value',
+      members,
+    });
+  }
+  // 只识别语法上直接、键名确定的解构。import() 返回 Promise，未 await 时不能声称拿到了模块成员。
+  // 此处记录绑定关系，不把解构推断为函数调用，也不展开剩余属性或计算属性。
+  function destructuredMembers(call) {
+    const expr = ts.isAwaitExpression(call.parent) ? call.parent : call;
+    if (call.expression.kind === ts.SyntaxKind.ImportKeyword && expr === call) {
+      return [];
+    }
+    const decl = expr.parent;
+    if (
+      !ts.isVariableDeclaration(decl) ||
+      decl.initializer !== expr ||
+      !ts.isObjectBindingPattern(decl.name)
+    ) {
+      return [];
+    }
+    return decl.name.elements.flatMap((item) => {
+      const prop = item.propertyName ?? item.name;
+      if (
+        item.dotDotDotToken ||
+        !ts.isIdentifier(item.name) ||
+        (!ts.isIdentifier(prop) && !ts.isStringLiteralLike(prop))
+      ) {
+        return [];
+      }
+      return [
+        {
+          name: prop.text,
+          ...(item.name.text !== prop.text ? { alias: item.name.text } : {}),
+          typeOnly: false,
+        },
+      ];
+    });
+  }
   const nameOf = (node) => node?.getText(source).replace(/^#/u, '');
   function collect(node, owner = '') {
     if (
@@ -275,50 +323,65 @@ export function parseCode(content, filename) {
         named.elements.length > 0 &&
         named.elements.every((e) => e.isTypeOnly) &&
         !clause?.name;
-      imports.push({
-        specifier: ts.isStringLiteralLike(node.moduleSpecifier) ? node.moduleSpecifier.text : null,
-        kind: ts.isExportDeclaration(node) ? 're-export' : 'import',
-        typeOnly: Boolean(node.isTypeOnly || clause?.isTypeOnly || inlineOnly),
-        line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-      });
+      const typeOnly = Boolean(node.isTypeOnly || clause?.isTypeOnly || inlineOnly);
+      const exporting = ts.isExportDeclaration(node);
+      const members = [];
+      if (clause?.name) {
+        members.push({ name: 'default', alias: clause.name.text, typeOnly });
+      }
+      if (named && (ts.isNamedImports(named) || ts.isNamedExports(named))) {
+        for (const item of named.elements) {
+          members.push({
+            name: item.propertyName?.text ?? item.name.text,
+            ...(item.propertyName ? { alias: item.name.text } : {}),
+            typeOnly: typeOnly || Boolean(item.isTypeOnly),
+          });
+        }
+      } else if (named || exporting) {
+        members.push({ name: '*', ...(named?.name ? { alias: named.name.text } : {}), typeOnly });
+      }
+      addImport(
+        node,
+        ts.isStringLiteralLike(node.moduleSpecifier) ? node.moduleSpecifier.text : null,
+        exporting ? 're-export' : 'import',
+        typeOnly,
+        members,
+      );
       if (bindings && ts.isNamedImports(bindings)) {
         for (const binding of bindings.elements) {
           aliases.set(binding.name.text, binding.propertyName?.text ?? binding.name.text);
         }
       }
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
-      imports.push({
-        specifier: ts.isStringLiteralLike(node.argument.literal)
-          ? node.argument.literal.text
-          : null,
-        kind: 'type-query',
-        typeOnly: true,
-        line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-      });
+      addImport(
+        node,
+        ts.isStringLiteralLike(node.argument.literal) ? node.argument.literal.text : null,
+        'type-query',
+        true,
+        node.qualifier ? [{ name: node.qualifier.getText(source), typeOnly: true }] : [],
+      );
     } else if (
       ts.isImportEqualsDeclaration(node) &&
       ts.isExternalModuleReference(node.moduleReference)
     ) {
-      imports.push({
-        specifier: node.moduleReference.expression?.text ?? null,
-        kind: 'import-equals',
-        typeOnly: node.isTypeOnly,
-        line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-      });
+      const typeOnly = Boolean(node.isTypeOnly);
+      addImport(node, node.moduleReference.expression?.text ?? null, 'import-equals', typeOnly, [
+        { name: '*', alias: node.name.text, typeOnly },
+      ]);
     } else if (ts.isCallExpression(node)) {
       if (
         node.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(node.expression) && node.expression.text === 'require')
       ) {
-        imports.push({
-          specifier:
-            node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])
-              ? node.arguments[0].text
-              : null,
-          kind: node.expression.kind === ts.SyntaxKind.ImportKeyword ? 'dynamic-import' : 'require',
-          typeOnly: false,
-          line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-        });
+        addImport(
+          node,
+          node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])
+            ? node.arguments[0].text
+            : null,
+          node.expression.kind === ts.SyntaxKind.ImportKeyword ? 'dynamic-import' : 'require',
+          false,
+          destructuredMembers(node),
+        );
       }
       const callee = node.expression.getText(source);
       if (

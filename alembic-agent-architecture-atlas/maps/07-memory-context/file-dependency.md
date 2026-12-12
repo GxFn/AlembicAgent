@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 07-memory-context-imports
 topic: "07"
-title: 记忆、上下文与提示 · 直接依赖
+title: 本轮提示、历史摘要和长期记忆在哪里分开？
 viewType: file-dependency
 truthKind: current-code
 reviewDepth: L1
@@ -32,18 +32,14 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 记忆、上下文与提示 · 精选直接依赖
+# 本轮提示、历史摘要和长期记忆在哪里分开？
 
-沿上下文工厂、协调器与存储的引入方向，核对哪些对象由运行时按次新建，哪些必须由宿主提供。
-
-选取本专题入口的8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。同一对文件可能同时存在 type 和 value import，下表列出已读声明，不能把第一条 type import 的标记当作整条文件边的运行语义。Core／Node／第三方包只在完整探索器的外部边界出现。
-
-## 导入 · ContextWindow、l4MemoryPackage
+从 `PersistentMemory.ts` 看共用的存储，再分别找到 `MemoryCoordinator.ts` 和 `ContextWindow.ts`。向模型补入的提示、压缩后的对话和写入数据库的记忆，具有不同的有效期。
 
 ```mermaid
-flowchart TB
-  accTitle: 导入 · ContextWindow、l4MemoryPackage
-  accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
+flowchart LR
+  accTitle: 本轮提示、历史摘要和长期记忆在哪里分开？
+  accDescr: 怎样证明信息在下一轮仍然可用？
   n0["ContextWindow.ts"]
   n1["l4MemoryPackage.ts"]
   n2["MemoryConsolidator.ts"]
@@ -51,59 +47,51 @@ flowchart TB
   n4["MemoryCoordinator.ts"]
   n5["ActiveContext.ts"]
   n6["MemoryPrompt.ts"]
-  n0 -->|"E-T07-D1-01 直接导入"| n1
-  n2 -->|"E-T07-D1-02 直接导入"| n3
-  n4 -->|"E-T07-D1-03 直接导入"| n5
-  n4 -->|"E-T07-D1-04 直接导入"| n6
+  n7["MemoryRetriever.ts"]
+  n8["PersistentMemory.ts"]
+  n0 -->|"E-T07-D1-01 混合导入"| n1
+  n2 -->|"E-T07-D1-02 混合导入"| n3
+  n4 -->|"E-T07-D1-03 值导入"| n5
+  n4 -->|"E-T07-D1-04 混合导入"| n6
+  n7 -->|"E-T07-D2-01 值导入"| n2
+  n7 -->|"E-T07-D2-02 混合导入"| n3
+  n8 -->|"E-T07-D2-03 混合导入"| n2
+  n8 -->|"E-T07-D2-04 混合导入"| n7
+  n8 -->|"E-T07-CTX-01 混合导入"| n3
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 节点 | 文件与阅读重点 |
 | --- | --- |
-| ContextWindow.ts | `src/agent/context/ContextWindow.ts`；文件直接依赖，箭头不表示执行先后。 |
-| l4MemoryPackage.ts | `src/agent/context/l4MemoryPackage.ts`；文件直接依赖，箭头不表示执行先后。 |
-| MemoryConsolidator.ts | `src/agent/memory/MemoryConsolidator.ts`；文件直接依赖，箭头不表示执行先后。 |
-| MemoryStore.ts | `src/agent/memory/MemoryStore.ts`；文件直接依赖，箭头不表示执行先后。 |
-| MemoryCoordinator.ts | `src/agent/memory/MemoryCoordinator.ts`；文件直接依赖，箭头不表示执行先后。 |
-| ActiveContext.ts | `src/agent/memory/ActiveContext.ts`；文件直接依赖，箭头不表示执行先后。 |
-| MemoryPrompt.ts | `src/agent/memory/MemoryPrompt.ts`；文件直接依赖，箭头不表示执行先后。 |
+| ContextWindow.ts | `src/agent/context/ContextWindow.ts`　管理对话历史并控制压缩结果何时替换旧内容。 |
+| l4MemoryPackage.ts | `src/agent/context/l4MemoryPackage.ts`　组织深度压缩所需的记忆包与摘要表示。 |
+| MemoryConsolidator.ts | `src/agent/memory/MemoryConsolidator.ts`　合并候选记忆并处理冲突。 |
+| MemoryStore.ts | `src/agent/memory/MemoryStore.ts`　操作宿主提供的数据库并核对语义记忆表。 |
+| MemoryCoordinator.ts | `src/agent/memory/MemoryCoordinator.ts`　按作用域协调活跃上下文和提示预算。 |
+| ActiveContext.ts | `src/agent/memory/ActiveContext.ts`　保存活跃任务的工作上下文。 |
+| MemoryPrompt.ts | `src/agent/memory/MemoryPrompt.ts`　分配记忆预算并组织提示材料。 |
+| MemoryRetriever.ts | `src/agent/memory/MemoryRetriever.ts`　按查询取回并筛选记忆。 |
+| **PersistentMemory.ts** | `src/agent/memory/PersistentMemory.ts`　统一提供记忆读写、固化和检索入口。 |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
-| E-T07-D1-01 | `src/agent/context/ContextWindow.ts` → `src/agent/context/l4MemoryPackage.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./l4MemoryPackage.js；第 35 行，kind=import，typeOnly=false。只证明结构关系。 |
-| E-T07-D1-02 | `src/agent/memory/MemoryConsolidator.ts` → `src/agent/memory/MemoryStore.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./MemoryStore.js；第 17 行是 type import，第 18 行另有 MemoryStore 与容量常量的 value import；这条文件聚合边包含两种依赖，不是纯类型依赖。只证明导入关系，事务调用另看调用地图。 |
-| E-T07-D1-03 | `src/agent/memory/MemoryCoordinator.ts` → `src/agent/memory/ActiveContext.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./ActiveContext.js；第 21 行，kind=import，typeOnly=false。只证明结构关系。 |
-| E-T07-D1-04 | `src/agent/memory/MemoryCoordinator.ts` → `src/agent/memory/MemoryPrompt.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./MemoryPrompt.js；第 22 行，kind=import，typeOnly=false。只证明结构关系。 |
+| E-T07-D1-01 | `src/agent/context/ContextWindow.ts` → `src/agent/context/l4MemoryPackage.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L35–43 混合导入 · `buildL4MemoryPackage, formatL4MemorySummary, L4_DISTILL_FAILED_STATE_KEY, type L4MemoryPackage, type L4MemoryPackageInput, renderL4MemoryPackage, validateL4Summary`。摘要包提供格式化与失败状态。 |
+| E-T07-D1-02 | `src/agent/memory/MemoryConsolidator.ts` → `src/agent/memory/MemoryStore.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L17 类型导入 · `type DeserializedMemory, type MemoryRow, type MemoryUpdates` / L18 值导入 · `MEMORY_STORE_MAX_MEMORIES, MemoryStore`。固化过程使用存储对象及条目类型。 |
+| E-T07-D1-03 | `src/agent/memory/MemoryCoordinator.ts` → `src/agent/memory/ActiveContext.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L21 值导入 · `ActiveContext`。保存当前活跃上下文。 |
+| E-T07-D1-04 | `src/agent/memory/MemoryCoordinator.ts` → `src/agent/memory/MemoryPrompt.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L22–30 混合导入 · `allocateMemoryBudget, DEFAULT_MEMORY_BUDGET, type MemoryBudgetAllocation, type MemoryMode, type MemoryPromptPort, projectMemorySection, readPersistentMemorySection`。按提示预算组织有限的工作记忆。 |
+| E-T07-D2-01 | `src/agent/memory/MemoryRetriever.ts` → `src/agent/memory/MemoryConsolidator.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L18 值导入 · `hasKoreanNegation`。检索路径只复用韩语否定判断，不能据此认定触发固化。 |
+| E-T07-D2-02 | `src/agent/memory/MemoryRetriever.ts` → `src/agent/memory/MemoryStore.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L28 类型导入 · `type DeserializedMemory, type MemoryRow` / L29 值导入 · `MEMORY_STORE_MAX_MEMORIES, MemoryStore`。检索使用存储和条目上限。 |
+| E-T07-D2-03 | `src/agent/memory/PersistentMemory.ts` → `src/agent/memory/MemoryConsolidator.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L26–30 类型导入 · `type CandidateMemory, type ConsolidateOptions, type ConsolidateStats` / L31 值导入 · `MemoryConsolidator`。门面将候选记忆交给固化器。 |
+| E-T07-D2-04 | `src/agent/memory/PersistentMemory.ts` → `src/agent/memory/MemoryRetriever.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L34–41 类型导入 · `type AppendEntry, type EmbeddingFn, type LoadOptions, type PromptSectionOptions, type RetrieveOptions, type ScoredMemory` / L42 值导入 · `MemoryRetriever`。门面将查询委托给检索器。 |
+| E-T07-CTX-01 | `src/agent/memory/PersistentMemory.ts` → `src/agent/memory/MemoryStore.ts` | 未覆盖：静态导入由源码核对，行为断言见下文。 | L43–48 类型导入 · `type DeserializedMemory, type MemoryInput, type MemoryUpdates, type SqliteDatabase` / L49 值导入 · `MemoryStore`。共用存储实例承接读写。 |
 
-## 导入 · MemoryRetriever、MemoryConsolidator
+## 怎样证明信息在下一轮仍然可用？
 
-```mermaid
-flowchart TB
-  accTitle: 导入 · MemoryRetriever、MemoryConsolidator
-  accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
-  n0["MemoryRetriever.ts"]
-  n1["MemoryConsolidator.ts"]
-  n2["MemoryStore.ts"]
-  n3["PersistentMemory.ts"]
-  n0 -->|"E-T07-D2-01 直接导入"| n1
-  n0 -->|"E-T07-D2-02 直接导入"| n2
-  n3 -->|"E-T07-D2-03 直接导入"| n1
-  n3 -->|"E-T07-D2-04 直接导入"| n0
-```
+**本轮注入。** 上下文工厂建立作用域，协调器选择活跃上下文并计算提示预算。系统任务在请求模型前按阶段和作用域取动态提示。当前请求里出现某条信息，无法推断它已经进入长期存储。可查[没有匹配记忆时的提示](call-flow.md#evidence-E-T07-C1-02)。
 
-### 本图术语说明
+**替换历史。** 上下文窗口整理出 L4 摘要后，还会检查取消信号、原历史和修订号，确认关键材料仍在才替换历史。若模型响应迟到或信息不完整，应检查[历史是否保持原样](call-flow.md#evidence-E-T07-C3-01)。
 
-| 术语／节点 | 含义与范围 |
-| --- | --- |
-| MemoryRetriever.ts | `src/agent/memory/MemoryRetriever.ts`；文件直接依赖，箭头不表示执行先后。 |
-| MemoryConsolidator.ts | `src/agent/memory/MemoryConsolidator.ts`；文件直接依赖，箭头不表示执行先后。 |
-| MemoryStore.ts | `src/agent/memory/MemoryStore.ts`；文件直接依赖，箭头不表示执行先后。 |
-| PersistentMemory.ts | `src/agent/memory/PersistentMemory.ts`；文件直接依赖，箭头不表示执行先后。 |
+**持久化与检索。** `PersistentMemory` 将固化和检索交给两个对象，两者共享存储。查询命中与写入成功要分开验证。对照[替换写入失败时保留旧记忆](call-flow.md#evidence-E-T07-C2-03)及[数据库形状漂移时提前失败](call-flow.md#evidence-E-T07-C2-04)。
 
-| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
-| --- | --- | --- | --- |
-| E-T07-D2-01 | `src/agent/memory/MemoryRetriever.ts` → `src/agent/memory/MemoryConsolidator.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./MemoryConsolidator.js；第 18 行，kind=import，typeOnly=false。只证明结构关系。 |
-| E-T07-D2-02 | `src/agent/memory/MemoryRetriever.ts` → `src/agent/memory/MemoryStore.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./MemoryStore.js；第 28 行是 type import，第 29 行另有 MemoryStore 与容量常量的 value import；文件聚合边同时含类型和运行时值依赖，不等于已执行数据库读取。 |
-| E-T07-D2-03 | `src/agent/memory/PersistentMemory.ts` → `src/agent/memory/MemoryConsolidator.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./MemoryConsolidator.js；第 26–30 行是候选/配置/统计的 type import，第 31 行另导入 MemoryConsolidator 类值；文件聚合边同时含类型与运行时组装依赖。 |
-| E-T07-D2-04 | `src/agent/memory/PersistentMemory.ts` → `src/agent/memory/MemoryRetriever.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./MemoryRetriever.js；第 34–41 行是检索合同的 type import，第 42 行另导入 MemoryRetriever 类值；文件聚合边同时含类型与运行时组装依赖。 |
+[回到专题](overview.md) · [追踪实际调用](call-flow.md)

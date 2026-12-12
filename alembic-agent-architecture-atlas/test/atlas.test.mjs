@@ -304,3 +304,81 @@ test('a missing declared source preserves other resolved inputs and reports its 
       /relative|escape/i,
     );
   }));
+
+test('依赖声明保留别名、默认导入、内联类型和再导出，且不会凭空产生值成员', async () => {
+  const { parseCode } = await import('../scripts/atlas-lib.mjs');
+  const result = parseCode(
+    [
+      "import Thing, { type Config as Input, run as start } from './one.js';",
+      "import type { Options } from './two.js';",
+      "import { type Trace } from './two.js';",
+      "export { type Options as Setup, build } from './two.js';",
+      "export * from './three.js';",
+      "import * as local from './four.js';",
+      "import './five.js';",
+      "type Result = import('./types.js').Output;",
+      "const mod = import('./lazy.js');",
+      "export type * as Shared from './shared.js';",
+    ].join('\n'),
+    'src/entry.ts',
+  ).imports;
+  assert.deepEqual(
+    result.map((d) => d.binding),
+    ['mixed', 'type', 'type', 'mixed', 'value', 'value', 'value', 'type', 'value', 'type'],
+  );
+  assert.deepEqual(
+    result[0].members.map((m) => [m.name, m.alias, m.typeOnly]),
+    [
+      ['default', 'Thing', false],
+      ['Config', 'Input', true],
+      ['run', 'start', false],
+    ],
+  );
+  assert.deepEqual(
+    result[3].members.map((m) => m.alias ?? m.name),
+    ['Setup', 'build'],
+  );
+  assert.equal(result[4].members[0].name, '*');
+  assert.equal(result[5].members[0].alias, 'local');
+  assert.deepEqual(result[6].members, []);
+  assert.equal(result[7].members[0].name, 'Output');
+  assert.deepEqual(result[8].members, []);
+  assert.equal(result[9].kind, 're-export');
+  assert.equal(result[9].members[0].typeOnly, true);
+});
+test('一行多个声明仍有独立的起始列，多行声明保留范围', async () => {
+  const { parseCode } = await import('../scripts/atlas-lib.mjs');
+  const rows = parseCode("import 'a'; import {\n B\n} from 'b';", 'src/entry.ts').imports;
+  assert.deepEqual(
+    rows.map((v) => [v.line, v.column, v.endLine]),
+    [
+      [1, 1, 1],
+      [1, 13, 3],
+    ],
+  );
+});
+
+test('动态导入仅记录显式解构成员，保留别名，不从 Promise 或计算属性猜测', async () => {
+  const { parseCode } = await import('../scripts/atlas-lib.mjs');
+  const imports = parseCode(
+    [
+      "const {LLMGateway, retry: attempt} = await import('./gateway.js');",
+      "const {[key]: x, ...others}=await import('./gateway.js');",
+      "const {pending} = import('./gateway.js');",
+      "const {resolve} = require('node:path');",
+    ].join('\n'),
+    'entry.ts',
+  ).imports;
+  assert.deepEqual(
+    imports.map((e) => e.members),
+    [
+      [
+        { name: 'LLMGateway', typeOnly: false },
+        { name: 'retry', alias: 'attempt', typeOnly: false },
+      ],
+      [],
+      [],
+      [{ name: 'resolve', typeOnly: false }],
+    ],
+  );
+});

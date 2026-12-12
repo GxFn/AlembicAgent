@@ -16,14 +16,7 @@ function getMermaid() {
   return mermaidModule;
 }
 
-import {
-  type Diagram,
-  escapeHtml,
-  type Inventory,
-  type RenderReceipt,
-  required,
-  selectDependencyGraph,
-} from './model';
+import { type Diagram, escapeHtml, type RenderReceipt, required } from './model';
 
 function configureMermaid(mermaid: typeof import('mermaid')['default']) {
   mermaid.initialize({
@@ -498,152 +491,26 @@ export class DiagramScope {
       }
     }
   }
-  async dependency(
-    host: HTMLElement,
-    inventory: Inventory,
-    focus: string,
-    direction: 'both' | 'out' | 'in',
-    types: boolean,
-    external: boolean,
-    select: (file: string) => void,
-  ) {
-    if (!this.active) {
-      return;
-    }
-    const [{ default: cytoscape }, { default: ELK }] = await Promise.all([
-      import('cytoscape'),
-      import('elkjs/lib/elk.bundled.js'),
-    ]);
-    if (!this.active || !host.isConnected) {
-      return;
-    }
-    const graph = selectDependencyGraph(inventory, focus, direction, types, external);
-    const internal = new Set(inventory.files.map((f) => f.path));
-    const elements = [
-      ...graph.nodes.map((p) => ({
-        data: {
-          id: p,
-          label: p.split('/').slice(-2).join('/'),
-          kind: internal.has(p) ? 'internal' : 'external',
-          focus: p === focus ? 'yes' : 'no',
-        },
-      })),
-      ...graph.edges.map((e, i) => ({
-        data: {
-          id: `edge-${i}`,
-          source: e.from,
-          target: e.to,
-          label: e.typeOnly ? '类型' : e.kind === 're-export' ? '再导出' : '导入',
-          typeOnly: e.typeOnly ? 'yes' : 'no',
-        },
-      })),
-    ];
-    const cy = cytoscape({
-      container: host,
-      elements,
-      layout: { name: 'preset' },
-      minZoom: 0.15,
-      maxZoom: 3.5,
-      wheelSensitivity: 0.2,
-      style: [
-        {
-          selector: 'node',
-          style: {
-            label: 'data(label)',
-            shape: 'roundrectangle',
-            'background-color': '#e8f0ec',
-            'border-width': 1,
-            'border-color': '#b4cabf',
-            color: '#234236',
-            width: 180,
-            height: 44,
-            'font-size': 11,
-            'text-wrap': 'wrap',
-            'text-max-width': '165px',
-            'text-valign': 'center',
-            'text-halign': 'center',
-          },
-        },
-        {
-          selector: 'node[focus="yes"]',
-          style: { 'background-color': '#234e40', color: '#ffffff', 'border-color': '#234e40' },
-        },
-        {
-          selector: 'node[kind="external"]',
-          style: { 'background-color': '#f5ead7', 'border-style': 'dashed' },
-        },
-        {
-          selector: 'edge',
-          style: {
-            width: 1.4,
-            'line-color': '#9cb2a6',
-            'target-arrow-color': '#9cb2a6',
-            'target-arrow-shape': 'triangle',
-            'curve-style': 'bezier',
-            label: 'data(label)',
-            'font-size': 9,
-            'text-background-color': '#faf9f5',
-            'text-background-opacity': 1,
-          },
-        },
-        { selector: 'edge[typeOnly="yes"]', style: { 'line-style': 'dashed' } },
-        { selector: ':selected', style: { 'border-color': '#bc7747', 'border-width': 3 } },
-      ],
-    });
-    cy.on('tap', 'node', (event) => select(event.target.id()));
-    // 直接持有异步 ELK 计算；第三方 cy 插件的 stop 不取消 then 中的节点写入，快速切页会
-    // 向已销毁的 canvas 写布局。这里先检查页面世代，再把纯坐标交给仍存活的 cy。
-    const engine = new ELK();
-    void engine
-      .layout({
-        id: 'dependency-root',
-        layoutOptions: {
-          'elk.algorithm': 'layered',
-          'elk.direction': 'RIGHT',
-          'elk.spacing.nodeNode': '30',
-        },
-        children: graph.nodes.map((id) => ({ id, width: 180, height: 44 })),
-        edges: graph.edges.map((edge, i) => ({
-          id: `edge-${i}`,
-          sources: [edge.from],
-          targets: [edge.to],
-        })),
-      })
-      .then((layout) => {
-        if (!this.active || cy.destroyed() || !host.isConnected) {
-          return;
-        }
-        cy.batch(() => {
-          for (const node of layout.children ?? []) {
-            cy.getElementById(node.id).position({ x: (node.x ?? 0) + 90, y: (node.y ?? 0) + 22 });
-          }
-        });
-        cy.fit(undefined, 24);
-      })
-      .catch((error: unknown) => {
-        if (!this.active || !host.isConnected) {
-          return;
-        }
-        host.insertAdjacentHTML(
-          'beforeend',
-          `<p class="error-panel">ELK 布局失败：${escapeHtml(error instanceof Error ? error.message : error)}</p>`,
-        );
-      });
-    const resize = new ResizeObserver(() => {
-      if (!this.active) {
+  // 专题和全局只拥有一个画布实现。异步加载结束时先核对页面是否仍在本次生命周期内。
+  async dependency(host: HTMLElement, options: import('./dependency-explorer').ExplorerOptions) {
+    try {
+      const { launchExplorer } = await import('./dependency-explorer');
+      if (!this.active || !host.isConnected) {
         return;
       }
-      cy.resize();
-      cy.fit(undefined, 24);
-    });
-    resize.observe(host);
-    this.disposers.push(() => {
-      resize.disconnect();
-      // bundled ELK 在此使用进程内的有限任务代理，没有原生 Worker.terminate。
-      // 切页立即释放画布；尚未完成的最多32节点布局由上面的 active 检查丢弃。
-      cy.destroy();
-    });
-    return { cy, graph };
+      await launchExplorer(host, options, (cleanup) => {
+        if (this.active) {
+          this.disposers.push(cleanup);
+        } else {
+          cleanup();
+        }
+      });
+    } catch (err: unknown) {
+      if (this.active && host.isConnected) {
+        host.dataset.ready = 'error';
+        host.innerHTML = `<p class="error-panel">无法加载文件依赖。${escapeHtml(err instanceof Error ? err.message : '请重新加载此页')}</p>`;
+      }
+    }
   }
 }
 export async function verifyDiagrams(

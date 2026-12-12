@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildIndex, chooseView, groupFor } from '../src/dependencies';
 import {
   type AtlasDocument,
   type Inventory,
@@ -6,7 +7,6 @@ import {
   renderMatches,
   scopedEvidence,
   searchCatalog,
-  selectDependencyGraph,
 } from '../src/model';
 
 const inventory: Inventory = {
@@ -55,6 +55,7 @@ const inventory: Inventory = {
   unresolved: [],
   fingerprint: 'sample',
 };
+const index = buildIndex(inventory, []);
 describe('读者状态保持证据边界', () => {
   it('decodes full-path routes, rejects malformed routes, and preserves duplicate basenames', () => {
     expect(parseRoute('#/files/src%2Fa%2Findex.ts')).toEqual({
@@ -63,24 +64,29 @@ describe('读者状态保持证据边界', () => {
     });
     expect(parseRoute('#/files/%zz').kind).toBe('missing');
     expect(parseRoute('#/unknown').kind).toBe('missing');
-    expect(selectDependencyGraph(inventory, 'src/a/index.ts', 'both', true, false).nodes).toEqual([
+    expect(chooseView(index, { root: 'src/a/index.ts', mode: 'near' }).nodes).toEqual([
       'src/a/index.ts',
       'src/b/index.ts',
     ]);
   });
-  it('direction, type bridges, external boundaries and explicit truncation use raw import data', () => {
+  it('direction, type bridges, external boundaries and explicit folding use raw import data', () => {
     expect(
-      selectDependencyGraph(inventory, 'src/a/index.ts', 'out', false, false).edges,
+      chooseView(index, { root: 'src/a/index.ts', mode: 'down', types: false }).edges,
     ).toHaveLength(0);
+    expect(chooseView(index, { root: 'src/b/index.ts', mode: 'up' }).edges).toHaveLength(1);
     expect(
-      selectDependencyGraph(inventory, 'src/b/index.ts', 'in', true, false).edges,
-    ).toHaveLength(1);
-    expect(selectDependencyGraph(inventory, 'src/a/index.ts', 'out', true, true, 2)).toMatchObject({
-      omittedNodes: 1,
-      omittedEdges: 1,
+      chooseView(index, {
+        root: 'src/a/index.ts',
+        mode: 'down',
+        external: true,
+        folded: [groupFor('@alembic/core')],
+      }),
+    ).toMatchObject({
+      hiddenNodes: 1,
+      hiddenEdges: 1,
     });
     expect(
-      selectDependencyGraph(inventory, 'src/b/index.ts', 'out', true, true).edges,
+      chooseView(index, { root: 'src/b/index.ts', mode: 'down', external: true }).edges,
     ).toHaveLength(0);
   });
   it('missing, zero-sized, duplicate or stale renderer observations never become current pass', () => {

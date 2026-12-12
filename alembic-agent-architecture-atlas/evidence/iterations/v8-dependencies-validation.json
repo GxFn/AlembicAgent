@@ -1,0 +1,1274 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-12-12",
+  "renderer": "Cytoscape.js 3.34.2 + ELK 0.12.0",
+  "browser": "Codex in-app browser",
+  "productBaseline": "48cf4408e67246ca6d2eb519d9ba00538879f330",
+  "priorAtlas": "f9f65a2a03e869b77ce17399e813f91a31d014de",
+  "scope": "当前版本的 13 个文件依赖专题与文件索引。视口指 CSS 像素，截图尺寸由浏览器决定。单独验收交互画布，不替代 Mermaid 回执或行为验证。",
+  "measurement": "每页等待布局完成后读取实际节点和线段。字号按节点字体与取整后视口缩放比估算。交叉只算不同折线在水平和垂直段内部的穿越。截图留在本机。图形清晰度和交互判断见同日的文件图审阅台账。",
+  "sources": {
+    "src/dependency-explorer.ts": "sha256:0f1b39268f1adf357d54e491926a82a6d9d2d7aa716490aaf17d22711acfcd33",
+    "src/dependency-layout.ts": "sha256:4b3977e860f9ea0a5d0625f19e8e749d05aa64496069bc2891bdeda53909f27f",
+    "src/dependencies.ts": "sha256:4c157396de30a94b94b30a5026001833ffbfc6b30096c66bd7714db3d9b17a53",
+    "src/dependencies.css": "sha256:89016f131d1341baf79875b99e5ff38c3c104a40d53f801530433cbf94ad7fe4",
+    "src/main.ts": "sha256:bf814dac0745d0e870a780dd5727822cbd1c6501aafacdfa4dd09ebeed6c16b4",
+    "src/diagrams.ts": "sha256:84d907d35bcd781ed91654a9f9c1b5c328fcbb2e3b40df25e3cf55a9098e67b9",
+    "src/model.ts": "sha256:b46960116c263acc4e9849cc058fed2c63ea401dcf0abec1e6331b4498b3f4e4",
+    "src/styles.css": "sha256:cd5897a0c8e916f890dbf1e1a468c0bc76599f5bac46cc4f0e9ee4c59bbf4304",
+    "scripts/atlas-lib.mjs": "sha256:e639a37355cf117aed54bce7e129b20824f0ab8097d739a13530566c86e7bf76",
+    "package-lock.json": "sha256:abb6ce1c058f78434b0852149a3088ab1d2232efb8cfbeeafc1ac4215adb0aee"
+  },
+  "inventoryFingerprint": "sha256:b01b290942319f78ede77e8a3edaa9306570fb1677ae6555e3f677db0632453f",
+  "files": 556,
+  "internalDeclarations": 2267,
+  "externalDeclarations": 964,
+  "unresolved": 27,
+  "previousDiagrams": 26,
+  "currentDiagrams": 13,
+  "previousVerifiedIds": 101,
+  "previousIdsChanged": 0,
+  "currentIds": 110,
+  "canonical": [
+    {
+      "topic": "01",
+      "document": "01-overall-architecture-imports",
+      "source": "maps/01-overall-architecture/file-dependency.md",
+      "sha256": "sha256:cf5b9991da88302640a7372845df95ab2ea84a3991a0a4889b7be2c2bd8b9b9a",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/agent/service/index.ts"
+      ],
+      "nodes": 10,
+      "relationships": 8,
+      "added": []
+    },
+    {
+      "topic": "02",
+      "document": "02-service-orchestration-imports",
+      "source": "maps/02-service-orchestration/file-dependency.md",
+      "sha256": "sha256:f314cd3220e3cbf946a7956f9408e33bd9308771ad7e5d60ab887ca76f7d2514",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/agent/profiles/presets/index.ts",
+        "src/agent/profiles/AgentProfileCompiler.ts"
+      ],
+      "nodes": 8,
+      "relationships": 9,
+      "added": [
+        "E-T02-CTX-01",
+        "E-T02-CTX-02"
+      ]
+    },
+    {
+      "topic": "03",
+      "document": "03-runtime-lifecycle-imports",
+      "source": "maps/03-runtime-lifecycle/file-dependency.md",
+      "sha256": "sha256:f2bce13aa275d54a5a54dab39c7f456ead7258764747755a3d03bdcbf9780eb8",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/agent/runtime/AgentRuntime.ts"
+      ],
+      "nodes": 8,
+      "relationships": 7,
+      "added": []
+    },
+    {
+      "topic": "04",
+      "document": "04-ai-protocols-imports",
+      "source": "maps/04-ai-protocols/file-dependency.md",
+      "sha256": "sha256:79eddb749c119732d60e61fcb092041d86ae47309abf9ef0a7d3bc989e03db67",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/ai/gateway/LLMGateway.ts",
+        "src/ai/configuration.ts",
+        "src/ai/registry/ModelRegistry.ts"
+      ],
+      "nodes": 8,
+      "relationships": 9,
+      "added": [
+        "E-T04-CTX-01"
+      ]
+    },
+    {
+      "topic": "05",
+      "document": "05-tool-contracts-imports",
+      "source": "maps/05-tool-contracts/file-dependency.md",
+      "sha256": "sha256:c678edd332c2a979800f0114e973e3c7b1e2f0189c88d6675ba2aa53acc700d4",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/tools/runtime/adapter/ToolRouterAdapter.ts",
+        "src/tools/runtime/registry.ts",
+        "src/tools/kernel/toolSelection.ts"
+      ],
+      "nodes": 8,
+      "relationships": 9,
+      "added": [
+        "E-T05-CTX-01"
+      ]
+    },
+    {
+      "topic": "06",
+      "document": "06-tool-execution-imports",
+      "source": "maps/06-tool-execution/file-dependency.md",
+      "sha256": "sha256:276baa9d4cd4587642e111575466f025921994ada96f18fb697e50c97858efb3",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/shared/projectPath.ts",
+        "src/tools/runtime/handlers/searchCacheGeneration.ts",
+        "src/tools/runtime/handlers/terminalSafety.ts",
+        "src/agent/policies/SafetyPolicy.ts"
+      ],
+      "nodes": 8,
+      "relationships": 8,
+      "added": []
+    },
+    {
+      "topic": "07",
+      "document": "07-memory-context-imports",
+      "source": "maps/07-memory-context/file-dependency.md",
+      "sha256": "sha256:39711dbd6c1c30469834d1c86dfaa621a06a79c33f064579ac3d01f253f81978",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/agent/memory/MemoryConsolidator.ts",
+        "src/agent/memory/MemoryStore.ts"
+      ],
+      "nodes": 9,
+      "relationships": 9,
+      "added": [
+        "E-T07-CTX-01"
+      ]
+    },
+    {
+      "topic": "08",
+      "document": "08-evidence-knowledge-imports",
+      "source": "maps/08-evidence-knowledge/file-dependency.md",
+      "sha256": "sha256:8abaf219bb9bf7dd60f0fc4431287a5fb76a0bac304c1ad5ab039db33c901a7b",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/tools/runtime/handlers/knowledge/authoring.ts",
+        "src/tools/runtime/handlers/recipeProductionAdapter.ts",
+        "src/tools/runtime/handlers/evidence.ts"
+      ],
+      "nodes": 10,
+      "relationships": 10,
+      "added": [
+        "E-T08-CTX-01",
+        "E-T08-CTX-02"
+      ]
+    },
+    {
+      "topic": "09",
+      "document": "09-domain-runs-imports",
+      "source": "maps/09-domain-runs/file-dependency.md",
+      "sha256": "sha256:f300b0c32c920f5c435a3ff944aae3a64f80170dd60919b31c5f19469cecbd78",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/agent/runs/systemTaskRunInput.ts"
+      ],
+      "nodes": 10,
+      "relationships": 8,
+      "added": []
+    },
+    {
+      "topic": "10",
+      "document": "10-strict-production-imports",
+      "source": "maps/10-strict-production/file-dependency.md",
+      "sha256": "sha256:ed07a0435196a75bea193e5a8c347de9b94e0a5d81375ff9b02a4add731fb949",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/agent/production/StrictProductionPipeline.ts",
+        "src/agent/production/strict/lineage.ts"
+      ],
+      "nodes": 10,
+      "relationships": 8,
+      "added": []
+    },
+    {
+      "topic": "11",
+      "document": "11-observability-imports",
+      "source": "maps/11-observability/file-dependency.md",
+      "sha256": "sha256:dbc34f2c069192c6a64bbcfe09ddaed2586a0d4326eaeb9ea16cf716c8211163",
+      "previousDiagrams": 3,
+      "previousRepeatedFiles": [
+        "src/agent/runtime/AgentRuntime.ts",
+        "src/agent/utils/Redaction.ts"
+      ],
+      "nodes": 12,
+      "relationships": 12,
+      "added": []
+    },
+    {
+      "topic": "12",
+      "document": "12-build-contracts-imports",
+      "source": "maps/12-build-contracts/file-dependency.md",
+      "sha256": "sha256:6032ad9d736fb85ad89926f316a87c6224b3462f98d5b2db19d92c9eba51f1b8",
+      "previousDiagrams": 1,
+      "previousRepeatedFiles": [],
+      "nodes": 4,
+      "relationships": 3,
+      "added": []
+    },
+    {
+      "topic": "13",
+      "document": "13-end-to-end-imports",
+      "source": "maps/13-end-to-end/file-dependency.md",
+      "sha256": "sha256:d378c5acf7feea82aa5359d4443d8ab7b2c9666518cb11016eef3e6519917e75",
+      "previousDiagrams": 2,
+      "previousRepeatedFiles": [
+        "src/agent/runtime/ToolExecutionPipeline.ts",
+        "src/agent/runtime/AgentRuntime.ts"
+      ],
+      "nodes": 11,
+      "relationships": 10,
+      "added": [
+        "E-T13-CTX-01",
+        "E-T13-CTX-02"
+      ]
+    }
+  ],
+  "matrix": [
+    {
+      "view": "01",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 10,
+      "edges": 8,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 12.6,
+      "zoomPercent": 84,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:4dd37b50ba6ccb5a77a90fa2402221c04785ad03d9d7809286006228509cabe4"
+    },
+    {
+      "view": "02",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 9,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.2,
+      "zoomPercent": 88,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:feda1e3be4eeaff6bfdc3e3ed8c87109056ce4daae5aecb00317197636958cf9"
+    },
+    {
+      "view": "03",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 7,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 12.75,
+      "zoomPercent": 85,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:d966faee7b60a464f17b9a9269cfadacfc1275f544679ec4b1d3ac0e263f10c7"
+    },
+    {
+      "view": "04",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 9,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 14.1,
+      "zoomPercent": 94,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:85a8743132bf0180c2467f1ec10a229c556c83f7dcfb72d627f50d57948ebf2e"
+    },
+    {
+      "view": "05",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 9,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 14.1,
+      "zoomPercent": 94,
+      "orthogonalCrossings": 1,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:78575b9a84a924286fa1fdf65027c342221010dd6ad27f9cac634c7ef73b65f1"
+    },
+    {
+      "view": "06",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 8,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.2,
+      "zoomPercent": 88,
+      "orthogonalCrossings": 1,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:34bd5a8c7d2d73c7ff76533c345ef00549a5c4a0d35c593c49a5a1ddc20fd920"
+    },
+    {
+      "view": "07",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 9,
+      "edges": 9,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 14.1,
+      "zoomPercent": 94,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:db71327d527d62fb6aaff40375dc6b83a2a2cd99d23f5c474aa1df018ac05bae"
+    },
+    {
+      "view": "08",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 10,
+      "edges": 10,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 14.1,
+      "zoomPercent": 94,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:091771a0d83ff91cad6f93c174f90125ee51179a2570a5d9fae3c63b41135a18"
+    },
+    {
+      "view": "09",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 10,
+      "edges": 8,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 12.3,
+      "zoomPercent": 82,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:c81dbe8cecfbed87915e7a97fdf2e74a1a2770294e6f55734820dead3240517d"
+    },
+    {
+      "view": "10",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 10,
+      "edges": 8,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 14.1,
+      "zoomPercent": 94,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:8c82fcf266f470dd1946de31751ae27b488a5465e14e019f7049f70b53a3f022"
+    },
+    {
+      "view": "11",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 12,
+      "edges": 12,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.05,
+      "zoomPercent": 87,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:5ca91aa9a9ae6a4fded7f92656e64d05461854a157c1b9963e07db50ea2e8563"
+    },
+    {
+      "view": "12",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 4,
+      "edges": 3,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 16.2,
+      "zoomPercent": 108,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:e9e6a5ba602c006176808b3ac80686f1e4c0d5b342a89f20d6724814c7beded8"
+    },
+    {
+      "view": "13",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "all",
+      "nodes": 11,
+      "edges": 10,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.2,
+      "zoomPercent": 88,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:02ddf75b1186a59b90114c4bde85dbe111d460eaa8a8fbb44e19905bc78c9c55"
+    },
+    {
+      "view": "AgentService",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        905,
+        461
+      ],
+      "mode": "overview",
+      "nodes": 8,
+      "edges": 7,
+      "hiddenNodes": 21,
+      "hiddenEdges": 21,
+      "estimatePx": 13.95,
+      "zoomPercent": 93,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:2b8c013ed5ccb14c9b982d7a56dbba989265f213f235cd20db2ae9b506ee6edb"
+    },
+    {
+      "view": "01",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 10,
+      "edges": 8,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 14.55,
+      "zoomPercent": 97,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:1d0952cd5ddbdd720114cb90781204c6efd5f0403c2aa445016dde638bd76864"
+    },
+    {
+      "view": "02",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "overview",
+      "nodes": 4,
+      "edges": 3,
+      "hiddenNodes": 4,
+      "hiddenEdges": 6,
+      "estimatePx": 16.2,
+      "zoomPercent": 108,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:eaf4e2155c433fd85b6b813c3e200e6559cec062fcf1bc34fe321b1cfba7e14f"
+    },
+    {
+      "view": "03",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 7,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 14.85,
+      "zoomPercent": 99,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:523fd3c13a01974b9a969f08fd1722ced26b8fc2cf707d33fcdd4d0ea1d76917"
+    },
+    {
+      "view": "04",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 9,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.35,
+      "zoomPercent": 89,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:dca23e97b98134653bc9797c27e71c11845660105346be74fc011dae2ee256d2"
+    },
+    {
+      "view": "05",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 9,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.35,
+      "zoomPercent": 89,
+      "orthogonalCrossings": 1,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:be29bd9463edbdbee3cb4fed0422d4e5e6ae28b12b23151db65b379907baf921"
+    },
+    {
+      "view": "06",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 8,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 15.15,
+      "zoomPercent": 101,
+      "orthogonalCrossings": 1,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:e64dd8a89894bf3e4357562e0e12da79ab3ea655bb1399e5789fbb8d21732ff4"
+    },
+    {
+      "view": "07",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 9,
+      "edges": 9,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.35,
+      "zoomPercent": 89,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:481b667680eada0a858165033d55a2133482b1cd74b8ae4d458bdd9891c518de"
+    },
+    {
+      "view": "08",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 10,
+      "edges": 10,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.35,
+      "zoomPercent": 89,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:dbead31049e0aed4b09e40b4a250354f88f71653ed567fca52e7f5835b295ed9"
+    },
+    {
+      "view": "09",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 10,
+      "edges": 8,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 14.25,
+      "zoomPercent": 95,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:97371efed7718e8017def3c85a769f54593e9ba7b8630ad4564ebc6c5315b1c5"
+    },
+    {
+      "view": "10",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 10,
+      "edges": 8,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 16.2,
+      "zoomPercent": 108,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:8d147c7d2fa829314ba1b35fdce0ac96d3c320e739c00414a65588e5aa60165d"
+    },
+    {
+      "view": "11",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 12,
+      "edges": 12,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.05,
+      "zoomPercent": 87,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:c4888a24a05ecfbbe11fdfaabf698581a6eb8cb8fd2ac746b7745f981302aa83"
+    },
+    {
+      "view": "12",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 4,
+      "edges": 3,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 16.2,
+      "zoomPercent": 108,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:4fed2eaefb6cae34d79db6ff32e27efb2482f134a9a4fe9e5c00338dbaf4f516"
+    },
+    {
+      "view": "13",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "all",
+      "nodes": 11,
+      "edges": 10,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.2,
+      "zoomPercent": 88,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:8418c824d4fd22ca26c858ddaa6dcca700c045ff0ae4e97c56c8d9bfd9baa714"
+    },
+    {
+      "view": "AgentService",
+      "viewport": [
+        865,
+        820
+      ],
+      "canvas": [
+        770,
+        525
+      ],
+      "mode": "overview",
+      "nodes": 8,
+      "edges": 7,
+      "hiddenNodes": 21,
+      "hiddenEdges": 21,
+      "estimatePx": 15.9,
+      "zoomPercent": 106,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:30f91e71692c2366cc6e5e772d633b1f72b0cf71c090caa4e10f4be18b27e50f"
+    },
+    {
+      "view": "01",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 5,
+      "edges": 4,
+      "hiddenNodes": 5,
+      "hiddenEdges": 4,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:3bc7f617038bcd38470011a792609f5f271c311b8dd894f9b1e2371dc81afb1c"
+    },
+    {
+      "view": "02",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 4,
+      "edges": 3,
+      "hiddenNodes": 4,
+      "hiddenEdges": 6,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:bce91791081f2c710f22af64493ea92f6e3a24bebb8b24230e9e921aa075c978"
+    },
+    {
+      "view": "03",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 5,
+      "edges": 4,
+      "hiddenNodes": 3,
+      "hiddenEdges": 3,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:e22660b079d933eec250e84502f37eec31d168b7c6dd9bf00039872a15bc0b32"
+    },
+    {
+      "view": "04",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 5,
+      "edges": 4,
+      "hiddenNodes": 3,
+      "hiddenEdges": 5,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:1d6f26b8ebe1ae28f133c917d3030b29c9465a93bc3b96d4f5758d133c66034c"
+    },
+    {
+      "view": "05",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 4,
+      "edges": 3,
+      "hiddenNodes": 4,
+      "hiddenEdges": 6,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:46f35e16763133e3230df41f2657521f3811998ccb5e35c6e49b13a37a7d20e3"
+    },
+    {
+      "view": "06",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "all",
+      "nodes": 8,
+      "edges": 8,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.39,
+      "zoomPercent": 103,
+      "orthogonalCrossings": 1,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:2aa288218d3235dd8138ec1d9b1f9d4c78800cbdd4cd00ef1ab20b8190f16e89"
+    },
+    {
+      "view": "07",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 4,
+      "edges": 3,
+      "hiddenNodes": 5,
+      "hiddenEdges": 6,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:b11f69b12ac7bee38756dce23516365219b3c313ef478559a0f788fac2347ce9"
+    },
+    {
+      "view": "08",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        338
+      ],
+      "mode": "overview",
+      "nodes": 3,
+      "edges": 2,
+      "hiddenNodes": 7,
+      "hiddenEdges": 8,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:f6ce98bc6b6000e489eb80861cec19709351be7ee99c8b96cee0fd2a73e4de8d"
+    },
+    {
+      "view": "09",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 5,
+      "edges": 4,
+      "hiddenNodes": 5,
+      "hiddenEdges": 4,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:c2ed26313fa9d3ac9ec68446af7a6ddad56c2be26b54e5a00a42d9103d7cafaa"
+    },
+    {
+      "view": "10",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 5,
+      "edges": 4,
+      "hiddenNodes": 5,
+      "hiddenEdges": 4,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:b21486694b4982cc1f69e6dbcf417bc5b06b2fca2ef7751cde9b6a6321df0bda"
+    },
+    {
+      "view": "11",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 4,
+      "edges": 3,
+      "hiddenNodes": 8,
+      "hiddenEdges": 9,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:0a2a209bfd22ba1e6e514112d3b9a1fed1547f75b154d97225c3aacb945e7ad7"
+    },
+    {
+      "view": "12",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "all",
+      "nodes": 4,
+      "edges": 3,
+      "hiddenNodes": 0,
+      "hiddenEdges": 0,
+      "estimatePx": 13.39,
+      "zoomPercent": 103,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:bcc975defceeb1bda1bba0d43b1b57f25c60e5bdd1028460153a62e3bd724934"
+    },
+    {
+      "view": "13",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 4,
+      "edges": 3,
+      "hiddenNodes": 7,
+      "hiddenEdges": 7,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:96e22a88440b7fbf2eeb558b37e382775c7a08925df0dd1105cc31d24608ae6c"
+    },
+    {
+      "view": "AgentService",
+      "viewport": [
+        390,
+        844
+      ],
+      "canvas": [
+        337,
+        440
+      ],
+      "mode": "overview",
+      "nodes": 5,
+      "edges": 4,
+      "hiddenNodes": 24,
+      "hiddenEdges": 24,
+      "estimatePx": 13.26,
+      "zoomPercent": 102,
+      "orthogonalCrossings": 0,
+      "clippedNodes": 0,
+      "diagonalEdges": 0,
+      "labelOverflow": 0,
+      "pageOverflow": false,
+      "capture": "sha256:087fbecb09782578bf0f5a6d96b0c444348b8341ba276bfe3ffeff2289d95e65"
+    }
+  ],
+  "interactionChecks": [
+    "工具执行图选择 terminal.ts 聚焦三条下游",
+    "E-T06-D2-04 由混合声明往返原表格",
+    "E-T06-D2-03 经 E-T06-C1-01 定位测试锚点",
+    "按文件、路径、符号与证据号搜索",
+    "AgentService 范围切换、分组、声明筛选与展开",
+    "拖动、缩放、重排、适配、全屏和退出",
+    "手机从局部入口检索 E-T13-D2-03"
+  ],
+  "localScreenshots": {
+    "01-wf-foundation-map-1280.jpg": "sha256:fd4d2accfaa0425c87b001daaa4f288f0e783f5cee72f3a4327dbafddcad76be",
+    "02-wf-arch-map-1280.jpg": "sha256:fc0131d078110c5bd8d2e74ce4f1aabebe5753577c5c444a720004ef7478e794",
+    "03-old-tools-map-1280.jpg": "sha256:0da542982666f12c3d4cf3a41aa90bc8a7f2eff409dd4239b7f123b358ce4c6b",
+    "04-old-files-map-1280.jpg": "sha256:1b75c1bd4425cf2ffb31e289071797e5f34edfbd9e79548d04aa99d80e125fde",
+    "01-wf-foundation-865.jpg": "sha256:759a51af304908d8fe1a6770ee007b722276a20da0f08082e79fa53e68c0a1fd",
+    "02-wf-arch-865.jpg": "sha256:1853a51b5566cfb4c70271f54db095dce51537f7ae525fce988c600d52248927",
+    "03-old-tools-865.jpg": "sha256:94728c7e7a45eff3c6db99f789572345b495868981f09214f983896cab7d784c",
+    "04-old-files-865.jpg": "sha256:35130e76c02f5849ed55db87e11822d4c18c17f6a595ea54b4c949b6b8e3e5f6",
+    "01-wf-foundation-390.jpg": "sha256:647dffe17e75950a3868089911fda7e40b019d42b32da4b1dfbf6f8b19694190",
+    "02-wf-arch-390.jpg": "sha256:5f52ca5340464c7c986742c6f68a7baf12b176bab69685867590eaae1554338e",
+    "03-old-tools-390.jpg": "sha256:8a6187daa2a0c960e861400709ebae8b63a2d1c0ca6503f29ce60163e74f0e2b",
+    "04-old-files-390.jpg": "sha256:653aca2de716dab523fb22708bcbc24b36e0980c8049f57f5b40535a26dfde3b",
+    "07-node.jpg": "sha256:eaf562f84eda559cc332cbec868ef508842836b55efb991c5766ab7e030027bc",
+    "08-mixed.jpg": "sha256:075c4afc448e6f220121be332a49986448a2bde6ba2523bbd5387b2519a4384c",
+    "09-table.jpg": "sha256:a0496a49ed4974d679018f25799cd031d73e89778c0af5ef3ddf4aeae9927978",
+    "10-return.jpg": "sha256:47587a1e7025c84831935cdaa2cd6af6a274363722b61189506f0a462abf92a3",
+    "11-gateway.jpg": "sha256:b26ff7a03478d7754c1f6769dab127cb9156e7ccc6282f035f36e0ee75bfae47",
+    "13-drag.jpg": "sha256:53c19c2e993ff234539c0da30097c60be011aa81c8a7e53cfe9ce96e5d5f6aaa",
+    "14-service-detail.jpg": "sha256:593692095f8fdb32c6a19467ba30eb07010b3fadf703fe47a599ee291aaed99d",
+    "15-narrow-proof.jpg": "sha256:35c072a48cc12aaf82dcaf64fe0c9ea3d5a59a956e43792916263fad660e1cca",
+    "16-detail-flow.jpg": "sha256:4d11895632ddd2b2bc6a5e668e4d29063efc668822095818491b6e3f83ecccd5",
+    "17-call-proof.jpg": "sha256:7d9d30ddadca364d0503e1bd230cd7870d3a9070046dd0860a83f61ddb0ac087",
+    "18-source-test.jpg": "sha256:8871f1e6a071eca159290bd06a2fb6d7332b4d9c2b3be7d5f5a7f1b4cf3c9b32"
+  }
+}

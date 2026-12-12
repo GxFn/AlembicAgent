@@ -1,7 +1,7 @@
 {
   "renderer": "mermaid",
   "rendererVersion": "12.2.0",
-  "checkedAt": "2026-12-12T14:09:15.608Z",
+  "checkedAt": "2026-12-12T15:28:01.367Z",
   "results": [
     {
       "id": "00-core-objects#1",
@@ -47,17 +47,10 @@
     },
     {
       "id": "01-overall-architecture-imports#1",
-      "digest": "sha256:47ceb1bfcecbb0c3bc551f3f4af5f2a4d594e2229d8f85b058c7cdd367134048",
+      "digest": "sha256:b8279c1cb6aad475115d12ec0feb8784394e81ac17131b6241c859d4709b0392",
       "status": "pass",
-      "width": 558.5,
-      "height": 436
-    },
-    {
-      "id": "01-overall-architecture-imports#2",
-      "digest": "sha256:29721ba5e00b598592902fe2b9260cddaba031f7d27667192cfaac52b7efaf0b",
-      "status": "pass",
-      "width": 744,
-      "height": 258
+      "width": 907.484375,
+      "height": 658.0703125
     },
     {
       "id": "01-overall-architecture-overview#1",
@@ -89,17 +82,10 @@
     },
     {
       "id": "02-service-orchestration-imports#1",
-      "digest": "sha256:d09b41920f85681f69a2f1fb44ee2216202926040362ea8104eecd6810ad8f8b",
+      "digest": "sha256:95e3ac80343a26e7cec2ae23cc88896b9f18a418d91b3194699f53e59fdf7feb",
       "status": "pass",
-      "width": 372.921875,
-      "height": 412
-    },
-    {
-      "id": "02-service-orchestration-imports#2",
-      "digest": "sha256:0ee7a135a90a61703d7c7fc1771f2dae7dbf228b7b18a4770c16a658cce4bcfb",
-      "status": "pass",
-      "width": 564.921875,
-      "height": 436
+      "width": 907.484375,
+      "height": 119.578125
     },
     {
       "id": "02-full-profile-review#1",
@@ -159,17 +145,10 @@
     },
     {
       "id": "03-runtime-lifecycle-imports#1",
-      "digest": "sha256:0213b232ec317050ffe8e269417982a9ea4077148a380d85466a088ac8fe3be7",
+      "digest": "sha256:e05505d67120c0d2f1cbc743415f944ed5aefa7bebee0dd94d830ba7d78ff003",
       "status": "pass",
-      "width": 564.921875,
-      "height": 238
-    },
-    {
-      "id": "03-runtime-lifecycle-imports#2",
-      "digest": "sha256:ca2e0e7b5d32db07817f777f667cb4c52a22dd73eb3e5013da4dc39d40591d62",
-      "status": "pass",
-      "width": 756.921875,
-      "height": 258
+      "width": 588.921875,
+      "height": 664
     },
     {
       "id": "03-full-policy-review#1",
@@ -278,17 +257,10 @@
     },
     {
       "id": "04-ai-protocols-imports#1",
-      "digest": "sha256:b64661f29827300cca9b8b68d9c8a5f34b604dde1d7239eec4b32aab68e7e3b0",
+      "digest": "sha256:00b200705d6f8822a85ba100bd75b63805287089863a8cce0f845f84ddef0d39",
       "status": "pass",
-      "width": 564.921875,
-      "height": 364
-    },
-    {
-      "id": "04-ai-protocols-imports#2",
-      "digest": "sha256:4b62ac8f12ecf963ca72c161f53c1d4fe51012f6b028c8ec50fd83ee2545263c",
-      "status": "pass",
-      "width": 756.921875,
-      "height": 258
+      "width": 907.484375,
+      "height": 229.75
     },
     {
       "id": "04-ai-protocols-overview#1",
@@ -327,17 +299,10 @@
     },
     {
       "id": "05-tool-contracts-imports#1",
-      "digest": "sha256:65860fc59cf581a58d23aa9a8e6d3ff3f4a1cfc1152937eee0f9e6a43f01ee65",
+      "digest": "sha256:a793b57bb31bbea59f94c3ebbed159e19a8afc8bd3efa81bc208a1dd5160ee9e",
       "status": "pass",
-      "width": 742.765625,
-      "height": 238
-    },
-    {
-      "id": "05-tool-contracts-imports#2",
-      "digest": "sha256:201d068dc0aa4a2e2e686de2e73375cff638b7e50b18e32d6afa36f1633fa03f",
-      "status": "pass",
-      "width": 536.34375,
-      "height": 412
+      "width": 907.484375,
+      "height": 259.3671875
     },
     {
       "id": "05-tool-contracts-overview#1",
@@ -362,17 +327,10 @@
     },
     {
       "id": "06-tool-execution-imports#1",
-      "digest": "sha256:61be03418701786ac5b0f0054b4e99071139b6ddf5cd3882eaa03ca1df5da9dc",
+      "digest": "sha256:de865e817ff0fcd25885a6faeec498a4a41afcbe24591e3c40d765740e0eb733",
       "status": "pass",
-      "width": 749.84375,
-      "height": 238
-    },
-    {
-      "id": "06-tool-execution-imports#2",
-      "digest": "sha256:47fe3981b7cb5c72431692aa7ae9fc5442ed01e45c2792e75256711711e0910c",
-      "status": "pass",
-      "width": 756.921875,
-      "height": 238
+      "width": 584.921875,
+      "height": 443
     },
     {
       "id": "06-tool-full-source-review#1",
@@ -439,17 +397,10 @@
     },
     {
       "id": "07-memory-context-imports#1",
-      "digest": "sha256:32a0e72a279a0f9bae355c1807643b11cf357fc38e89f0f3f7f9ca777492ef03",
+      "digest": "sha256:0aac2fcc4cf5a4a0ec78861952950d8eb765f7defb1fbb502f49b8fc6ed119ec",
       "status": "pass",
-      "width": 756.921875,
-      "height": 262
-    },
-    {
-      "id": "07-memory-context-imports#2",
-      "digest": "sha256:511e1ab9bfddc0490a611bd013a9c07b19f76ec3c0c6f70fae8dfeda83c21637",
-      "status": "pass",
-      "width": 505.8046875,
-      "height": 436
+      "width": 907.484375,
+      "height": 322.1640625
     },
     {
       "id": "07-memory-context-full-source-review#1",
@@ -516,17 +467,10 @@
     },
     {
       "id": "08-evidence-knowledge-imports#1",
-      "digest": "sha256:25cd1aba2420c9a397fcc9f9be2fdb26468394a0b568d58d291378bf3ce4baa1",
+      "digest": "sha256:310abd0e6fb3b010e44893c4851e14b99a4d6a8ad9f44edf484719110ac6d30e",
       "status": "pass",
-      "width": 564.921875,
-      "height": 436
-    },
-    {
-      "id": "08-evidence-knowledge-imports#2",
-      "digest": "sha256:32f8cced9d774e4c4b4b7a2186102c795e8ea9cec1497f8dd410d2ab824b9bd9",
-      "status": "pass",
-      "width": 564.921875,
-      "height": 436
+      "width": 907.484375,
+      "height": 328.109375
     },
     {
       "id": "08-evidence-knowledge-overview#1",
@@ -551,17 +495,10 @@
     },
     {
       "id": "09-domain-runs-imports#1",
-      "digest": "sha256:57b9997f064024a5ed845061e6c0a3a6c2fb0e8755636caf193897fd9dc19b0e",
+      "digest": "sha256:4d029a90d957fbbd89a0e746c18eae988eaad9a7b15d755f1d3e6b5d243bf17a",
       "status": "pass",
-      "width": 756.921875,
-      "height": 306
-    },
-    {
-      "id": "09-domain-runs-imports#2",
-      "digest": "sha256:d18c7c5f93132a52202add9976519cf1bb3183b5f4655d2d01e8b0e4eb9d52b1",
-      "status": "pass",
-      "width": 742.765625,
-      "height": 262
+      "width": 604.921875,
+      "height": 805.5
     },
     {
       "id": "09-domain-runs-overview#1",
@@ -600,17 +537,10 @@
     },
     {
       "id": "10-strict-production-imports#1",
-      "digest": "sha256:0d67727f68da85f786ee4ba21dca69d816391ec2c949c74306d4576c8f2bfc4d",
+      "digest": "sha256:80e50f3ef5cac3a1cc9d681e2ffc3d6be9422ddcb612d47be2d1fb668439e0a3",
       "status": "pass",
-      "width": 750.5,
-      "height": 310
-    },
-    {
-      "id": "10-strict-production-imports#2",
-      "digest": "sha256:d41ee1cb1e9b6d72a7c6e00b9e1556d4a978292a9d30268ac67e078a674db02f",
-      "status": "pass",
-      "width": 462.421875,
-      "height": 412
+      "width": 907.484375,
+      "height": 414.0703125
     },
     {
       "id": "10-strict-production-overview#1",
@@ -656,24 +586,10 @@
     },
     {
       "id": "11-observability-imports#1",
-      "digest": "sha256:0eab0c62f20ab60ebd8179b76ff53936e0ae2a8c42782e25ebdf99de8738ef88",
+      "digest": "sha256:efa1e36736b5f537a56091aa0468e0f7655b57b9f1cd523b0b520294405054da",
       "status": "pass",
-      "width": 730.9375,
-      "height": 286
-    },
-    {
-      "id": "11-observability-imports#2",
-      "digest": "sha256:97f860179cd3ae37163fcc9a7c6ee0b48626cfa1f0a1ab35027745c74a06a3b1",
-      "status": "pass",
-      "width": 563.734375,
-      "height": 388
-    },
-    {
-      "id": "11-observability-imports#3",
-      "digest": "sha256:0e610952534b131778d72303d05b4a185e16b50228e66867ef652de32c170663",
-      "status": "pass",
-      "width": 563.734375,
-      "height": 388
+      "width": 907.484375,
+      "height": 300.1640625
     },
     {
       "id": "11-observability-overview#1",
@@ -705,10 +621,10 @@
     },
     {
       "id": "12-build-contracts-imports#1",
-      "digest": "sha256:646e9ec54451a4a706cd410db1bfbd25e3f3057c00de3796491df9f78edcfe7a",
+      "digest": "sha256:41d998fe8d987a55d9c229dbf6aa7f527a51ec2f029c214255e880cfc36e5e5d",
       "status": "pass",
-      "width": 564.921875,
-      "height": 262
+      "width": 548.921875,
+      "height": 240
     },
     {
       "id": "12-build-contracts-overview#1",
@@ -754,17 +670,10 @@
     },
     {
       "id": "13-end-to-end-imports#1",
-      "digest": "sha256:bea0b98d7776e861bfb5242e55b62f355006616ed714eac917f3da04b872c492",
+      "digest": "sha256:633821aa19158f7542803a29248c0cc7f0c88c1ffec0015bac5934a06d2e04c2",
       "status": "pass",
-      "width": 577.84375,
-      "height": 388
-    },
-    {
-      "id": "13-end-to-end-imports#2",
-      "digest": "sha256:22e320cf81c8f619ca921d1a8420ff8f99a0a4084fc33954d5b5f4b2be9bd10d",
-      "status": "pass",
-      "width": 564.921875,
-      "height": 412
+      "width": 907.484375,
+      "height": 225.6796875
     },
     {
       "id": "13-knowledge-production#1",

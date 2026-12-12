@@ -38,9 +38,6 @@ const app = required(document.querySelector<HTMLDivElement>('#app'));
 let scope = new DiagramScope();
 let activeDocument: AtlasDocument | undefined;
 let snapshot: Snapshot | undefined;
-let direction: 'both' | 'out' | 'in' = 'both',
-  includeTypes = true,
-  includeExternal = false;
 const viewNames: Record<string, string> = {
   architecture: '职责与边界',
   'file-dependency': '直接依赖',
@@ -236,7 +233,10 @@ function shell() {
   document.body.classList.toggle('home', rootView);
   document.documentElement.dataset.theme =
     pref('theme') ?? (matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark');
-  document.body.classList.toggle('focus-mode', pref('focus') === 'true' && view.kind === 'doc');
+  document.body.classList.toggle(
+    'focus-mode',
+    pref('focus') === 'true' && (view.kind === 'doc' || view.kind === 'files'),
+  );
   document.title = 'AlembicAgent 架构图谱';
   const primary = [
     ['#/home', '图谱首页'],
@@ -502,7 +502,7 @@ function sideEvidence(doc?: AtlasDocument, edgeId?: string) {
   const rendered = all
     .flatMap((d) => d.diagrams)
     .filter((d) => renderMatches(renderReceipt(), d, selectedRenderer())).length;
-  panel.innerHTML = `<div class="panel-label">READING EVIDENCE <span>↗</span></div><h2>${doc ? '这页的依据' : '当前阅读依据'}</h2>${snapshot && !snapshot.config ? '<p class="muted">旧快照未记录导航配置，导航沿用当前目录；正文与证据仍取历史。</p>' : ''}${!snapshot && catalog.evidenceDiagnostics?.length ? `<div class="warning-panel">${catalog.evidenceDiagnostics.map(h).join('<br>')}</div>` : ''}<div class="evidence-block"><span class="tiny-label">来源身份</span>${badge(snapshot ? '历史快照' : (truthNames[doc?.metadata.truthKind ?? 'in-progress-worktree'] ?? '工作树实况'), snapshot ? 'warning' : 'neutral')}<p>${snapshot ? '历史采样不代表今日源码状态。' : '文档按采样时的源码描述；当前输入是否一致见下方指纹状态。'}</p><code>${h((snapshot?.baselineCommit ?? catalog.git.commit).slice(0, 12))}</code></div><div class="evidence-block"><span class="tiny-label">源码指纹</span>${badge(snapshot ? '历史时点' : doc ? (doc.freshness === 'matched' ? '输入一致' : '来源已变化') : stale ? `${stale} 篇需复核` : '采样输入一致', snapshot ? 'neutral' : (doc ? doc.freshness === 'matched' : stale === 0) ? 'good' : 'warning')}<p>${date(snapshot?.capturedAt ?? catalog.checkedAt)} 采样<br>页面不是实时仓库监控。</p>${doc ? `<span class="mono-caption">${doc.inputFiles.length} 个输入 · ${h(doc.metadata.reviewDepth)} 阅读</span>` : ''}</div><div class="evidence-block"><span class="tiny-label">图形渲染 · 最近成功</span>${badge(attemptLabel, snapshot ? 'neutral' : attempt?.status === 'pass' && catalog.renderFreshness === 'matched' ? 'good' : 'warning')}<strong>${doc ? doc.diagrams.filter((d) => renderMatches(renderReceipt(), d, selectedRenderer())).length : rendered} / ${doc ? doc.diagrams.length : all.flatMap((d) => d.diagrams).length}</strong><p>图源摘要与 ${snapshot ? '历史' : ''} Mermaid ${h(selectedRenderer())} 匹配。<br>渲染通过不代表运行行为通过。</p></div>${!doc || doc.body.includes('alembic-agent-architecture-atlas/test/pilot.test.ts#') ? `<div class="evidence-block"><span class="tiny-label">工具回合样板</span>${badge(pilotState.label, pilotState.tone)}<p>真实 Service → Runtime → Router<br>模型与宿主上下文为可控 fixture。</p><a href="#/doc/13-receipt-and-recovery">查看回执与状态 →</a></div>` : ''}${local ?? `<div class="evidence-block"><span class="tiny-label">全部 Agent 定向执行</span>${badge(scopedState.label, scopedState.tone)}<p>按 case 选择执行，未运行的用例不计入通过。<br>Core 仅为外部公开合同。</p>${documents().some((d) => d.id === '13-knowledge-production') ? '<a href="#/doc/13-knowledge-production">查看知识生产纵切 →</a>' : ''}</div>`}${doc ? `<details open><summary>本页导航</summary><div id="page-toc"></div></details><details><summary>输入文件 ${doc.inputFiles.length}</summary><ul class="source-list">${doc.inputFiles.map((p) => `<li><button data-source="${h(p)}">${h(p)}</button></li>`).join('')}</ul></details>` : `<div class="evidence-block"><span class="tiny-label">解析边界</span><p>${inventory().unresolved.length} 处未解析加载被单列。<br>不猜测动态调用或外部包内部实现。</p></div>`}`;
+  panel.innerHTML = `<div class="panel-label">READING EVIDENCE <span>↗</span></div><h2>${doc ? '这页的依据' : '当前阅读依据'}</h2>${snapshot && !snapshot.config ? '<p class="muted">旧快照未记录导航配置，导航沿用当前目录；正文与证据仍取历史。</p>' : ''}${!snapshot && catalog.evidenceDiagnostics?.length ? `<div class="warning-panel">${catalog.evidenceDiagnostics.map(h).join('<br>')}</div>` : ''}<div class="evidence-block"><span class="tiny-label">来源身份</span>${badge(snapshot ? '历史快照' : (truthNames[doc?.metadata.truthKind ?? 'in-progress-worktree'] ?? '工作树实况'), snapshot ? 'warning' : 'neutral')}<p>${snapshot ? '历史采样不代表今日源码状态。' : '文档按采样时的源码描述；当前输入是否一致见下方指纹状态。'}</p><code>${h((snapshot?.baselineCommit ?? catalog.git.commit).slice(0, 12))}</code></div><div class="evidence-block"><span class="tiny-label">源码指纹</span>${badge(snapshot ? '历史时点' : doc ? (doc.freshness === 'matched' ? '输入一致' : '来源已变化') : stale ? `${stale} 篇需复核` : '采样输入一致', snapshot ? 'neutral' : (doc ? doc.freshness === 'matched' : stale === 0) ? 'good' : 'warning')}<p>${date(snapshot?.capturedAt ?? catalog.checkedAt)} 采样<br>页面不是实时仓库监控。</p>${doc ? `<span class="mono-caption">${doc.inputFiles.length} 个输入 · ${h(doc.metadata.reviewDepth)} 阅读</span>` : ''}</div><div class="evidence-block"><span class="tiny-label">图源渲染 · 最近成功</span>${badge(attemptLabel, snapshot ? 'neutral' : attempt?.status === 'pass' && catalog.renderFreshness === 'matched' ? 'good' : 'warning')}<strong>${doc ? doc.diagrams.filter((d) => renderMatches(renderReceipt(), d, selectedRenderer())).length : rendered} / ${doc ? doc.diagrams.length : all.flatMap((d) => d.diagrams).length}</strong><p>图源摘要与 ${snapshot ? '历史' : ''} Mermaid ${h(selectedRenderer())} 匹配。<br>文件交互和执行行为各自验证。</p></div>${!doc || doc.body.includes('alembic-agent-architecture-atlas/test/pilot.test.ts#') ? `<div class="evidence-block"><span class="tiny-label">工具回合样板</span>${badge(pilotState.label, pilotState.tone)}<p>真实 Service → Runtime → Router<br>模型与宿主上下文为可控 fixture。</p><a href="#/doc/13-receipt-and-recovery">查看回执与状态 →</a></div>` : ''}${local ?? `<div class="evidence-block"><span class="tiny-label">全部 Agent 定向执行</span>${badge(scopedState.label, scopedState.tone)}<p>按 case 选择执行，未运行的用例不计入通过。<br>Core 仅为外部公开合同。</p>${documents().some((d) => d.id === '13-knowledge-production') ? '<a href="#/doc/13-knowledge-production">查看知识生产纵切 →</a>' : ''}</div>`}${doc ? `<details open><summary>本页导航</summary><div id="page-toc"></div></details><details><summary>输入文件 ${doc.inputFiles.length}</summary><ul class="source-list">${doc.inputFiles.map((p) => `<li><button data-source="${h(p)}">${h(p)}</button></li>`).join('')}</ul></details>` : `<div class="evidence-block"><span class="tiny-label">解析边界</span><p>${inventory().unresolved.length} 处未解析加载被单列。<br>不猜测动态调用或外部包内部实现。</p></div>`}`;
   panel.querySelectorAll<HTMLElement>('[data-claim]').forEach((n) => {
     n.addEventListener('click', () => selectGraph(n.dataset.claim ?? ''));
   });
@@ -840,8 +840,8 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
       button.disabled = true;
       button.title = '定位到图中的这条边';
       button.addEventListener('click', () => {
-        const graph = [...main.querySelectorAll<HTMLElement>('.diagram-host')].find((g) =>
-          g.dataset.edges?.split(' ').includes(id),
+        const graph = [...main.querySelectorAll<HTMLElement>('.diagram-host,.dep-explorer')].find(
+          (g) => g.dataset.edges?.split(' ').includes(id),
         );
         if (!graph) {
           toast('图形尚未就绪');
@@ -863,6 +863,11 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
     host.className = 'diagram-host';
     host.innerHTML = '<p class="empty">正在排布图形…</p>';
     const diagram = doc.diagrams[index];
+    if (doc.metadata.viewType === 'file-dependency' && doc.diagrams.length === 1) {
+      // 旧快照的多块图仍按当时的图源阅读。新页从原始证据行取完整路径，再和该版 AST 交叉核对。
+      host.className = 'dep-explorer';
+      return scope.dependency(host, explorerOptions('', doc));
+    }
     if (diagram) {
       return scope.mermaid(host, diagram, selectGraph, doc, edgeKinds);
     }
@@ -871,7 +876,7 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
   const currentScope = scope;
   void Promise.allSettled(rendered).then(() => {
     if (scope === currentScope) {
-      // 页面可能先出现证据行。等 SVG 与事件处理器装配好，避免首次点击被丢弃。
+      // 页面可能先出现证据行。等画布与事件处理器装配好，避免首次点击被丢弃。
       main.querySelectorAll<HTMLButtonElement>('.edge-ref').forEach((button) => {
         button.disabled = false;
       });
@@ -930,6 +935,22 @@ function groupReferences(article: HTMLElement) {
     wrap.append(table);
     if (table.querySelector('.edge-ref')) {
       table.classList.add('evidence-table');
+      if (
+        activeDocument?.metadata.viewType === 'file-dependency' &&
+        Array.from(table.querySelectorAll<HTMLTableRowElement>('tbody tr')).every(
+          (r) => r.cells[2]?.textContent?.trim() === '未覆盖：静态导入由源码核对，行为断言见下文。',
+        )
+      ) {
+        // 同一张表的静态证明只解释一次，原始行和历史证据仍保留。
+        wrap.insertAdjacentHTML(
+          'beforebegin',
+          '<p class="muted">本表核对直接导入。要验证运行行为，请看图下的调用与测试链接。</p>',
+        );
+        for (const row of table.querySelectorAll('tr')) {
+          row.cells[2]?.remove();
+        }
+        table.classList.add('dependency-proof');
+      }
       const fields = [...table.querySelectorAll('thead th')].map(
         (c) => c.textContent?.trim() ?? '',
       );
@@ -1081,6 +1102,17 @@ function showSource(ref: string) {
     dialog.showModal();
   }
 }
+function explorerOptions(root: string, doc?: AtlasDocument) {
+  return {
+    inventory: inventory(),
+    documents: documents(),
+    readings: snapshot ? (snapshot.readings ?? []) : catalog.readings,
+    root,
+    doc,
+    source: showSource,
+    evidence: selectGraph,
+  };
+}
 function filePage(main: HTMLElement, requested: string) {
   const inv = inventory();
   if (requested && !inv.files.some((f) => f.path === requested)) {
@@ -1097,93 +1129,19 @@ function filePage(main: HTMLElement, requested: string) {
     main.innerHTML = '<div class="empty">当前快照无文件库存。</div>';
     return;
   }
-  main.innerHTML = `<div class="breadcrumb"><a href="#/home">架构图谱</a><span>/</span> 文件与依赖</div><div class="section-heading"><div><span class="eyebrow">CHANGE WITH CONTEXT</span><h1>把一个文件放回关系里。</h1></div></div><p class="page-intro">${inv.files.length} 个库存文件，${inv.edges.length} 条仓内直接依赖。这里显示静态导入，动态调用与装配请回到专题。</p><div class="file-controls"><label>定位文件<input id="file-filter" placeholder="筛选全路径或符号…" type="search"></label><label>文件种类<select id="kind-filter"><option value="all">全部</option><option value="source">源码</option><option value="test">测试</option><option value="tooling">脚本</option><option value="support">配置／文档</option></select></label></div><div class="file-picker" id="file-picker" aria-label="文件选择"></div><section class="dependency-section"><div class="focus-heading"><span class="tiny-label">FOCUSED FILE</span><button class="full-path source-ref" id="focused-file">${h(file.path)}</button></div><div class="graph-controls"><label>关系<select id="direction"><option value="both">依赖与被依赖</option><option value="out">它依赖什么</option><option value="in">谁依赖它</option></select></label><label class="check-label"><input id="types" type="checkbox" ${includeTypes ? 'checked' : ''}>包含类型边</label><label class="check-label"><input id="external" type="checkbox" ${includeExternal ? 'checked' : ''}>显示外部包</label><button id="fit-graph">适应视图</button></div><div id="dependency-graph" aria-label="文件直接依赖关系图"></div><p id="graph-summary" class="graph-hint"></p><details open><summary>可访问的关系列表</summary><div id="dependency-list"></div></details></section><details class="unresolved"><summary>${inv.unresolved.length} 处未解析加载（不猜补）</summary>${inv.unresolved.map((u) => `<p><code>${h(u.from)}</code><br>${h(u.specifier ?? '非字面表达式')} · ${h(u.reason)}</p>`).join('')}</details>`;
+  document.title = '文件索引 · AlembicAgent';
+  main.innerHTML = `<div id="doc-bar"><div class="crumbs"><a href="#/home">首页</a>${icon('right', 14)} 文件索引 <span class="status-mark status-guide">${snapshot ? '历史' : '当前'}</span></div><div class="doc-actions">${iconButton('focus-mode', 'panel', '切换专注阅读')}</div></div>
+  <section class="dep-directory"><h1>文件与依赖</h1><p class="page-intro">全库 ${inv.files.length} 个文件，${inv.edges.length} 条仓内导入声明。选择文件查看它引用谁、谁引用它。全图保留中心文件的一跳依赖及已展开项。相邻只看所选文件的一跳。</p>
+  <div id="dependency-graph" class="dep-explorer"></div>
+  <details class="unresolved"><summary>未解析的声明 · ${inv.unresolved.length}</summary><p>这些声明未推断目标，也不计入画布连线。</p><pre>${h(JSON.stringify(inv.unresolved, null, 2))}</pre></details></section>`;
   sideEvidence();
-  const picker = required(document.querySelector('#file-picker'));
-  const updatePicker = () => {
-    const q = required(
-      document.querySelector<HTMLInputElement>('#file-filter'),
-    ).value.toLowerCase();
-    const kind = required(document.querySelector<HTMLSelectElement>('#kind-filter')).value;
-    const found = inv.files.filter(
-      (f) =>
-        (kind === 'all' || f.kind === kind) &&
-        `${f.path} ${f.symbols.join(' ')}`.toLowerCase().includes(q),
-    );
-    picker.innerHTML = `<span class="picker-count">${found.length} 个匹配 · 显示前 12 个</span>${found
-      .slice(0, 12)
-      .map(
-        (f) =>
-          `<a href="#/files/${encodeURIComponent(f.path)}" class="${f.path === file.path ? 'selected' : ''}"><code>${h(f.path)}</code><span>${h(f.kind)}</span></a>`,
-      )
-      .join('')}${found.length ? '' : '<p class="empty">没有匹配文件。</p>'}`;
+  const btn = required(main.querySelector<HTMLButtonElement>('#focus-mode'));
+  btn.onclick = () => {
+    btn.setAttribute('aria-pressed', String(document.body.classList.toggle('focus-mode')));
   };
-  required(document.querySelector('#file-filter')).addEventListener('input', updatePicker);
-  required(document.querySelector('#kind-filter')).addEventListener('change', updatePicker);
-  updatePicker();
-  required(document.querySelector('#focused-file')).addEventListener('click', () =>
-    showSource(file.path),
-  );
-  required(document.querySelector<HTMLSelectElement>('#direction')).value = direction;
-  void scope
-    .dependency(
-      required(document.querySelector<HTMLElement>('#dependency-graph')),
-      inv,
-      file.path,
-      direction,
-      includeTypes,
-      includeExternal,
-      (p) => {
-        if (inv.files.some((f) => f.path === p)) {
-          location.hash = `/files/${encodeURIComponent(p)}`;
-        } else {
-          showAsset('外部依赖端口', { package: p, scope: '只展示包边界，不递归读取外部实现。' });
-        }
-      },
-    )
-    .then((result) => {
-      if (result && !result.cy.destroyed()) {
-        required(document.querySelector('#graph-summary')).textContent =
-          `一跳关系 · ${result.graph.nodes.length} 个节点／${result.graph.edges.length} 条边。${result.graph.omittedNodes ? `已省略 ${result.graph.omittedNodes} 个节点和 ${result.graph.omittedEdges} 条边，可收窄关系筛选。` : '当前筛选无省略。'}点击节点聚焦；下方列表提供全路径。`;
-        required(document.querySelector('#fit-graph')).addEventListener('click', () =>
-          result.cy.fit(undefined, 24),
-        );
-        required(document.querySelector('#dependency-list')).innerHTML =
-          `<table><thead><tr><th>来源</th><th>目标</th><th>类别</th></tr></thead><tbody>${result.graph.edges.map((e) => `<tr><td><button data-source="${h(e.from)}">${h(e.from)}</button></td><td><button data-source="${h(e.to)}">${h(e.to)}</button></td><td>${e.typeOnly ? '类型 · ' : ''}${h(e.kind)}</td></tr>`).join('')}</tbody></table>`;
-        document.querySelectorAll<HTMLElement>('#dependency-list [data-source]').forEach((b) => {
-          b.addEventListener('click', () => showSource(required(b.dataset.source)));
-        });
-      }
-    })
-    .catch((error: unknown) => {
-      if (main.isConnected) {
-        console.error('Dependency graph load failed', error);
-        const target = main.querySelector('#graph-summary');
-        if (target) {
-          target.textContent = '依赖图加载失败，可切换页面后重试。';
-        }
-      }
-    });
-  required(document.querySelector<HTMLSelectElement>('#direction')).addEventListener(
-    'change',
-    (event) => {
-      direction = (event.target as HTMLSelectElement).value as typeof direction;
-      render();
-    },
-  );
-  required(document.querySelector<HTMLInputElement>('#types')).addEventListener(
-    'change',
-    (event) => {
-      includeTypes = (event.target as HTMLInputElement).checked;
-      render();
-    },
-  );
-  required(document.querySelector<HTMLInputElement>('#external')).addEventListener(
-    'change',
-    (event) => {
-      includeExternal = (event.target as HTMLInputElement).checked;
-      render();
-    },
+  void scope.dependency(
+    required(main.querySelector<HTMLElement>('#dependency-graph')),
+    explorerOptions(file.path),
   );
 }
 async function verifyPage(main: HTMLElement) {
@@ -1199,7 +1157,7 @@ async function verifyPage(main: HTMLElement) {
   catalog.renderFreshness = 'pending';
   const active = () => !controller.signal.aborted && verification === controller;
   main.innerHTML =
-    '<div class="breadcrumb">图谱验证 / 浏览器实际渲染</div><h1>逐图生成 SVG</h1><a href="./">返回图谱 →</a><p>逐一渲染本次采样的 Mermaid，保留最近成功回执并另记最近尝试。离开页面会停止未提交的验证；已发送的保存请求以服务端回执为准。</p><p id="verify-progress" role="status">准备中…</p><div id="verify-stage" class="verify-stage"></div><pre id="verify-result"></pre>';
+    '<div class="breadcrumb">图谱验证 / 浏览器实际渲染</div><h1>逐图生成 SVG</h1><a href="./">返回图谱 →</a><p>逐一渲染本次采样的 Mermaid 图源，保留最近成功回执并另记最近尝试。文件依赖交互画布的阅读与操作需另外验证。离开页面会停止未提交的验证；已发送的保存请求以服务端回执为准。</p><p id="verify-progress" role="status">准备中…</p><div id="verify-stage" class="verify-stage"></div><pre id="verify-result"></pre>';
   sideEvidence();
   const progress = required(main.querySelector('#verify-progress'));
   const output = required(main.querySelector('#verify-result'));
