@@ -4,10 +4,10 @@ diagramId: 07-source-review-and-recovery
 topic: "07"
 title: scope与会话恢复逐文件深读
 viewType: recovery
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/memory/ActiveContext.ts
@@ -24,7 +24,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:126b8dfae3a91fc39b430d3f95936cca3a39ecc62aec816129c71bf0863a0679
+sourceFingerprint: sha256:2896c8b2a3efb2d5c3b5b1ee533ad355bac2dc5a0a8b6d34378a59819fb97718
 testEvidence: anchored
 externalContracts:
   - Core仅作为公开包合同；本页不审阅、修改或验收Core内部。
@@ -34,9 +34,11 @@ generatedBy: mixed
 
 # scope、会话换代与恢复：逐文件深读
 
-本轮已重新顺序读完当前 ActiveContext、MemoryCoordinator、SessionStore、SessionStoreSchema 与 memory 出口的全部正文；逐段与SHA记录见新的全文深读页。下面分开描述默认消费链、宿主注入责任和保留的便利API。所引断言包括真实内存对象/JSON快照、受控端口与编译探针；本轮未运行这些测试，没有真实AI服务或宿主文件耐久性验证。
+同一个维度再次提交报告时，先校验新内容，再替换旧引用。恢复快照还需要验证归属和结构。对照下面两张图，可以区分维度内的状态更新和整个会话的恢复。
 
-[专题职责](overview.md) · [15文件当前全文深读](full-source-review.md) · [逐文件索引](../file-index.md) · [执行记录](../../evidence/scoped-execution.json)
+v6 已顺序读完当时的 ActiveContext、MemoryCoordinator、SessionStore、SessionStoreSchema 与 memory 出口的全部正文；逐段与SHA记录见新的全文深读页。下面分开描述默认消费链、宿主注入责任和保留的便利API。所引断言包括真实内存对象/JSON快照、受控端口与编译探针；本轮未运行这些测试，没有真实AI服务或宿主文件耐久性验证。
+
+[专题职责](overview.md) · [v6 的 15 份全文记录](full-source-review.md) · [逐文件索引](../file-index.md) · [执行记录](../../evidence/scoped-execution.json)
 
 ## 工作scope的读写与所有权
 

@@ -4,10 +4,10 @@ diagramId: 07-memory-context-calls
 topic: "07"
 title: 记忆、上下文与提示 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/context/ContextWindow.ts
@@ -42,7 +42,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:458f90e35d64a1f5acaf0dc0d9840211eaae12aca70882e8db710711bb64cbbd
+sourceFingerprint: sha256:688d53856290c02c4ef90229c1deaab4fd2ad2401c8967584ccbfe94306fe27c
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -52,17 +52,17 @@ generatedBy: mixed
 
 # 记忆、上下文与提示 · 真实调用
 
-三层记忆分别是 scope 内 ActiveContext、会话级 SessionStore 与跨会话 PersistentMemory。MemoryCoordinator 管理 scope 和动态 prompt，但不是所有访问的唯一路由；Analyst 直接通过 MemoryPrompt 读取持久语义记忆。ContextWindow 的 L1–L4 是另一组压缩步骤，不是记忆层级。
+从当前维度的提示开始，依次追踪工作记忆、按需读取与压缩。区分模型还能看到的内容和真实保留的事实。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md) · [15文件当前全文深读与失败恢复](full-source-review.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。测试表区分精确断言与执行状态；是否运行及其输入指纹见页面证据。
 
-## 调用接缝 1
+## 交接 · SystemRunContextFactory · createSystemContext、memory/MemoryCoordinator · createDimensionScope
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · SystemRunContextFactory · createSystemContext、memory/MemoryCoordinator · createDimensionScope
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["SystemRunContextFactory.ts · createSystemContext"]
   n1["memory/MemoryCoordinator.ts · createDimensionScope"]
@@ -94,15 +94,15 @@ flowchart TB
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
 | E-T07-C1-01 | `src/agent/service/SystemRunContextFactory.ts#createSystemContext` → `src/agent/memory/MemoryCoordinator.ts#createDimensionScope` | `test/agent-lifecycle.test.ts#case:factory%20contexts%20retain%20scoped%20mutable%20resources%20but%20isolate%20separate%20runs`；已读用例：两个相同 label 的运行仍有不同 coordinator/contextWindow，sharedState 互不污染，trace 指向本运行 activeContext，scopeId 保留。断言已定位；本轮未运行，执行状态另见页面证据。 | 工厂构造 mode=bootstrap 的 coordinator，创建 scan:<label> scope、ContextWindow 和 tracker；此默认构造没有注入 SessionStore 或 PersistentMemory。 |
-| E-T07-C1-02 | `src/agent/runtime/AgentRuntime.ts#prepareIteration` → `src/agent/memory/MemoryCoordinator.ts#buildDynamicMemoryPrompt` | 未覆盖：本轮已读 Runtime 真实调用点；所读 memory-context 单元测试覆盖 coordinator 的预算/scope行为，没有单独证明此 Runtime 分支的集成断言。 | 系统运行每轮按 analyst/producer 与 dimensionScopeId 读取动态工作记忆，追加到 ephemeral dynamicContext；静态 systemPrompt 保持稳定，动态层不写进 ContextWindow。 |
+| E-T07-C1-02 | `src/agent/runtime/AgentRuntime.ts#prepareIteration` → `src/agent/memory/MemoryCoordinator.ts#buildDynamicMemoryPrompt` | `test/memory-context.test.ts#case:returns%20an%20empty%20dynamic%20memory%20prompt%20without%20scopeId%20when%20several%20scopes%20are%20active`。间接证据。多个作用域并存且缺少作用域编号时，协调器返回空提示并记录告警。该断言没有捕获运行时最终模型输入。 | 系统运行每轮按 analyst/producer 与 dimensionScopeId 读取动态工作记忆，追加到 ephemeral dynamicContext；静态 systemPrompt 保持稳定，动态层不写进 ContextWindow。 |
 | E-T07-C1-03 | `src/agent/memory/MemoryCoordinator.ts#dynamicPromptForBudget` → `src/agent/memory/ActiveContext.ts#buildContext` | `test/memory-context.test.ts#case:returns%20an%20empty%20dynamic%20memory%20prompt%20without%20scopeId%20when%20several%20scopes%20are%20active`；已读用例：两 scope 下缺 scopeId 返回空且告警含 scopes=2；显式指定 dimB 时包含 dimB 发现。另单 scope 用例验证隐式回退仍可写、可读且记 debug。断言已定位；本轮未运行，执行状态另见页面证据。 | 动态 prompt 使用目标 scope、相同 mode 的预算快照与 surplus；ActiveContext.buildContext 只投影 scratchpad 与已压缩观察台账，外层再按 token 预算截断，不把计划或近期原始观察自动拼进此片段。多 scope 且缺 scopeId 返回空并警告。 |
 | E-T07-C1-04 | `src/agent/memory/MemoryCoordinator.ts#searchEvidenceWithDiagnostics` → `src/agent/memory/SessionStore.ts#searchEvidence` | `test/memory-context.test.ts#case:returns%20visible%20degraded%20diagnostics%20when%20evidence%20search%20fails`；已读用例：模拟 SessionStore.searchEvidence 抛错，断言 ok=false、degraded=true、results=[]、MEMORY_EVIDENCE_SEARCH_FAILED；缺 SessionStore 用例断言单独缺失原因。断言已定位；本轮未运行，执行状态另见页面证据。 | coordinator 将 query/dimId 交给 SessionStore，缺存储或存储抛错返回结构化 degraded 诊断；SessionStore 的维度报告替换先校验再同步重建证据与 crossRefs。 |
 
-## 调用接缝 2
+## 交接 · insightAnalyst · buildAnalystPrompt、MemoryPrompt · readPersistentMemorySection
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · insightAnalyst · buildAnalystPrompt、MemoryPrompt · readPersistentMemorySection
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["insightAnalyst.ts · buildAnalystPrompt"]
   n1["MemoryPrompt.ts · readPersistentMemorySection"]
@@ -138,11 +138,11 @@ flowchart TB
 | E-T07-C2-03 | `src/agent/memory/EpisodicConsolidator.ts#consolidate` → `src/agent/memory/PersistentMemory.ts#consolidate` | `test/memory-context.test.ts#case:preserves%20prior%20bootstrap%20memory%20when%20a%20replacement%20INSERT%20fails`；已读 SQLite 内存库用例：注入 INSERT 失败 trigger，经真实 EpisodicConsolidator+PersistentMemory 调用后抛错，同时原 bootstrap 内容仍存在。零候选测试另断言不调用 clear/compact。断言已定位；本轮未运行，执行状态另见页面证据。 | 从 SessionStore 提取 finding/reflection/text fact 后委托 PersistentMemory→MemoryConsolidator；clearPrevious 时把清旧代、写新代与容量维护放进同一事务，候选数组长度为零明确跳过替换；非空但逐项全被判为空白/短内容的输入仍可先删旧代再全部 skipped，事务并不替代有效候选门槛。 |
 | E-T07-C2-04 | `src/agent/memory/MemoryStore.ts#constructor` → `@alembic/core/memory#ensureSemanticMemorySchema` | `test/memory-context.test.ts#case:fails%20fast%20when%20the%20Core%20semantic%20memory%20schema%20shape%20drifts`；已读用例：只创建 id 列的 semantic_memories 表后构造 MemoryStore，断言抛出缺 type 列的 schema tripwire。断言已定位；本轮未运行，执行状态另见页面证据。 | Store 接收宿主数据库；已有表先做形状 tripwire，再调用 Core ensureSemanticMemorySchema 并二次校验。Agent 未在此另建迁移所有权。 |
 
-## 调用接缝 3
+## 交接 · ContextWindow · compactL4、l4MemoryPackage · validateL4Summary
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 3
+  accTitle: 交接 · ContextWindow · compactL4、l4MemoryPackage · validateL4Summary
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["ContextWindow.ts · compactL4"]
   n1["l4MemoryPackage.ts · validateL4Summary"]

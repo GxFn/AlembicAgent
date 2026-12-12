@@ -4,10 +4,10 @@ diagramId: 07-memory-context-imports
 topic: "07"
 title: 记忆、上下文与提示 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/context/ContextWindow.ts
@@ -24,7 +24,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:b3bc516f3865ce521d53602e8b1318ac166e3f0d98ed362027fd4fe2e98df0e4
+sourceFingerprint: sha256:316087325363c57a5ea3ccde014a16ab3d3ffb81c5862b0e6a0d4e44403117f2
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -34,15 +34,15 @@ generatedBy: mixed
 
 # 记忆、上下文与提示 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md) · [15文件当前全文深读](full-source-review.md)
+沿上下文工厂、协调器与存储的引入方向，核对哪些对象由运行时按次新建，哪些必须由宿主提供。
 
 选取本专题入口的8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。同一对文件可能同时存在 type 和 value import，下表列出已读声明，不能把第一条 type import 的标记当作整条文件边的运行语义。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · ContextWindow、l4MemoryPackage
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · ContextWindow、l4MemoryPackage
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["ContextWindow.ts"]
   n1["l4MemoryPackage.ts"]
@@ -76,11 +76,11 @@ flowchart TB
 | E-T07-D1-03 | `src/agent/memory/MemoryCoordinator.ts` → `src/agent/memory/ActiveContext.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./ActiveContext.js；第 21 行，kind=import，typeOnly=false。只证明结构关系。 |
 | E-T07-D1-04 | `src/agent/memory/MemoryCoordinator.ts` → `src/agent/memory/MemoryPrompt.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./MemoryPrompt.js；第 22 行，kind=import，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · MemoryRetriever、MemoryConsolidator
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · MemoryRetriever、MemoryConsolidator
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["MemoryRetriever.ts"]
   n1["MemoryConsolidator.ts"]

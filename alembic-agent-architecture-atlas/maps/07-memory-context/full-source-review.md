@@ -2,12 +2,12 @@
 schemaVersion: 1
 diagramId: "07-memory-context-full-source-review"
 topic: "07"
-title: "记忆与上下文 · 当前全文深读与失败恢复边界"
+title: "记忆与上下文 · 全文审阅记录与失败恢复边界"
 viewType: "guide"
-truthKind: "in-progress-worktree"
+truthKind: current-code
 reviewDepth: "L3"
-verifiedAt: "2026-10-23"
-baselineCommit: "37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0"
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: "AlembicAgent 架构文档维护者"
 sourcePaths:
   - "src/agent/context/ContextWindow.ts"
@@ -46,7 +46,7 @@ contractPaths: []
 refreshTriggers:
   - "package.json"
   - "tsconfig.json"
-sourceFingerprint: "sha256:ef75061125775eb5d8eaa541e055e28e03b9ed671cfd685f2c6ecdceb4591acf"
+sourceFingerprint: sha256:5793c63c8f2276525362f6ea95d23600cde9676a94cfbadb446556d78cca1f97
 testEvidence: "anchored"
 externalContracts:
   - "@alembic/core 的公开日志、写路径、数据库端口仅核对 Agent 消费位置；未递归验证 Core 或宿主实现。"
@@ -54,11 +54,11 @@ reviewRecord: "evidence/reviews/source-full-v6.json"
 generatedBy: "manual-review"
 ---
 
-# 记忆与上下文 · 当前全文深读
+# 记忆与上下文 · 全文审阅记录
 
-本页补完 15 个先前仅按差异复核的文件：已顺序读取当前工作区全部 10,613 个 Atlas 行位（实际文本行 10,598，另含每文件末尾 EOF 空行）。每文件读取前后 SHA256 一致；分段连续覆盖从 1 到 lineCount。这里的 L3 表示已读实现和定位测试断言，不表示本轮执行测试。
+v6 补完 15 个先前仅按差异复核的文件：已顺序读取当前工作区全部 10,613 个 Atlas 行位（实际文本行 10,598，另含每文件末尾 EOF 空行）。每文件读取前后 SHA256 一致；分段连续覆盖从 1 到 lineCount。这里的 L3 表示已读实现和定位测试断言，不表示本轮执行测试。
 
-本轮只新增此页与汇总阅读证据，不改产品、旧快照或既有地图。证据以当前未提交工作区为真值；来源变化后须重新核读。测试引用中的 `located` 只证明本轮读到了声明、断言与替身边界；下面没有任何“测试通过”结论。
+以下行号和原始断言定位来自 v6 阅读记录，未变文件沿用原深度。执行情况按证据栏中本次绑定的具体回执核对。
 
 [职责总览](overview.md) · [调用地图](call-flow.md) · [既有恢复入口说明](source-review-and-recovery.md) · [图谱标准](../00-diagram-standard.md)
 
