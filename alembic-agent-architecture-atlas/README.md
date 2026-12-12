@@ -1,14 +1,23 @@
 # AlembicAgent Architecture Atlas
 
-AlembicAgent 的独立源码图谱与本地阅读器，收录 **13 个专题、63 篇地图与指南、103 张图、290 个源码文件**。内容以所读源码和采样工作树为准，不表示发布包或生产环境已经验收。
+AlembicAgent 的独立架构图谱。当前产品基线为 `48cf440`（@alembic/agent 0.3.0），涵盖 **13 个专题、66 篇地图与指南、106 张图、290 份产品源码**。图中有 512 条带编号的关系，可以从图回查实现、测试和未验证的边界。
 
-从[一次请求到工具回执](maps/13-end-to-end/complete-sequence.md)或[分析发现到知识候选回执](maps/13-end-to-end/knowledge-production.md)开始。也可按[专题](maps/README.md)、[源码文件](maps/file-index.md)、[宿主接入](maps/01-overall-architecture/public-api-and-hosts.md)阅读。
+## 第一次阅读
+
+| 路线 | 读完可以回答的问题 |
+| --- | --- |
+| [01 项目总览](maps/00-project-overview.md) | 宿主、Agent、模型、工具和 Core 各自负责什么 |
+| [02 一次文件问答](maps/13-end-to-end/complete-sequence.md) | 模型怎样收到刚读到的文件，为什么需要第二轮 |
+| [03 核心对象](maps/00-core-objects.md) | 一次运行怎样关联多轮请求、调用编号和工具回执 |
+| [04 设计原则](maps/00-design-principles.md) | 权限为何复查，取消后怎样确认已经发生的写入 |
+
+继续阅读[知识生产过程](maps/13-end-to-end/knowledge-production.md)、[全部专题](maps/README.md)、[逐文件索引](maps/file-index.md)或[宿主接入](maps/01-overall-architecture/public-api-and-hosts.md)。本次重审的变更、依据和限制见[交付说明](planning/2026-12-12-handoff.md)与[逐页台账](planning/2026-12-12-ledger.md)。
 
 维护本子项目请读 [Atlas 自身架构与逐文件职责](docs/architecture.md)和[提交边界与维护方法](docs/maintenance.md)。
 
 ## 本地阅读
 
-需要 Node.js 22.12+，本子包独立安装，不加入产品 workspace、构建或发布包。
+阅读器子包声明 Node.js >=22.12。要复核产品样板和定向执行，请使用产品要求的 Node.js >=26.13.1，并准备好已安装依赖的 Agent 和相邻 Core。图谱不加入产品 workspace、构建或发布包。
 
 ```sh
 cd alembic-agent-architecture-atlas
@@ -16,7 +25,11 @@ npm ci
 npm run dev
 ```
 
-打开终端打印的本地地址。阅读器提供：
+打开终端打印的本地地址。首次检出没有私有历史，当前版本可独立阅读。
+
+- **情境对照**。在首页或专题里切换 19 组问题的 40 个条件。每个选项链接到所选版本中的具体证据行。条件切换只改变说明。
+- **分步讲解**。5 张时序图共 57 步。选择讲解后用左右方向键切换，点击证据可核对断言，点击表内编号可以返回图中。手机默认展开讲解。
+- **阅读偏好**。使用 `⌘ K`、`Ctrl K` 或 `/` 搜索问题、文件、符号和关系编号。左上角切换目录，右上角切换主题、查看本机收藏。
 
 - **从故障出发**：六个稳定入口覆盖观察回程失败、取消与超时、HOST 分类、创建后未就绪、scope 释放和 T3 来源差异。入口只索引原文，不复制故障事实。
 - **来源与维护**：列出相对 v4 的新改删输入、正文引用与输入闭包、受影响执行组、主要及连带诊断。来源、阅读、执行、图形四种状态分别展示。
@@ -28,7 +41,9 @@ npm run dev
 
 ## 审阅记录与验证口径
 
-2026-10-23 的 v6 审阅基线中，290 个源码有全文或累计全文记录：其中 53 个局部复核文件重新通读，33,370 库存行、323 连续语义段、209 条分支，其余 237 个按字节一致从 v5 继承。详见[逐文件索引](maps/file-index.md)与[完整复核证据](evidence/reviews/source-full-v6.json)。这不保证后续源码仍匹配；2026-10-29 的整理基线已有 9 篇来源过期和 1 个失效符号锚点，见[维护说明](docs/maintenance.md)。全文阅读不等于全部分支已测试，indexed 记录也不自动升级。
+本次按提交核对产品变化、调用关系与测试。63 份原页均已更新，新增 3 篇入门指南。终端名称检查已由单块判定改为还原后逐片处理，提权程序按清单识别。该文件按实际增量重审登记为 partial。原 v6 全文段落保留历史身份，其余未变记录不宣称本轮重新通读。
+
+[逐项阅读来源](evidence/reviews/source-reading-48cf440.json)保留与已提交阅读记录逐项相符的深度和摘要。[本次变更复核](evidence/reviews/source-december-review.json)只说明列出的输入。来源一致、图形可渲染与测试通过是三个独立结论。
 
 | 依据 | 可证明范围 | 边界 |
 | --- | --- | --- |
@@ -43,7 +58,7 @@ npm run dev
 
 ```sh
 npm run collect                    # 采样产品，输出本子包 ignored evidence/live
-npm run status                     # 只读状态与增量影响报告，默认比较 v4
+npm run status                     # 只读状态与增量影响报告，本地有 v4 才能比较
 npm run status -- --baseline <id>   # 指定已有历史版本作比较
 npm run check:current               # 文档、输入、证据与范围隔离检查
 npm run check:files -- --details    # 逐文件核对提交边界，不等于来源已更新
@@ -75,9 +90,9 @@ npm run execution:export -- --source current --group <group-id> # 显式恢复�
 
 `evidence/snapshots/` 和 `evidence/current.json` 仅保留在本机，由 Git 忽略。提交规划只决定收录范围，不要求把本地文件打包或压缩；存储格式与 Git 收录范围分开管理。下面记录已有实现，不代表必须采用压缩格式。
 
-按后续解包要求，2026-10-29 已将本机 7 个版本恢复为 `evidence/snapshots/<id>/snapshot.json`，日常读取直接使用普通 JSON。旧压缩表示移至 ignored `.cache/history-unpack-2026-10-29/packed-originals/`，不再参与读取；原文摘要与历史网页内容保持一致。
+按后续解包要求，2026-10-29 当时曾将 7 个版本恢复为 `evidence/snapshots/<id>/snapshot.json`，日常读取直接使用普通 JSON。旧压缩表示移至 ignored `.cache/history-unpack-2026-10-29/packed-originals/`，不再参与读取；原文摘要与历史网页内容保持一致。
 
-新检出不会携带这些本地资料。历史阅读，以及目前依赖历史基线的来源追溯和完整校验，需要另行补回该目录及指针；此次没有改造读取流程来消除这些本地依赖。
+新检出不携带完整历史。当前图谱用随仓库交付的逐项记录验证来源。浏览旧快照、跨历史版本比较及复验 v6 全文审阅仍需对应的私有历史。存在损坏的存储、悬空链接或无对应快照的指针时仍会报告错误。
 
 此前的压缩实现使用 `evidence/snapshots/<id>/snapshot.store.json` 清单与 `objects/*.json.gz` 共享块，曾将占用从 76,619,313 B 降至 6,567,659 B。它只按 JSON 顶层属性边界切原 UTF-8 字节，不重新序列化；空白、键顺序、来源和已有 integrity 均能逐字节还原。清单绑定每块及整份原文的长度与 SHA-256，块地址按解压后的字节计算。
 
