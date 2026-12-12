@@ -4,10 +4,10 @@ diagramId: 08-failure-and-receipts
 topic: "08"
 title: 证据提交的失败与回执
 viewType: recovery
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/coordination/AgentRunCoordinator.ts
@@ -37,7 +37,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:8ae360a6e309057f61df9c8b66e2fc4e1702ee2df44fe0386fd5bf1ec926634e
+sourceFingerprint: sha256:bb8d4db188d32a208f52972b45823d327fd7c9704c9b631620471b00427a424e
 testEvidence: anchored
 externalContracts:
   - Core 仅以公开包合同或宿主注入端口出现；此页不复制、审阅或验收 Core 内部实现。
@@ -46,6 +46,8 @@ generatedBy: mixed
 ---
 
 # 证据、提交与回执：在哪里停止
+
+先看写入口有没有被调用，再看候选编号是否已经返回。准备阶段失败、写入结果未知、已创建但未就绪需要三种不同的处理，只有缺少确认时才需要进一步核查去向。
 
 [完整知识生产纵切](../13-end-to-end/knowledge-production.md) · [Core去向与返回状态](overview.md)
 

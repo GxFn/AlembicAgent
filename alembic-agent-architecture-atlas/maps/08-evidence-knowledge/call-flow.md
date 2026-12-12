@@ -4,10 +4,10 @@ diagramId: 08-evidence-knowledge-calls
 topic: "08"
 title: 证据与知识提交 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evidence/EvidenceCapture.ts
@@ -34,7 +34,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:b77c3ede976b64458f24484107feb6e6bc245467b14f674e45c87f71ecb81719
+sourceFingerprint: sha256:2b01b9fa1fe8f72e6db10ab2e1d5657279173f88c7cb90503b71c1bf431c188f
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -44,17 +44,17 @@ generatedBy: mixed
 
 # 证据与知识提交 · 真实调用
 
-循环观察器把成功或可用 partial 的证据工具结果规范化后追加 JSONL 台账，回显 E-x 标注。knowledge.submit 从 evidenceRefs 机械展开来源并复查 freshness，完成有界源码/authoring 检查后调用宿主注入的 Core createOrStage；已确认创建之后的只读/会话失败只能降级，不抹掉持久化身份。
+按采集、作者提交、回读三个时刻对照同一个引用编号，特别留意原文摘要只在所属运行时内共享。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。断言已定位，实际执行见页面证据；具体输入、替身与断言分开说明，历史通过记录不自动证明当前源码。
 
-## 调用接缝 1
+## 交接 · observations · evidenceCapture、EvidenceCapture · captureEvidenceFromEnvelope
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · observations · evidenceCapture、EvidenceCapture · captureEvidenceFromEnvelope
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["observations.ts · evidenceCapture"]
   n1["EvidenceCapture.ts · captureEvidenceFromEnvelope"]
@@ -86,11 +86,11 @@ flowchart TB
 | E-T08-C1-03 | `src/tools/runtime/handlers/knowledge/submission.ts#handleSubmit` → `src/tools/runtime/handlers/knowledge/authoring.ts#prepareSubmission` | `test/recipe-production-profile-adapter.test.ts#case:checks%20cancellation%20after%20preparation%20yields%20and%20before%20starting%20the%20Core%20write`；用例专门覆盖 prepare 的让出点取消后不能启动 Core 写入。 | 输入 fast-fail 后 await 准备；prepare 返回 rejected 时不进入 gateway，await 后再次紧邻写口检查取消。 |
 | E-T08-C1-04 | `src/tools/runtime/handlers/knowledge/authoring.ts#prepareSubmission` → `src/tools/runtime/handlers/submitEvidenceExpansion.ts#expandEvidenceRefsForSubmit` | `test/knowledge-submit-stop-loss.test.ts#case:expansion%20%E5%A4%B1%E8%B4%A5%EF%BC%88evidenceRefs%20%E6%97%A0%E6%B3%95%E8%A7%A3%E6%9E%90%EF%BC%89%E5%90%8C%E6%A0%B7%E8%AE%A1%E5%85%A5%20streak%2Ftotal%20%E5%B9%B6%E5%9C%A8%E7%AC%AC%203%20%E6%AC%A1%E9%99%84%20STOP`；证据展开失败累计会话拒绝次数，第三次携带 STOP；不把拒绝循环当有效提交。 | 从 ledger 解析 refs，机械生成来源并做文件 freshness；有台账但零 refs 则 EVIDENCE_REFS_REQUIRED。 |
 
-## 调用接缝 2
+## 交接 · submitEvidenceExpansion · expandEvidenceRefsForSubmit、EvidenceLedgerStore · checkFreshness
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · submitEvidenceExpansion · expandEvidenceRefsForSubmit、EvidenceLedgerStore · checkFreshness
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["submitEvidenceExpansion.ts · expandEvidenceRefsForSubmit"]
   n1["EvidenceLedgerStore.ts · checkFreshness"]

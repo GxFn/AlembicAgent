@@ -4,10 +4,10 @@ diagramId: 08-evidence-knowledge-imports
 topic: "08"
 title: 证据与知识提交 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evidence/EvidenceCapture.ts
@@ -25,7 +25,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:7b128c484deac8d0d4efa7533a92c478cb42694a6ece1dd46f217e36c14a3588
+sourceFingerprint: sha256:d6367c102b0856aa244fc264f434e5eec4abe0ba870c3426d7cf08a903801b6a
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -35,15 +35,15 @@ generatedBy: AST
 
 # 证据与知识提交 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md)
+先看谁引用采集与台账，再看提交端如何依赖来源核验。静态依赖无法说明某条引用在本次运行中存在。
 
 选取本专题入口的最多8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · EvidenceCapture、evidence
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · EvidenceCapture、evidence
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["EvidenceCapture.ts"]
   n1["evidence.ts"]
@@ -77,11 +77,11 @@ flowchart TB
 | E-T08-D1-03 | `src/agent/runtime/toolPipeline/observations.ts` → `src/agent/evidence/EvidenceCapture.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../../evidence/EvidenceCapture.js；第 8 行，kind=import，typeOnly=false。只证明结构关系。 |
 | E-T08-D1-04 | `src/tools/runtime/handlers/knowledge/authoring.ts` → `src/tools/runtime/handlers/recipeProductionAdapter.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../recipeProductionAdapter.js；第 13 行，kind=import，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · authoring、submitEvidenceExpansion
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · authoring、submitEvidenceExpansion
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["authoring.ts"]
   n1["submitEvidenceExpansion.ts"]

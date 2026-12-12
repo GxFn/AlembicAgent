@@ -4,10 +4,10 @@ diagramId: 08-evidence-knowledge-overview
 topic: "08"
 title: 证据与知识提交 · 职责
 viewType: architecture
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evidence/EvidenceCapture.ts
@@ -33,7 +33,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:5328d450f864b3d547551e3114ee590514433d4ebd5ac5601ddce944148841de
+sourceFingerprint: sha256:60d373c47b0f1cc3ad86eb42c1e346aea52a8e101ae0bbdd9dc78a35e38e66f8
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -43,40 +43,42 @@ generatedBy: mixed
 
 # 08 · 证据与知识提交
 
-> 工具原文如何变成可引用证据，再经接地和 Core 写口成为候选？
+> 模型引用了一段代码，怎样才能据此创建知识？
 
-循环观察器把成功或可用 partial 的证据工具结果规范化后追加 JSONL 台账，回显 E-x 标注。knowledge.submit 从 evidenceRefs 机械展开来源并复查 freshness，完成有界源码/authoring 检查后调用宿主注入的 Core createOrStage；已确认创建之后的只读/会话失败只能降级，不抹掉持久化身份。
+读取和搜索产生观察。采集器保存符合条件的片段，台账分配引用编号。提交时系统按编号取回来源，核对内容与范围后才把候选交给写入端口。
 
-[真实调用](call-flow.md) · [直接依赖](file-dependency.md) · [阅读规范](../00-diagram-standard.md)
+有编号只能说明能找到一条观察。是否能逐字引用，还取决于片段的完整性与文件版本。创建回执确认候选身份，就绪检查则回答后续能否使用。
 
-## 职责与主要接缝
+[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+
+## 采集和引用是两次操作
 
 ```mermaid
-flowchart TB
-  accTitle: 职责与主要接缝
-  accDescr: 本图按文件聚合已核对的委托关系，不代表部署拓扑或完整调用顺序。
-  n0["observations.ts"]
-  n1["EvidenceCapture.ts"]
-  n2["EvidenceLedgerStore.ts"]
-  n3["submission.ts"]
-  n4["authoring.ts"]
-  n5["submitEvidenceExpansion.ts"]
-  n0 -->|"E-T08-A-01 采集可引用证据"| n1
-  n1 -->|"E-T08-A-02 持久化每条证据"| n2
-  n3 -->|"E-T08-A-03 执行提交前门禁"| n4
-  n4 -->|"E-T08-A-04 由真实 refs 派生来源"| n5
+flowchart LR
+  accTitle: 模型引用了一段代码，怎样才能据此创建知识？
+  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+  n0["工具观察"]
+  n1["提取证据"]
+  n2["追加台账"]
+  n3["知识提交"]
+  n4["准备候选"]
+  n5["展开引用"]
+  n0 -->|"E-T08-A-01 采集工具结果"| n1
+  n1 -->|"E-T08-A-02 保存观察"| n2
+  n3 -->|"E-T08-A-03 检查提交"| n4
+  n4 -->|"E-T08-A-04 还原来源"| n5
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 职责 | 对应实现或端口 |
 | --- | --- |
-| observations.ts | `src/agent/runtime/toolPipeline/observations.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| EvidenceCapture.ts | `src/agent/evidence/EvidenceCapture.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| EvidenceLedgerStore.ts | `src/agent/evidence/EvidenceLedgerStore.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| submission.ts | `src/tools/runtime/handlers/knowledge/submission.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| authoring.ts | `src/tools/runtime/handlers/knowledge/authoring.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| submitEvidenceExpansion.ts | `src/tools/runtime/handlers/submitEvidenceExpansion.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
+| 工具观察 | `src/agent/runtime/toolPipeline/observations.ts#evidenceCapture` |
+| 提取证据 | `src/agent/evidence/EvidenceCapture.ts#captureEvidenceFromEnvelope` |
+| 追加台账 | `src/agent/evidence/EvidenceLedgerStore.ts#EvidenceLedgerStore.append` |
+| 知识提交 | `src/tools/runtime/handlers/knowledge/submission.ts#handleSubmit` |
+| 准备候选 | `src/tools/runtime/handlers/knowledge/authoring.ts#prepareSubmission` |
+| 展开引用 | `src/tools/runtime/handlers/submitEvidenceExpansion.ts#expandEvidenceRefsForSubmit` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -84,6 +86,20 @@ flowchart TB
 | E-T08-A-02 | `src/agent/evidence/EvidenceCapture.ts#captureEvidenceFromEnvelope` → `src/agent/evidence/EvidenceLedgerStore.ts#EvidenceLedgerStore.append` | `test/evidence-capture-search-incomplete.test.ts#case:ledgers%20every%20observed%20match%20of%20a%20partial%20multi-pattern%20search%20verbatim%2C%20grouped%20by%20file`；断言 partial search 的全部观察命中逐字分组入账且 range undefined；同文件另有 timeout/aborted 零入账参数化用例。 | 仅证据工具且 readToolObservation 可用时写入；code.search 依文件分组不伪造连续 range；secret-bearing 草稿去掉 range。 |
 | E-T08-A-03 | `src/tools/runtime/handlers/knowledge/submission.ts#handleSubmit` → `src/tools/runtime/handlers/knowledge/authoring.ts#prepareSubmission` | `test/recipe-production-profile-adapter.test.ts#case:checks%20cancellation%20after%20preparation%20yields%20and%20before%20starting%20the%20Core%20write`；用例专门覆盖 prepare 的让出点取消后不能启动 Core 写入。 | 输入 fast-fail 后 await 准备；prepare 返回 rejected 时不进入 gateway，await 后再次紧邻写口检查取消。 |
 | E-T08-A-04 | `src/tools/runtime/handlers/knowledge/authoring.ts#prepareSubmission` → `src/tools/runtime/handlers/submitEvidenceExpansion.ts#expandEvidenceRefsForSubmit` | `test/knowledge-submit-stop-loss.test.ts#case:expansion%20%E5%A4%B1%E8%B4%A5%EF%BC%88evidenceRefs%20%E6%97%A0%E6%B3%95%E8%A7%A3%E6%9E%90%EF%BC%89%E5%90%8C%E6%A0%B7%E8%AE%A1%E5%85%A5%20streak%2Ftotal%20%E5%B9%B6%E5%9C%A8%E7%AC%AC%203%20%E6%AC%A1%E9%99%84%20STOP`；证据展开失败累计会话拒绝次数，第三次携带 STOP；不把拒绝循环当有效提交。 | 从 ledger 解析 refs，机械生成来源并做文件 freshness；有台账但零 refs 则 EVIDENCE_REFS_REQUIRED。 |
+
+## 情境对照 · 已经有引用编号，为何还不能提交？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 无法核实来源 | 准备阶段停止 | 证据检查未通过，不能进入创建调用。 | [E-KSTOP-01](failure-and-receipts.md#evidence-E-KSTOP-01) |
+| 来源和参数通过 | 委托写入 | 还需检查取消，最终身份以创建回执为准。 | [E-KSTOP-02](failure-and-receipts.md#evidence-E-KSTOP-02) |
+
+## 情境对照 · 候选创建了，是否已经可用？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 写入已确认 | 有候选身份 | 保存创建编号与状态，继续读取就绪信息。 | [E-KSTOP-03](failure-and-receipts.md#evidence-E-KSTOP-03) |
+| 就绪检查失败 | 保留已创建身份 | 记录后续检查失败，不能为了补齐详情重新创建。 | [E-KSTOP-04](failure-and-receipts.md#evidence-E-KSTOP-04) |
 
 ## 输入、输出与副作用
 
@@ -154,3 +170,7 @@ flowchart TB
 `knowledge.prime` 只认可 `knowledgeRead`：仅注入 `knowledgeRepo` 时该动作不可用，handler 也拒绝且不会读取 repo。两个读取口都缺席时仍可走 `searchEngine` 的 search-only 降级；它与 repo-only 拒绝不同。`knowledge.detail` 仍在显式读取口缺席时回落到 repo，不把 prime 的收窄推广到全部知识动作。
 
 源码：`src/tools/runtime/handlers/knowledge/queries.ts#handlePrime`、`src/tools/runtime/handlers/knowledge/queries.ts#handleDetail`。`test/tool-runtime-legacy-host-compat.test.ts#case:refuses%20prime%20on%20a%20knowledgeRepo-only%20host%20without%20reading%20the%20repository`断言 repo-only 被拒且无读取；`test/tool-runtime-legacy-host-compat.test.ts#case:does%20not%20advertise%20prime%20on%20a%20knowledgeRepo-only%20host%20while%20detail%20keeps%20its%20fallback`断言动作可见性差别；`test/tool-runtime-legacy-host-compat.test.ts#case:keeps%20the%20search-only%20fallback%20on%20its%20own%20diagnostic%20without%20a%20knowledgeRepo%20log`定位 search-only 诊断。断言已定位，实际执行见页面证据。
+
+## 接着读
+
+[计划、扫描与翻译都返回文本，调用方应该取什么？](../09-domain-runs/overview.md)
