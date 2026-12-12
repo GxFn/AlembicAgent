@@ -4,10 +4,10 @@ diagramId: 10-strict-production-calls
 topic: "10"
 title: 严格生产与评审 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evaluation/DurableSemanticReviewRuntime.ts
@@ -35,7 +35,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:596df8a64bac63be4f9d82c78ff2be25a168a5bead7ec57ec651128e5c7ac588
+sourceFingerprint: sha256:8619ff1ac6b5de753e427b59486178e6a26728c182c860d4edaf777c23027c2c
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -45,7 +45,7 @@ generatedBy: mixed
 
 # 严格生产与评审 · 真实调用
 
-Strict stages 复用 PipelineStrategy，但 Analyst/Producer 均没有工具权限。宿主端口提供 epoch、事实执行权威与审查；Agent 校验 append-only transition、封存 schedule、绑定 producer 因果 lineage，并把独立 reviewer 输出限制为可验证结构。DurableSemanticReviewRuntime 另以真实 ledger read facet、provider load receipt、见证 authority 和 Core V5 gateway 形成可重验 attestation；这不自动证明现有严格模型提案与宿主封印已接通。
+先界定谁可以改变探索日程，再追踪修复、复评与独立评审如何绑定到对应的证据版本。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md)
 
@@ -53,11 +53,11 @@ Strict stages 复用 PipelineStrategy，但 Analyst/Producer 均没有工具权�
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。断言已定位，实际执行见页面证据；具体输入、替身与断言分开说明，历史通过记录不自动证明当前源码。
 
-## 调用接缝 1
+## 交接 · production/StrictProductionStages · buildStrictProductionPipelineStagesV1、StrictProductionPrompts · buildStrictAnalystPrompt
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · production/StrictProductionStages · buildStrictProductionPipelineStagesV1、StrictProductionPrompts · buildStrictAnalystPrompt
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["production/StrictProductionStages.ts · buildStrictProductionPipelineStagesV1"]
   n1["StrictProductionPrompts.ts · buildStrictAnalystPrompt"]
@@ -89,11 +89,11 @@ flowchart TB
 | E-T10-C1-03 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/strict/analysisLoop.ts#validateStrictAnalysisEpochTransitionV1` | `test/strict-iterative-analysis.test.ts#case:fails%20closed%20when%20a%20retry%20does%20not%20advance%20the%20append-only%20epoch%20state`；该用例把不前进的 retry 导向失败关闭；另有 epoch/obligation cap 与 shadow obligation 用例。 | 宿主返回后读取 after；从真实 before/after 差集授权新增 obligation，再校验 typed outcome、epoch 上界、append-only 与 terminal 集守恒。 |
 | E-T10-C1-04 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/strict/analysisLoop.ts#StrictAnalysisExpansionPortV1.seal` | `test/strict-iterative-analysis.test.ts#case:checks%20an%20expected%20schedule%20hash%20before%20committing%20seal%20and%20caches%20the%20sealed%20schedule`；错误 hash 抛 STRICT_ANALYSIS_FIXPOINT_SCHEDULE_MISMATCH 且 finalSchedule 仍 null；正确封存后复用同一结果。 | 只有完整 transition 验过且 action=pass 时才用 finalExpandedScheduleHash 调用 seal；失败不能提前封口。 |
 
-## 调用接缝 2
+## 交接 · expressions · createStrictProducerExpressionSetV1、lineage · createCausalRepairNodeV1
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · expressions · createStrictProducerExpressionSetV1、lineage · createCausalRepairNodeV1
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["expressions.ts · createStrictProducerExpressionSetV1"]
   n1["lineage.ts · createCausalRepairNodeV1"]

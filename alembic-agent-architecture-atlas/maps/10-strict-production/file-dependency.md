@@ -4,10 +4,10 @@ diagramId: 10-strict-production-imports
 topic: "10"
 title: 严格生产与评审 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evaluation/DurableSemanticReviewRuntime.ts
@@ -25,7 +25,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:85ab67062722b8e3e84a03311d92546b955f2984bf071c3dd342f79dc7e72dd5
+sourceFingerprint: sha256:67383dce866500e3dea84bac96726dfed7176167de242ec20d6fd14c9efcf6af
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -35,15 +35,15 @@ generatedBy: AST
 
 # 严格生产与评审 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md)
+从阶段构造与验证端口向下区分本仓调度和 Core 裁决。接口声明只说明调用条件。
 
 选取本专题入口的最多8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · DurableSemanticReviewRuntime、ProductionEvidenceLedgerAuthority
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · DurableSemanticReviewRuntime、ProductionEvidenceLedgerAuthority
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["DurableSemanticReviewRuntime.ts"]
   n1["ProductionEvidenceLedgerAuthority.ts"]
@@ -77,11 +77,11 @@ flowchart TB
 | E-T10-D1-03 | `src/agent/production/StrictProductionPipeline.ts` → `src/agent/production/strict/analysisLoop.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./strict/analysisLoop.js；第 2 行，kind=re-export，typeOnly=false。只证明结构关系。 |
 | E-T10-D1-04 | `src/agent/production/StrictProductionPipeline.ts` → `src/agent/production/strict/analyst.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./strict/analyst.js；第 19 行，kind=re-export，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · StrictProductionPipeline、expressions
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · StrictProductionPipeline、expressions
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["StrictProductionPipeline.ts"]
   n1["expressions.ts"]

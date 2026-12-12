@@ -4,10 +4,10 @@ diagramId: 10-authority-boundaries
 topic: "10"
 title: Strict 权威与停止边界
 viewType: recovery
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evaluation/IndependentValueReviewer.ts
@@ -26,7 +26,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:02f9169e3b9403970711fe7d3bdf4312afd7d8f218382c776eb524fa9a9acde3
+sourceFingerprint: sha256:2aef5a8a56cfb371975c11e2ece9e0034e3b4ac6a4a8ae2665ce3ea5bf46551d
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -35,6 +35,8 @@ generatedBy: mixed
 ---
 
 # 严格生产：权威在哪里停止
+
+从模型提出一条新发现开始读。分析门需要证明这次状态变化得到授权，生产端需要绑定真实来源，评审返回还要按合同校验。每一层只接受上一层确认过的事实。
 
 [职责与已知缺口](overview.md) · [真实调用](call-flow.md)
 

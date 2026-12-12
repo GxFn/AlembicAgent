@@ -4,10 +4,10 @@ diagramId: 10-strict-production-overview
 topic: "10"
 title: 严格生产与评审 · 职责
 viewType: architecture
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/evaluation/DurableSemanticReviewRuntime.ts
@@ -33,7 +33,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:881f1b83af52fc2176c05720314e4ccd21af2e3d0f915e812285f879693c56d7
+sourceFingerprint: sha256:b28b1f63033c350bbf4b2a2e25232d47151d8aa111e2fbf36892a4cd1c96ad13
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -43,38 +43,42 @@ generatedBy: mixed
 
 # 10 · 严格生产与评审
 
-> 严格 Analyst/Producer 的约束链怎样形成可验证回执，哪些环节仍未形成真实生产闭环？
+> 模型给出高分，为什么严格生产仍会停下？
 
-Strict stages 复用 PipelineStrategy，但 Analyst/Producer 均没有工具权限。宿主端口提供 epoch、事实执行权威与审查；Agent 校验 append-only transition、封存 schedule、绑定 producer 因果 lineage，并把独立 reviewer 输出限制为可验证结构。DurableSemanticReviewRuntime 另以真实 ledger read facet、provider load receipt、见证 authority 和 Core V5 gateway 形成可重验 attestation；这不自动证明现有严格模型提案与宿主封印已接通。
+分析阶段提出发现，宿主验证端口提供可核对的结果。Agent 记录验证前后的状态，核实新增探索是否获准，再按返回决定继续、修复或封存。
 
-[真实调用](call-flow.md) · [直接依赖](file-dependency.md) · [阅读规范](../00-diagram-standard.md)
+评分不能代替证据来源、阶段身份和有效裁决。严格流程需要宿主显式提供端口。验证失败或信号中断时不能凭一段通过文案继续生产。
 
-公开入口当前分工：`src/evaluation.ts` 只导出独立 reviewer 与 frozen evidence projection；`src/production.ts` 保留 durable review factory/error 与相关类型。重复出口撤回不代表 durable 能力删除。`test/contract-surface.test.ts#case:withdraws%20FanOutStrategy%20from%20%60.%60%20and%20%60.%2Fagent%60%20and%20the%20durable%20runtime%20from%20%60.%2Fevaluation%60`定位名集与保留入口；断言已定位，实际执行见页面证据。
+[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
 
-## 职责与主要接缝（G1局部）
+## 分析门如何核对前后状态
 
 ```mermaid
-flowchart TB
-  accTitle: 职责与主要接缝（G1局部）
-  accDescr: 本图按文件聚合已核对的委托关系，不代表部署拓扑或完整调用顺序。
-  n0["production/StrictProductionStages.ts"]
-  n1["StrictProductionPrompts.ts"]
-  n2["宿主端口 · validateAnalystResult"]
-  n3["analysisLoop.ts"]
-  n0 -->|"E-T10-A-01 渲染 Analyst 提案合同"| n1
-  n0 -->|"E-T10-A-02 交给宿主核验 Analyst"| n2
-  n0 -->|"E-T10-A-03 验证 G1 typed transition"| n3
-  n0 -->|"E-T10-A-04 通过后封存真实 schedule"| n3
+flowchart LR
+  accTitle: 模型给出高分，为什么严格生产仍会停下？
+  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+  n0["阶段装配"]
+  n1["分析提示"]
+  n2["分析门"]
+  n3["宿主验证"]
+  n4["核对状态变化"]
+  n5["封存探索日程"]
+  n0 -->|"E-T10-A-01 准备分析"| n1
+  n2 -->|"E-T10-A-02 提交分析结果"| n3
+  n2 -->|"E-T10-A-03 验证前后状态"| n4
+  n2 -->|"E-T10-A-04 确认允许的范围"| n5
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 职责 | 对应实现或端口 |
 | --- | --- |
-| production/StrictProductionStages.ts | `src/agent/production/StrictProductionStages.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| StrictProductionPrompts.ts | `src/agent/production/StrictProductionPrompts.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| 宿主端口 · validateAnalystResult | `src/agent/production/StrictProductionStages.ts#StrictProductionRuntimePortV1.validateAnalystResult`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| analysisLoop.ts | `src/agent/production/strict/analysisLoop.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
+| 阶段装配 | `src/agent/production/StrictProductionStages.ts#buildStrictProductionPipelineStagesV1` |
+| 分析提示 | `src/agent/production/StrictProductionPrompts.ts#buildStrictAnalystPrompt` |
+| 分析门 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` |
+| 宿主验证 | `src/agent/production/StrictProductionStages.ts#StrictProductionRuntimePortV1.validateAnalystResult` |
+| 核对状态变化 | `src/agent/production/strict/analysisLoop.ts#validateStrictAnalysisEpochTransitionV1` |
+| 封存探索日程 | `src/agent/production/strict/analysisLoop.ts#StrictAnalysisExpansionPortV1.seal` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -82,6 +86,13 @@ flowchart TB
 | E-T10-A-02 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/StrictProductionStages.ts#StrictProductionRuntimePortV1.validateAnalystResult` | `test/strict-production-stages-port-signal.test.ts#case:forwards%20the%20G1%20strategy%20abortSignal%20to%20validateAnalystResult%20as%20options.signal`；断言端口调用有 3 个参数、options.signal 与原 signal 相同。 | 实际 await 注入端口，并把 observed epoch 和可选 signal 传入；事实查询执行/审查的外部实现不在此函数。 |
 | E-T10-A-03 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/strict/analysisLoop.ts#validateStrictAnalysisEpochTransitionV1` | `test/strict-iterative-analysis.test.ts#case:fails%20closed%20when%20a%20retry%20does%20not%20advance%20the%20append-only%20epoch%20state`；该用例把不前进的 retry 导向失败关闭；另有 epoch/obligation cap 与 shadow obligation 用例。 | 宿主返回后读取 after；从真实 before/after 差集授权新增 obligation，再校验 typed outcome、epoch 上界、append-only 与 terminal 集守恒。 |
 | E-T10-A-04 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/strict/analysisLoop.ts#StrictAnalysisExpansionPortV1.seal` | `test/strict-iterative-analysis.test.ts#case:checks%20an%20expected%20schedule%20hash%20before%20committing%20seal%20and%20caches%20the%20sealed%20schedule`；错误 hash 抛 STRICT_ANALYSIS_FIXPOINT_SCHEDULE_MISMATCH 且 finalSchedule 仍 null；正确封存后复用同一结果。 | 只有完整 transition 验过且 action=pass 时才用 finalExpandedScheduleHash 调用 seal；失败不能提前封口。 |
+
+## 情境对照 · 分析阶段可以自行扩大范围吗？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 只有模型建议 | 仍需验证 | 宿主核验分析结论，建议本身不授予新增探索权限。 | [E-T10-C1-02](call-flow.md#evidence-E-T10-C1-02) |
+| 有合法的状态变化 | 按获准范围推进 | 核对前后状态差异，通过后才能封存相应日程。 | [E-T10-C1-04](call-flow.md#evidence-E-T10-C1-04) |
 
 ## 输入、输出与副作用
 
@@ -139,3 +150,7 @@ flowchart TB
 `src/agent/production/strict/expressions.ts#normalizeStrictProducerProposals` 继续按固定 `en` locale 排 expressionId；本次只有迁移说明变化，没有改成码元排序。ASCII 的历史顺序兼容不能外推到非 ASCII、旧默认 zh 区域：原模型输出重派生顺序可不同，已存表达式完整性仍按其存储顺序重算。`test/strict-canonical-locale.test.ts#case:orders%20non-ASCII%20expression%20ids%20by%20en%20collation%2C%20not%20the%20historical%20zh-CN%20default`定位该差别；断言已定位，实际执行见页面证据。
 
 production ledger 的默认 redacted-evidence 现在固定来源感知 T3；verbatim-witness 继续拒绝注入任何 redactor，并先经过见证 gate 再写入。Strict/durable 消费方必须按真实 authority/contentProfile 绑定，不能用默认台账或“同来源”替代逐字见证。详见 [三条内容通道](../11-observability/source-policy-and-channels.md#scenario-source-policy)。
+
+## 接着读
+
+[工具已经执行，为什么日志里的内容不同？](../11-observability/overview.md)
