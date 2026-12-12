@@ -4,10 +4,10 @@ diagramId: 12-build-contracts-calls
 topic: "12"
 title: 构建、边界与发布 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - scripts/build-agent.mjs
@@ -25,6 +25,7 @@ testPaths:
   - test/contract-surface.test.ts
   - test/durable-semantic-review-runtime.test.ts
 contractPaths:
+  - .github/workflows/ci.yml
   - config/agent-public-api-boundary.json
   - config/agent-public-api-signatures.json
   - package.json
@@ -32,7 +33,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:d6fef044a7f5b4dc7bd0c7860796565284c5507ccdab8dd51cfaa7ae133cdf52
+sourceFingerprint: sha256:7850f5c4627651a21528db8394951c39697c1ab1f4f490e07b6466f0d373c7b9
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -42,17 +43,17 @@ generatedBy: mixed
 
 # 构建、边界与发布 · 真实调用
 
-包是 Node>=22 的 ESM，15 个精确公开 exports；开发 Core 依赖保持 file:../AlembicCore。构建先清 dist 再 tsc。公开路径、运行时名字/种类签名、消费 TypeScript 与严格连接 probe 分层验证。发布根 prepack 拒绝本地 file:../ 依赖，staging 生成带来源信息的 registry 依赖包，不直接发布。
+从清理、编译到暂存清单，再看公开出口如何验证。评估脚本是各自独立的入口。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。测试表记录已定位的精确声明和断言边界；实际执行、展开后的参数化用例身份及当前输入一致性见页面证据。
 
-## 调用接缝 1
+## 交接 · build-agent · result、外部端口 · node:child_process
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · build-agent · result、外部端口 · node:child_process
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["build-agent.mjs · result"]
   n1["外部端口 · node:child_process"]
@@ -88,11 +89,11 @@ flowchart TB
 | E-T12-C1-03 | `scripts/lint-agent-public-api-boundary.mjs#validatePublicContractMatrix` → `scripts/lint-agent-public-api-boundary.mjs#compareSets` | `test/contract-surface.test.ts#case:classifies%20the%20new%20facades%20as%20stable%20with%20exact%20runtime%20signatures`；关联测试检查 strict facade 在 stable 分类和签名表中；不直接执行 lint helper，因此此边的运行结果未在本轮验证。 | 验证 matrix 每项必需字段/Host owns 边界后，实际 compareSets 将矩阵 exports 与 package exports 对齐。 |
 | E-T12-C1-04 | `scripts/smoke-agent-public-signatures.mjs#compareEntries` → `scripts/smoke-agent-public-signatures.mjs#fail` | `test/contract-surface.test.ts#case:keeps%20the%20context%2Fmemory%2Fprompts%20runtime%20names%2C%20kinds%20and%20hashes%20equal%20to%20the%20frozen%20snapshot`；关联测试重复检查 names/kinds/hash；该契约不比较函数参数、返回类型或业务语义 ABI。 | 比较动态 import 结果中的缺失/新增名字、runtime kind、count 与 hash，发现任一漂移就累计 failure 并令脚本失败。 |
 
-## 调用接缝 2
+## 交接 · fixtures/strict-public-connected-probe · runProbe、fixtures/strict-public-connected-probe · createRealExecutorFixture
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · fixtures/strict-public-connected-probe · runProbe、fixtures/strict-public-connected-probe · createRealExecutorFixture
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["fixtures/strict-public-connected-probe.mjs · runProbe"]
   n1["fixtures/strict-public-connected-probe.mjs · createRealExecutorFixture"]
@@ -125,3 +126,7 @@ flowchart TB
 当前fixture仍从evaluation取得createFrozenEvidenceProjection、IndependentValueReviewer与InvestigatedEmptyReviewer；createDurableSemanticReviewRuntime与DurableSemanticReviewRuntimeError明确从production导入。`src/evaluation.ts`与`src/production.ts`的再导出分工是当前静态事实；上方durable调用E边保持同一实现目标，仅更正消费入口。
 
 `test/contract-surface.test.ts#case:withdraws%20FanOutStrategy%20from%20%60.%60%20and%20%60.%2Fagent%60%20and%20the%20durable%20runtime%20from%20%60.%2Fevaluation%60`锁定公开入口撤回范围。公开函数路径迁移、运行时实现仍存、消费者测试通过是三个不同结论；实际执行见页面证据。
+
+## 当前工具链
+
+产品包在 `package.json` 声明 Node.js >= 26.13.1。仓库工作流选择 Node 26，先构建相邻 Core，再检查 Agent 和包入口。Atlas 是独立文档包，不能用它的最低引擎版本决定产品兼容性。
