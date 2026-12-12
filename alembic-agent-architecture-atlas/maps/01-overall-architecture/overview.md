@@ -4,10 +4,10 @@ diagramId: 01-overall-architecture-overview
 topic: "01"
 title: 总体边界与公开入口 · 职责
 viewType: architecture
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/AgentInterfaceContract.ts
@@ -36,7 +36,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:b50f2bd1e32b6b0482c74cbe459e595957e08fb728ea9caa16ae10061b0bb619
+sourceFingerprint: sha256:f181d94ea08566e2bb70e51ed834d515c65f43fcc2e401497ab35af5e01ac659
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -46,42 +46,46 @@ generatedBy: mixed
 
 # 01 · 总体边界与公开入口
 
-> Agent、Core、宿主和Plugin各自拥有什么；公开包出口如何接到真实运行？
+> 谁负责让一次请求真正跑起来？
 
-包提供内部API-AI运行时与工具编排，不是CLI/daemon或Codex host-agent交付壳。15个显式exports提供facade与子路径；Agent持有模型调用、策略、预算、工具运行逻辑，Core通过公开包端口提供确定性知识/计划等能力，宿主注入provider、服务、资源位置与真实沙箱。静态manifest只是边界说明，不等于某能力已经执行。
+假设你在编辑器里选中一个文件，问模型它做什么。宿主提供项目目录、模型和可执行的工具路由。Agent 负责决定这一轮能看见哪些工具，记录发生过的调用。需要写入知识时，宿主接通 Core 的写入接口。
 
-[真实调用](call-flow.md) · [直接依赖](file-dependency.md) · [阅读规范](../00-diagram-standard.md)
+只列出工具还不能执行。目录负责回答“有哪些能力”，路由负责把允许的请求交给对应处理器。如果只有目录，构造运行时就会失败，模型还没有收到消息。
 
-## 职责与主要接缝
+[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+
+## 运行时的四个交接点
 
 ```mermaid
-flowchart TB
-  accTitle: 职责与主要接缝
-  accDescr: 本图按文件聚合已核对的委托关系，不代表部署拓扑或完整调用顺序。
-  n0["AgentService.ts"]
-  n1["AgentRuntimeBuilder.ts"]
-  n2["AgentRuntime.ts"]
-  n3["AiProvider.ts"]
-  n4["runtimeBridge.ts"]
-  n5["request.ts"]
-  n6["ToolRouterAdapter.ts"]
-  n0 -->|"E-T01-A-01 构建本仓Runtime"| n1
-  n2 -->|"E-T01-A-02 调用注入模型端口"| n3
-  n4 -->|"E-T01-A-03 跨工具执行端口"| n5
-  n6 -->|"E-T01-A-04 宿主分配上下文"| n6
+flowchart LR
+  accTitle: 谁负责让一次请求真正跑起来？
+  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+  n0["服务入口"]
+  n1["运行时装配"]
+  n2["执行循环"]
+  n3["模型端口"]
+  n4["工具请求"]
+  n5["路由契约"]
+  n6["路由适配器"]
+  n7["宿主上下文"]
+  n0 -->|"E-T01-A-01 创建实例"| n1
+  n2 -->|"E-T01-A-02 发送消息"| n3
+  n4 -->|"E-T01-A-03 发出请求"| n5
+  n6 -->|"E-T01-A-04 获取上下文"| n7
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 职责 | 对应实现或端口 |
 | --- | --- |
-| AgentService.ts | `src/agent/service/AgentService.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| AgentRuntimeBuilder.ts | `src/agent/service/AgentRuntimeBuilder.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| AgentRuntime.ts | `src/agent/runtime/AgentRuntime.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| AiProvider.ts | `src/ai/AiProvider.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| runtimeBridge.ts | `src/agent/runtime/toolPipeline/runtimeBridge.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| request.ts | `src/tools/kernel/request.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| ToolRouterAdapter.ts | `src/tools/runtime/adapter/ToolRouterAdapter.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
+| 服务入口 | `src/agent/service/AgentService.ts#AgentService.prepareRuntime` |
+| 运行时装配 | `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` |
+| 执行循环 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` |
+| 模型端口 | `src/ai/AiProvider.ts#AiProvider.chatWithTools` |
+| 工具请求 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall` |
+| 路由契约 | `src/tools/kernel/request.ts#ToolRouterContract.execute` |
+| 路由适配器 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` |
+| 宿主上下文 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolContextFactoryContract.create` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -89,6 +93,13 @@ flowchart TB
 | E-T01-A-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` → `src/ai/AiProvider.ts#AiProvider.chatWithTools` | `test/agent-lifecycle.test.ts#case:permits%20the%20first%20model%20call%20when%20the%20iteration%20budget%20is%20one`；harness使用真实Runtime+SingleStrategy，Builder为返回该runtime的替身，provider chat为vi.fn返回done；maxIterations=1，断言Service status=success、reply=done且provider只调用一次。断言已定位，实际执行见页面证据。 | 真正provider调用点传统一messages/tools/toolChoice/systemPrompt/temperature/maxTokens和abortSignal；Runtime不在此实现网络transport。 装配：aiProvider由Builder传入；测试为部分形状mock，不因此认定所有宿主都使用AiProvider类。 |
 | E-T01-A-03 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall` → `src/tools/kernel/request.ts#ToolRouterContract.execute` | `test/agent-lifecycle.test.ts#case:keeps%20confirmed%20tool%20receipts%20when%20cancellation%20interrupts%20a%20later%20model%20request`；第一次模型返回meta.tools调用，router spy返回observed:true成功信封；第二次模型挂起后runtime.abort，断言Service status=aborted仍保留meta回执/envelope.ok=true，router仅调用一次。真实Runtime/Single/Pipeline，Builder与Router为替身；不证明外部写入已回滚。断言已定位，实际执行见页面证据。 | buildRuntimeToolCallRequest把surface=runtime、allowedTools、scope、共享集合/记忆/证据端口投影为request；发起前检查abort后调用context.runtime.toolRouter.execute。 装配：合同执行端口；真实ToolRouterAdapter由Builder的toolRouter显式传入，或由Runtime从container.get("toolRouter")取得；toolRegistry只保留manifest查询，旧getRouter回退已删除。 |
 | E-T01-A-04 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolContextFactoryContract.create` | `test/mining-e2e-pipeline.test.ts#case:%E5%81%A5%E5%BA%B7%E6%A8%A1%E5%9D%97%EF%BC%9Aanalyze(%E7%9C%9F%E5%8F%B0%E8%B4%A6)%E2%86%92note_finding(ledger-id)%E2%86%92%E8%B4%A8%E9%87%8F%E9%97%A8%E2%86%92produce%E2%86%92submit%20%E5%85%A8%E9%93%BE%E4%BA%A7%E5%87%BA%201%20%E6%9D%A1%20rule`；源码断言：脚本化 provider + 临时 fixture 仓，真实 Service/Compiler/Builder/Coordinator/PipelineStrategy/Runtime/Adapter/Router/handler，内存 fake gateway。created 长度为1，evidenceRefs≥3，child outcome=completed，lifecycle=pending且ready=false；不证明真实 provider 或 Core durable 写入。断言已定位，实际执行见页面证据。 | 解析与availability准入通过后才contextFactory.create(request)；宿主在这里注入Core服务、projectRoot、sandbox等，Adapter随后合并request.runtime与abortSignal。 装配：DI动态调用，to定位到本仓interface；实际宿主实现未在本子任务核对。 |
+
+## 情境对照 · 只有工具目录，运行能开始吗？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 仅提供旧目录 | 构造时拒绝 | 缺少执行路由，模型还没收到请求。 | [E-FULLF-08](../02-service-orchestration/full-profile-review.md#evidence-E-FULLF-08) |
+| 显式注入路由 | 可以装配 | Builder 交接路由和能力，实际执行时仍要逐次准入。 | [E-FULLF-06](../02-service-orchestration/full-profile-review.md#evidence-E-FULLF-06) |
 
 ## 输入、输出与副作用
 
@@ -102,7 +113,7 @@ flowchart TB
 
 | 文件 | 阅读目的 |
 | --- | --- |
-| `package.json` | ESM/Node>=22、15exports、#alias、dev Core本地链接、验证/发布/eval脚本 |
+| `package.json` | ESM/Node>=26.13.1、15exports、#alias、dev Core本地链接、验证/发布/eval脚本 |
 | `src/index.ts` | 显式聚合/兼容出口；转出本层已有实现，未创建第二条运行链。 |
 | `src/agent/service/index.ts` | 显式聚合/兼容出口；转出本层已有实现，未创建第二条运行链。 |
 | `src/agent/runtime/AgentRuntimeBoundary.ts` | Agent/Core/Host 所有权与不支持路由 |
@@ -137,3 +148,7 @@ flowchart TB
 目录、执行器和运行状态分别有明确所有者：`RuntimeConfig.toolRegistry` 只提供 manifest 查询；`capabilityCatalog` 才提供模型 schema 与有效动作集；`toolRouter` 必须显式传入或在宿主容器注册。只有旧 `getRouter` 的目录不能构造 Runtime，错误会给迁移方式且不调用它。依据 `src/agent/runtime/AgentRuntime.ts#AgentRuntime.constructor`、`src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build`，断言见 `test/agent-runtime-tool-registry-port.test.ts#case:rejects%20a%20registry%20that%20only%20offers%20getRouter%20and%20never%20consults%20it`。
 
 `AgentState` 仍是公开类，Runtime 内部则持有私有 phase 并在结果中返回独立状态快照；不能把公开类的可订阅状态机画为Runtime必经节点。参见 `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` 与 `src/agent/runtime/AgentState.ts#AgentState`。`FanOutStrategy` 运行时类已退役，任务扇出仍由 Coordinator 的计划执行，领域能力没有因此删除。Durable review 继续从 production 门面提供，evaluation只聚合独立reviewer与冻结证据投影。
+
+## 接着读
+
+[同一个入口，为什么能跑对话和并行扫描？](../02-service-orchestration/overview.md)

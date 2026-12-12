@@ -4,10 +4,10 @@ diagramId: 01-core-consumption
 topic: "01"
 title: Agent 的 Core 消费边界
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/**/*.ts
@@ -38,7 +38,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:1a81113d6d6a21d404747512c7ef2ef6c7237efec03ad629c9f1b7c4ee199bd1
+sourceFingerprint: sha256:d5a6e7a6e18503761cad208595f4e24d36c76268803cb0dcb8990a927c5ec7be
 testEvidence: anchored
 externalContracts:
   - Core 仅以公开包合同或宿主注入端口出现；此页不复制、审阅或验收 Core 内部实现。
@@ -47,6 +47,8 @@ generatedBy: mixed
 ---
 
 # Agent 如何消费 Core
+
+要接入 Core，先看执行中真正用到的入口，再看仅供类型检查的引用。统计按导入关系计算，同一个文件可以引用多个端口。宿主如何提供这些依赖见[公开接口与装配](public-api-and-hosts.md)。
 
 本页只索引 Agent 源码中的外部包引用与接缝，不递归收集 Core 内部文件。已只读参考“Review AlembicCore architecture”的知识持久化/恢复/serving分层方法；这里的结论仍取自 Agent 的输入、调用与回执，不继承 Core 窗口的测试通过或治理结论。
 

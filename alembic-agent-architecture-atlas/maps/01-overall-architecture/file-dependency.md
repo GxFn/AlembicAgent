@@ -4,10 +4,10 @@ diagramId: 01-overall-architecture-imports
 topic: "01"
 title: 总体边界与公开入口 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/coordination/AgentRunCoordinator.ts
@@ -25,7 +25,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:9a355c459bf8ec3d23661622f98662cc95fde018bf9049b4d35d06960dd84f2e
+sourceFingerprint: sha256:6343db90c0f1beb85e0f554046f3c8d2222f04ae9ebec0f6d61f80e24e369de7
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -35,15 +35,15 @@ generatedBy: AST
 
 # 总体边界与公开入口 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md)
+从包根与服务入口向内跟踪。类型引用说明调用双方约定的形状，只有实际构造和调用才能证明端口被使用。
 
 选取本专题入口的最多8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · AgentRuntimeBoundary、AgentRuntimeResponsibility
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · AgentRuntimeBoundary、AgentRuntimeResponsibility
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["AgentRuntimeBoundary.ts"]
   n1["AgentRuntimeResponsibility.ts"]
@@ -75,11 +75,11 @@ flowchart TB
 | E-T01-D1-03 | `src/agent/runtime/AgentInterfaceContract.ts` → `src/tools/kernel/index.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 #tools/kernel/index.js；第 8 行，kind=import，typeOnly=false。只证明结构关系。 |
 | E-T01-D1-04 | `src/agent/service/index.ts` → `src/agent/coordination/AgentRunCoordinator.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../coordination/AgentRunCoordinator.js；第 1 行，kind=re-export，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · service/index、AgentProfileCompiler
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · service/index、AgentProfileCompiler
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["service/index.ts"]
   n1["AgentProfileCompiler.ts"]

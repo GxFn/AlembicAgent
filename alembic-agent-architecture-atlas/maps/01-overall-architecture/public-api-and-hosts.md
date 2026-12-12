@@ -4,10 +4,10 @@ diagramId: 01-public-api-and-hosts
 topic: "01"
 title: 公开入口与宿主接线
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/context/index.ts
@@ -38,6 +38,7 @@ sourcePaths:
   - src/tools/runtime/index.ts
   - src/tools/runtime/router.ts
 testPaths:
+  - test/runtime-terminal-safety.test.ts
   - test/agent-runtime-provider-contract-defect.test.ts
   - test/code-outline-port.test.ts
   - test/mining-e2e-pipeline.test.ts
@@ -50,7 +51,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:504e0dc4d80a6a1f16970c46958f92a9e3550e6807cfc94cfa0818440c8961ad
+sourceFingerprint: sha256:9166e9985b9dab2a7aeb7bdf1b9deb333eab609309226d8f52245b99e51d7310
 testEvidence: anchored
 externalContracts:
   - Core 仅以公开包合同或宿主注入端口出现；此页不复制、审阅或验收 Core 内部实现。
@@ -59,6 +60,8 @@ generatedBy: mixed
 ---
 
 # 公开入口与宿主接线
+
+实现一个宿主时，先分清目录、路由和上下文工厂。目录让模型看到动作，路由承担执行，工厂只在真正需要宿主上下文时分配资源。取消与清理也要经过同一组端口。
 
 这页沿“公开入口→必需端口→最小输入→结果判断→失败与释放责任”给出宿主接入路线。15 个精确出口来自 package exports 与原有 API 边界政策；源码路径按当前 TypeScript 的 rootDir/outDir 映射并核对存在。这里没有运行 dist 的公开导入 smoke，也不把冻结签名数量当作本轮执行验证。
 
@@ -123,11 +126,11 @@ flowchart TB
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
 | E-HOST-01 | `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.constructor` | 间接覆盖：`alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`；已有真实 Builder/Runtime 组合样板。 | Builder 注入 provider、toolRouter、container、根路径；Agent 创建能力、策略与政策实例。宿主的 HTTP/CLI/MCP 入口不在此处实现。 |
-| E-HOST-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` → `src/ai/AiProvider.ts#AiProvider.chatWithTools` | 未覆盖：这里只核对当前实现与合同，不声明该分支已经执行。 | Runtime 调用注入的模型端口；内置 AiProvider 可走真实 gateway，测试可注入结构相容脚本。凭据获取与网络许可属于宿主配置边界。 |
-| E-HOST-03 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolContextFactoryContract.create` | 未覆盖：这里只核对当前实现与合同，不声明该分支已经执行。 | 解析和初次准入通过后才分配 ToolContext；create 提供 projectRoot、Core 服务、sandbox 等实际资源，不能从 interface 存在推断已接线。 |
-| E-HOST-04 | `src/tools/runtime/router.ts#ToolRouter.execute` → `src/tools/kernel/registry.ts#ToolContext.sandboxExecutor` | 未覆盖：这里只核对当前实现与合同，不声明该分支已经执行。 | Router 最终选择 handler；terminal handler 通过 context 的执行器端口触发宿主能力。箭头表达上下文依赖，不是 Router 直接执行 shell，也不证明 OS 隔离。 |
+| E-HOST-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` → `src/ai/AiProvider.ts#AiProvider.chatWithTools` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。直接观察到脚本模型第二轮收到读取结果，未访问厂商网络。 | Runtime 调用注入的模型端口；内置 AiProvider 可走真实 gateway，测试可注入结构相容脚本。凭据获取与网络许可属于宿主配置边界。 |
+| E-HOST-03 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolContextFactoryContract.create` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。断言工厂和路由各收到一次调用。未核验生产宿主服务。 | 解析和初次准入通过后才分配 ToolContext；create 提供 projectRoot、Core 服务、sandbox 等实际资源，不能从 interface 存在推断已接线。 |
+| E-HOST-04 | `src/tools/runtime/router.ts#ToolRouter.execute` → `src/tools/kernel/registry.ts#ToolContext.sandboxExecutor` | `test/runtime-terminal-safety.test.ts#case:refuses%20to%20run%20when%20no%20sandbox%20executor%20is%20injected`。反例。没有执行器时拒绝，临时标记文件没有创建。实际宿主隔离未验证。 | Router 最终选择 handler；terminal handler 通过 context 的执行器端口触发宿主能力。箭头表达上下文依赖，不是 Router 直接执行 shell，也不证明 OS 隔离。 |
 | E-HOST-05 | `src/tools/runtime/handlers/knowledge/submission.ts#handleSubmit` → `src/tools/runtime/handlers/knowledge/contracts.ts#RecipeGatewayLike` | 间接覆盖：`test/mining-e2e-pipeline.test.ts#case:%E5%81%A5%E5%BA%B7%E6%A8%A1%E5%9D%97%EF%BC%9Aanalyze(%E7%9C%9F%E5%8F%B0%E8%B4%A6)%E2%86%92note_finding(ledger-id)%E2%86%92%E8%B4%A8%E9%87%8F%E9%97%A8%E2%86%92produce%E2%86%92submit%20%E5%85%A8%E9%93%BE%E4%BA%A7%E5%87%BA%201%20%E6%9D%A1%20rule`；断言已定位，实际执行见页面证据；真实 Agent 组合、脚本模型与内存 gateway。不是对每个内部函数的独立 spy 断言。 | Agent 负责准备、引用校验、取消检查及结果解释；持久化通过 createOrStage 注入端口。知识挖掘样板的端口是内存 fake，Core 内部由 Core 窗口负责。 |
-| E-HOST-06 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.releaseToolScope` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.releaseScope` | 未覆盖：这里只核对当前实现与合同，不声明该分支已经执行。 | Runtime在finally等待router.releaseScope；读取view和完整run分别释放。失败只诊断不反转已确认结果；不合作的释放Promise仍可能拖延最终返回，宿主需要自己管理释放期限。 |
+| E-HOST-06 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.releaseToolScope` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.releaseScope` | `test/tool-resource-scope.test.ts#case:shares%20the%20run%20across%20stages%2C%20assigns%20distinct%20views%2C%20then%20releases%20both%20views%20and%20the%20run`。同一运行的两个视图分别释放，最后释放运行。用受控的释放端口观察顺序。 | Runtime在finally等待router.releaseScope；读取view和完整run分别释放。失败只诊断不反转已确认结果；不合作的释放Promise仍可能拖延最终返回，宿主需要自己管理释放期限。 |
 | E-HOST-07 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.releaseScope` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolContextFactoryContract.releaseScope` | `test/tool-resource-scope.test.ts#case:reports%20cleanup%20errors%20without%20replacing%20the%20completed%20result`；断言已定位，实际执行见页面证据。 | Adapter转发可选宿主释放端口；缺端口不等于真实资源已回收，资源所有者必须提供实现。 |
 
 ## 接入排障顺序
