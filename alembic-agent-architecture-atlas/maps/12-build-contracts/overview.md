@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 12-build-contracts-overview
 topic: "12"
-title: 构建、边界与发布 · 职责
+title: 本地开发和发布安装，拿到的是同一份 Core 吗？
 viewType: architecture
 truthKind: current-code
 reviewDepth: L2
@@ -38,48 +38,51 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 12 · 构建、边界与发布
+# 本地开发和发布安装，拿到的是同一份 Core 吗？
 
-> 本地开发和发布安装，分别拿到哪一份 Core？
+开发时 Agent 直接引用同一工作区的 Core。发布准备会在独立目录里生成新的包清单，换成可安装的版本，并记录 Core 的源码提交。开发目录保持原样。
 
-本地开发依赖同工作区的 Core 源码。打包时先清理并编译，再在暂存目录生成发布清单，改用可安装的 Core 版本并记录来源提交。产品运行环境要求 Node.js 26.13.1 或更高版本。
+先读[项目总览](../00-project-overview.md)，也可以直接看[这一段的调用细节](call-flow.md)。
 
-仓库根的 prepack 保护开发清单。公开入口集合、导出签名和真实宿主消费分别有自己的验证，单独一次编译无法替代它们。
+## 情境对照 · 发布用的包来自哪里？
 
-[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 开发构建 | 从源码生成产物 | 构建脚本调用编译器，工作区仍依赖相邻 Core。 | [E-T12-A-01](overview.md#evidence-E-T12-A-01) |
+| 准备发布 | 生成暂存清单 | 在暂存包调整依赖和生命周期脚本，开发清单保留。 | [E-T12-C1-02](call-flow.md#evidence-E-T12-C1-02) |
 
-## 构建与交付的四项检查
+## 为什么编译成功还要查公开接口
+
+源码可以顺利编译，下游仍可能找不到原来的导出，或者拿到签名不同的函数。入口集合检查和运行时签名检查分别负责这两个问题。
+
+## 交付前要回答的四个问题
+
+从包脚本的四项职责分别阅读。它们有不同入口，箭头表示各项检查的目标，不表示一个自动发布流程。
 
 ```mermaid
-flowchart LR
-  accTitle: 本地开发和发布安装，分别拿到哪一份 Core？
-  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
-  n0["构建脚本"]
+flowchart TB
+  accTitle: 交付前要回答的四个问题
+  accDescr: 从包脚本的四项职责分别阅读。它们有不同入口，箭头表示各项检查的目标，不表示一个自动发布流程。
+  n0["包脚本"]
   n1["编译进程"]
   n2["暂存清单"]
-  n3["移除开发期打包门"]
-  n4["公开界面检查"]
-  n5["核对导出集合"]
-  n6["签名比对"]
-  n7["报告差异"]
-  n0 -->|"E-T12-A-01 编译源码"| n1
-  n2 -->|"E-T12-A-02 调整打包脚本"| n3
-  n4 -->|"E-T12-A-03 比对清单"| n5
-  n6 -->|"E-T12-A-04 定位签名变化"| n7
+  n3["导出集合"]
+  n4["签名差异"]
+  n0 -->|"E-T12-A-01 构建时生成产物"| n1
+  n0 -->|"E-T12-A-02 调整打包脚本"| n2
+  n0 -->|"E-T12-A-03 比对公开入口"| n3
+  n0 -->|"E-T12-A-04 检查运行时值"| n4
 ```
 
 ### 本图术语说明
 
-| 职责 | 对应实现或端口 |
+| 阅读位置 | 对应实现或端口 |
 | --- | --- |
-| 构建脚本 | `scripts/build-agent.mjs#result` |
+| 包脚本 | `scripts/build-agent.mjs#result` |
 | 编译进程 | `node:child_process#spawnSync` |
-| 暂存清单 | `scripts/stage-agent-publish-package.mjs#createStagedManifest` |
-| 移除开发期打包门 | `scripts/stage-agent-publish-package.mjs#withoutLifecycleHardGate` |
-| 公开界面检查 | `scripts/lint-agent-public-api-boundary.mjs#validatePublicContractMatrix` |
-| 核对导出集合 | `scripts/lint-agent-public-api-boundary.mjs#compareSets` |
-| 签名比对 | `scripts/smoke-agent-public-signatures.mjs#compareEntries` |
-| 报告差异 | `scripts/smoke-agent-public-signatures.mjs#fail` |
+| 暂存清单 | `scripts/stage-agent-publish-package.mjs#withoutLifecycleHardGate` |
+| 导出集合 | `scripts/lint-agent-public-api-boundary.mjs#compareSets` |
+| 签名差异 | `scripts/smoke-agent-public-signatures.mjs#fail` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -88,12 +91,11 @@ flowchart LR
 | E-T12-A-03 | `scripts/lint-agent-public-api-boundary.mjs#validatePublicContractMatrix` → `scripts/lint-agent-public-api-boundary.mjs#compareSets` | `test/contract-surface.test.ts#case:classifies%20the%20new%20facades%20as%20stable%20with%20exact%20runtime%20signatures`；关联测试检查 strict facade 在 stable 分类和签名表中；不直接执行 lint helper，因此此边的运行结果未在本轮验证。 | 验证 matrix 每项必需字段/Host owns 边界后，实际 compareSets 将矩阵 exports 与 package exports 对齐。 |
 | E-T12-A-04 | `scripts/smoke-agent-public-signatures.mjs#compareEntries` → `scripts/smoke-agent-public-signatures.mjs#fail` | `test/contract-surface.test.ts#case:keeps%20the%20context%2Fmemory%2Fprompts%20runtime%20names%2C%20kinds%20and%20hashes%20equal%20to%20the%20frozen%20snapshot`；关联测试重复检查 names/kinds/hash；该契约不比较函数参数、返回类型或业务语义 ABI。 | 比较动态 import 结果中的缺失/新增名字、runtime kind、count 与 hash，发现任一漂移就累计 failure 并令脚本失败。 |
 
-## 情境对照 · 发布用的包来自哪里？
+## 中断或失败时，先查什么？
 
-| 条件 | 结果 | 解释 | 依据 |
-| --- | --- | --- | --- |
-| 开发构建 | 从源码生成产物 | 构建脚本调用编译器，工作区仍依赖相邻 Core。 | [E-T12-A-01](overview.md#evidence-E-T12-A-01) |
-| 准备发布 | 生成暂存清单 | 在暂存包调整依赖和生命周期脚本，开发清单保留。 | [E-T12-C1-02](call-flow.md#evidence-E-T12-C1-02) |
+根目录的打包保护会拦截误发开发清单。导出名称正确也不保证下游类型兼容，真实宿主检查仍需要完整的消费环境。
+
+[查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 
 ## 输入、输出与副作用
 
@@ -118,7 +120,7 @@ flowchart LR
 | `scripts/stage-agent-publish-package.mjs` | 发布暂存 manifest、Core 版本和来源 commit |
 | `scripts/guard-agent-release-package.mjs` | 禁止开发根泄漏 file:../ 依赖进入 pack/publish |
 
-## 失败、取消与恢复
+## 失败、取消与恢复的实现细节
 
 - 构建错误：脚本保留 tsc 非零退出码；不能拿失败后可能残留的部分 emit 视为成功 build。
 - 公开导出漂移或深导入：lint/signature/import smoke 分别失败；修复明确入口或冻结配置，不能把内部路径临时公开。
@@ -149,4 +151,4 @@ flowchart LR
 
 ## 接着读
 
-[模型读完文件之后，结果怎样回到用户？](../13-end-to-end/overview.md)
+[模型是在哪一步真正读到文件的？](../13-end-to-end/overview.md)

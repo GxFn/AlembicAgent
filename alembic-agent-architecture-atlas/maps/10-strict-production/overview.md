@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 10-strict-production-overview
 topic: "10"
-title: 严格生产与评审 · 职责
+title: 模型给出高分，为什么严格生产仍会停？
 viewType: architecture
 truthKind: current-code
 reviewDepth: L2
@@ -41,51 +41,11 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 10 · 严格生产与评审
+# 模型给出高分，为什么严格生产仍会停？
 
-> 模型给出高分，为什么严格生产仍会停下？
+模型可以建议再查一批文件，但这会改变原来获准的范围。分析阶段先交出发现，验证端口核对前后状态，确认允许增加什么，再决定能否继续。
 
-分析阶段提出发现，宿主验证端口提供可核对的结果。Agent 记录验证前后的状态，核实新增探索是否获准，再按返回决定继续、修复或封存。
-
-评分不能代替证据来源、阶段身份和有效裁决。严格流程需要宿主显式提供端口。验证失败或信号中断时不能凭一段通过文案继续生产。
-
-[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
-
-## 分析门如何核对前后状态
-
-```mermaid
-flowchart LR
-  accTitle: 模型给出高分，为什么严格生产仍会停下？
-  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
-  n0["阶段装配"]
-  n1["分析提示"]
-  n2["分析门"]
-  n3["宿主验证"]
-  n4["核对状态变化"]
-  n5["封存探索日程"]
-  n0 -->|"E-T10-A-01 准备分析"| n1
-  n2 -->|"E-T10-A-02 提交分析结果"| n3
-  n2 -->|"E-T10-A-03 验证前后状态"| n4
-  n2 -->|"E-T10-A-04 确认允许的范围"| n5
-```
-
-### 本图术语说明
-
-| 职责 | 对应实现或端口 |
-| --- | --- |
-| 阶段装配 | `src/agent/production/StrictProductionStages.ts#buildStrictProductionPipelineStagesV1` |
-| 分析提示 | `src/agent/production/StrictProductionPrompts.ts#buildStrictAnalystPrompt` |
-| 分析门 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` |
-| 宿主验证 | `src/agent/production/StrictProductionStages.ts#StrictProductionRuntimePortV1.validateAnalystResult` |
-| 核对状态变化 | `src/agent/production/strict/analysisLoop.ts#validateStrictAnalysisEpochTransitionV1` |
-| 封存探索日程 | `src/agent/production/strict/analysisLoop.ts#StrictAnalysisExpansionPortV1.seal` |
-
-| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
-| --- | --- | --- | --- |
-| E-T10-A-01 | `src/agent/production/StrictProductionStages.ts#buildStrictProductionPipelineStagesV1` → `src/agent/production/StrictProductionPrompts.ts#buildStrictAnalystPrompt` | `test/strict-production-prompts-output-contract.test.ts#case:renders%20every%20key%20the%20host%20Analyst%20envelope%20parser%20and%20the%20Agent%20epoch%20input%20require`；测试核对模型可见 shape 的必需键；不证明真实模型会遵守或宿主已经注入 sealed review。 | builder 返回的 analyze.promptBuilder 在运行时读取 epoch 与 limits 并调用 prompt builder；capabilities/additionalTools 为空、toolChoiceOverride=none。 |
-| E-T10-A-02 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/StrictProductionStages.ts#StrictProductionRuntimePortV1.validateAnalystResult` | `test/strict-production-stages-port-signal.test.ts#case:forwards%20the%20G1%20strategy%20abortSignal%20to%20validateAnalystResult%20as%20options.signal`；断言端口调用有 3 个参数、options.signal 与原 signal 相同。 | 实际 await 注入端口，并把 observed epoch 和可选 signal 传入；事实查询执行/审查的外部实现不在此函数。 |
-| E-T10-A-03 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/strict/analysisLoop.ts#validateStrictAnalysisEpochTransitionV1` | `test/strict-iterative-analysis.test.ts#case:fails%20closed%20when%20a%20retry%20does%20not%20advance%20the%20append-only%20epoch%20state`；该用例把不前进的 retry 导向失败关闭；另有 epoch/obligation cap 与 shadow obligation 用例。 | 宿主返回后读取 after；从真实 before/after 差集授权新增 obligation，再校验 typed outcome、epoch 上界、append-only 与 terminal 集守恒。 |
-| E-T10-A-04 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/strict/analysisLoop.ts#StrictAnalysisExpansionPortV1.seal` | `test/strict-iterative-analysis.test.ts#case:checks%20an%20expected%20schedule%20hash%20before%20committing%20seal%20and%20caches%20the%20sealed%20schedule`；错误 hash 抛 STRICT_ANALYSIS_FIXPOINT_SCHEDULE_MISMATCH 且 finalSchedule 仍 null；正确封存后复用同一结果。 | 只有完整 transition 验过且 action=pass 时才用 finalExpandedScheduleHash 调用 seal；失败不能提前封口。 |
+先读[项目总览](../00-project-overview.md)，也可以直接看[这一段的调用细节](call-flow.md)。
 
 ## 情境对照 · 分析阶段可以自行扩大范围吗？
 
@@ -93,6 +53,56 @@ flowchart LR
 | --- | --- | --- | --- |
 | 只有模型建议 | 仍需验证 | 宿主核验分析结论，建议本身不授予新增探索权限。 | [E-T10-C1-02](call-flow.md#evidence-E-T10-C1-02) |
 | 有合法的状态变化 | 按获准范围推进 | 核对前后状态差异，通过后才能封存相应日程。 | [E-T10-C1-04](call-flow.md#evidence-E-T10-C1-04) |
+
+## 评分能证明什么
+
+评分描述评审结果。来源是否真实、探索范围能否扩大、返回结果是否满足约定，需要各自的记录。缺少宿主的核验结果时，一段“通过”的文字不能替代它。
+
+## 谁能改变探索范围
+
+这张图只看分析阶段和第一道检查。阶段配置同时提供提示与检查入口，后者等待宿主验证，再核对前后差异。
+
+```mermaid
+flowchart TB
+  accTitle: 谁能改变探索范围
+  accDescr: 这张图只看分析阶段和第一道检查。阶段配置同时提供提示与检查入口，后者等待宿主验证，再核对前后差异。
+  n0["阶段配置"]
+  n1["分析提示"]
+  n2["分析检查"]
+  n3["宿主核验"]
+  n4["前后状态"]
+  n5["已确认的探索计划"]
+  n0 -->|"E-T10-A-01 准备任务"| n1
+  n2 -->|"E-T10-A-02 提交发现"| n3
+  n2 -->|"E-T10-A-03 核对新增范围"| n4
+  n2 -->|"E-T10-A-04 验证通过后封存"| n5
+  n0 -->|"E-T10-A-05 完成分析后核验"| n2
+```
+
+### 本图术语说明
+
+| 阅读位置 | 对应实现或端口 |
+| --- | --- |
+| 阶段配置 | `src/agent/production/StrictProductionStages.ts#buildStrictProductionPipelineStagesV1` |
+| 分析提示 | `src/agent/production/StrictProductionPrompts.ts#buildStrictAnalystPrompt` |
+| 分析检查 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` |
+| 宿主核验 | `src/agent/production/StrictProductionStages.ts#StrictProductionRuntimePortV1.validateAnalystResult` |
+| 前后状态 | `src/agent/production/strict/analysisLoop.ts#validateStrictAnalysisEpochTransitionV1` |
+| 已确认的探索计划 | `src/agent/production/strict/analysisLoop.ts#StrictAnalysisExpansionPortV1.seal` |
+
+| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
+| --- | --- | --- | --- |
+| E-T10-A-01 | `src/agent/production/StrictProductionStages.ts#buildStrictProductionPipelineStagesV1` → `src/agent/production/StrictProductionPrompts.ts#buildStrictAnalystPrompt` | `test/strict-production-prompts-output-contract.test.ts#case:renders%20every%20key%20the%20host%20Analyst%20envelope%20parser%20and%20the%20Agent%20epoch%20input%20require`；测试核对模型可见 shape 的必需键；不证明真实模型会遵守或宿主已经注入 sealed review。 | builder 返回的 analyze.promptBuilder 在运行时读取 epoch 与 limits 并调用 prompt builder；capabilities/additionalTools 为空、toolChoiceOverride=none。 |
+| E-T10-A-02 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/StrictProductionStages.ts#StrictProductionRuntimePortV1.validateAnalystResult` | `test/strict-production-stages-port-signal.test.ts#case:forwards%20the%20G1%20strategy%20abortSignal%20to%20validateAnalystResult%20as%20options.signal`；断言端口调用有 3 个参数、options.signal 与原 signal 相同。 | 实际 await 注入端口，并把 observed epoch 和可选 signal 传入；事实查询执行/审查的外部实现不在此函数。 |
+| E-T10-A-03 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/strict/analysisLoop.ts#validateStrictAnalysisEpochTransitionV1` | `test/strict-iterative-analysis.test.ts#case:fails%20closed%20when%20a%20retry%20does%20not%20advance%20the%20append-only%20epoch%20state`；该用例把不前进的 retry 导向失败关闭；另有 epoch/obligation cap 与 shadow obligation 用例。 | 宿主返回后读取 after；从真实 before/after 差集授权新增 obligation，再校验 typed outcome、epoch 上界、append-only 与 terminal 集守恒。 |
+| E-T10-A-04 | `src/agent/production/StrictProductionStages.ts#invokeStrictAnalysisGate` → `src/agent/production/strict/analysisLoop.ts#StrictAnalysisExpansionPortV1.seal` | `test/strict-iterative-analysis.test.ts#case:checks%20an%20expected%20schedule%20hash%20before%20committing%20seal%20and%20caches%20the%20sealed%20schedule`；错误 hash 抛 STRICT_ANALYSIS_FIXPOINT_SCHEDULE_MISMATCH 且 finalSchedule 仍 null；正确封存后复用同一结果。 | 只有完整 transition 验过且 action=pass 时才用 finalExpandedScheduleHash 调用 seal；失败不能提前封口。 |
+| E-T10-A-05 | `src/agent/production/StrictProductionStages.ts#buildStrictProductionPipelineStagesV1` | 未覆盖：未绑定该连接的独立运行断言，按装配代码解释。 | 阶段配置把分析结果交给检查函数。宿主需要显式注入严格生产端口。 |
+
+## 中断或失败时，先查什么？
+
+验证时取消会阻止后续新调用。若一次修复没有带来合同要求的变化，就不能当成检查通过。已启动的宿主写入仍要根据回执核实。
+
+[查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 
 ## 输入、输出与副作用
 
@@ -117,7 +127,7 @@ flowchart LR
 | `src/agent/evaluation/DurableSemanticReviewRuntime.ts` | trusted bootstrap、见证加载、provider 调用和 Core V5 attestation |
 | `src/agent/evidence/ProductionEvidenceLedgerAuthority.ts` | 生产 ledger authority identity/read facet |
 
-## 失败、取消与恢复
+## 失败、取消与恢复的实现细节
 
 - G1 retry 未推进、缩小义务、影子义务或超限：失败关闭；合法 retry 必须 epoch+1 且新增义务与 terminal 增量严格匹配，不能凭模型声明授权。
 - 门端口异常/取消：G1/G2 返回 reject；artifact 区分 semantic-reject/infrastructure，signal 调用前后均检查。基础设施归类本身不改业务拒绝。
@@ -140,7 +150,6 @@ flowchart LR
 - {"id":"KNOWN-G2-IDENTITY","sourceRefs":["src/agent/evaluation/IndependentValueReviewer.ts#IndependentValueReviewer.review","src/agent/evaluation/IndependentValueReviewer.ts#classifyProducerCoordinate"],"testRef":"test/independent-value-reviewer-core-g2-contract.test.ts#case:%E5%AE%BF%E4%B8%BB%E6%A0%BC%E5%BC%8F%E4%B8%8B%E5%90%8C%E6%A8%A1%E5%9E%8B%E8%87%AA%E8%AF%84%EF%BC%9AAgent%20%E5%8F%AA%E5%8F%91%E4%B8%8D%E5%8F%AF%E6%AF%94%E8%AF%8A%E6%96%AD%EF%BC%88verdict%20%E4%B8%8D%E5%8F%98%EF%BC%89%EF%BC%8CCore%20%E7%9A%84%20identity%20%E5%85%A8%E7%AD%89%E6%A3%80%E6%9F%A5%E5%90%8C%E6%A0%B7%E6%94%BE%E8%A1%8C%E5%B9%B6%E4%BA%A7%E5%87%BA%20pass%20%E5%9B%9E%E6%89%A7%EF%BC%88%E7%8E%B0%E7%8A%B6%EF%BC%89","fact":"provider/model equals guard only works in the same coordinate system; producer/<hash> mismatch is warned with verdictEffect=none."}
 - {"id":"KNOWN-G2-VERDICT","sourceRefs":["src/agent/evaluation/IndependentValueReviewer.ts#IndependentValueReviewer.review"],"testRef":"test/independent-value-reviewer-core-g2-contract.test.ts#case:%25s%EF%BC%9A%E7%9B%AE%E6%A0%87%E4%B8%BA%20Core%20%E5%8F%AF%E7%BC%96%E7%A0%81%EF%BC%9B%E7%8E%B0%E7%8A%B6%20Agent%20narrow%20%E5%B8%A6%20permittedRepairFields%20%E8%80%8C%20Core%20%E6%8E%A8%E5%AF%BC%E9%9D%9E%20revise%20%E2%86%92%20STRICT_G2_REPAIR_FIELDS_INVALID","additionalTestRef":"test/independent-value-reviewer-core-g2-contract.test.ts#case:%25s%EF%BC%9A%E7%9B%AE%E6%A0%87%E4%B8%BA%20Agent%20%E4%B8%8E%20Core%20%E4%B8%80%E8%87%B4%E5%88%A4%20reject%EF%BC%9B%E7%8E%B0%E7%8A%B6%E5%AE%BF%E4%B8%BB%E7%A1%AC%E7%BC%96%E7%A0%81%20no-match%20%E5%90%8E%20Core%20%E7%BB%99%E5%87%BA%20pass%2Frevise","expectedFailure":true,"parameterRows":5,"fact":"Two it.fails.each groups document five unsupported target-contract combinations; a green suite does not mean these contracts are implemented."}
 
-
 ## 按权威继续阅读
 
 [权威与停止边界](authority-boundaries.md)说明 G1 局部图之外的 Producer／G2 与 Durable 独立路径。旧路径的身份、封印与裁决缺口仍需各自核验。
@@ -153,4 +162,4 @@ production ledger 的默认 redacted-evidence 现在固定来源感知 T3；verb
 
 ## 接着读
 
-[工具已经执行，为什么日志里的内容不同？](../11-observability/overview.md)
+[同一条工具结果，为什么日志里看到的不同？](../11-observability/overview.md)

@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 06-tool-execution-overview
 topic: "06"
-title: 工具执行与安全 · 职责
+title: 命令通过检查后，进程就启动了吗？
 viewType: architecture
 truthKind: current-code
 reviewDepth: L2
@@ -36,49 +36,11 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 06 · 工具执行与安全
+# 命令通过检查后，进程就启动了吗？
 
-> 一次工具调用，什么时候开始影响外部世界？
+一条终端请求经过静态规则后，还要看本次能力范围和宿主执行器。缺少沙箱执行器且没有明确允许降级时，请求在启动进程前就结束了。
 
-以终端为例。处理器先检查命令与能力范围，通过后才选择宿主执行器。默认缺少沙箱执行器就拒绝。文件修改还有另一道约束，已有文件必须具备仍然有效的读取依据。
-
-判断结果要看执行状态。收到部分输出只能说明程序曾返回内容。执行器一旦被调用，即使失败也可能已经改动文件，旧搜索缓存因而失效。
-
-[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
-
-## 终端请求的执行边界
-
-```mermaid
-flowchart LR
-  accTitle: 一次工具调用，什么时候开始影响外部世界？
-  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
-  n0["终端处理器"]
-  n1["静态命令检查"]
-  n2["能力白名单"]
-  n3["执行及缓存处理"]
-  n4["宿主执行器或显式降级"]
-  n0 -->|"E-T06-A-01 核对命令"| n1
-  n0 -->|"E-T06-A-02 检查能力限制"| n2
-  n0 -->|"E-T06-A-03 开始尝试"| n3
-  n3 -->|"E-T06-A-04 选择执行方式"| n4
-```
-
-### 本图术语说明
-
-| 职责 | 对应实现或端口 |
-| --- | --- |
-| 终端处理器 | `src/tools/runtime/handlers/terminal.ts#handleExec` |
-| 静态命令检查 | `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandSafety` |
-| 能力白名单 | `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandAllowlist` |
-| 执行及缓存处理 | `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` |
-| 宿主执行器或显式降级 | `src/tools/runtime/handlers/terminal.ts#execInSandboxOrDirect` |
-
-| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
-| --- | --- | --- | --- |
-| E-T06-A-01 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandSafety` | `test/runtime-terminal-safety.test.ts#case:writes%20a%20stable%20audit%20classification%20for%20every%20failure%20path%20without%20the%20command%20text`；以 sudo whoami 覆盖 security block，并断言审计稳定分类且不含命令原文；该测试不等于 canonical blocked 信封已实现。 | cwd 解析与 timeout 归一之后调用共享 shell 安全检查；不安全命令直接 fail，不启动执行器。 |
-| E-T06-A-02 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandAllowlist` | `test/runtime-terminal-safety.test.ts#case:blocks%20git%20with%20a%20subdirectory%20cwd%20before%20the%20sandbox%20executor%20through%20the%20Evolution%20router`；用例验证 Evolution 下非项目根 cwd 的 git 调用在 sandbox executor 前被拦截。 | 只有 ctx.commandAllowlist 存在时追加 bin/参数检查，并传入 cwdIsProjectRoot；Evolution 使用只读取证清单。 |
-| E-T06-A-03 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` | `test/runtime-terminal-safety.test.ts#case:re-runs%20code.search%20after%20the%20executor%20was%20invoked%20(%25s)`；参数化 exit0/exit1/exit137/throw/timeout/plain-exec：执行先真实改盘，后续同 cache 搜索 total=0 且 cached=false。 | 通过前置门后调用执行包装；包装在成功、非零退出、137、抛错等 settle 后统一失效搜索缓存。 |
-| E-T06-A-04 | `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` → `src/tools/runtime/handlers/terminal.ts#execInSandboxOrDirect` | `test/tool-availability.test.ts#case:blocks%20terminal.exec%20before%20starting%20a%20process%20when%20the%20injected%20executor%20has%20no%20exec%20method`；注入对象缺少 exec 时 handler 默认 blocked，不因对象真值自动启用 plain exec。 | 优先 await sandboxExecutor.exec(command,{cwd,projectRoot,timeout,signal,intent})；只有 allowUnsandboxedTerminal===true 才可 plain exec。宿主执行器是注入边界。 |
+先读[项目总览](../00-project-overview.md)，也可以直接看[这一段的调用细节](call-flow.md)。
 
 ## 情境对照 · 通过命令检查就能启动进程吗？
 
@@ -87,12 +49,62 @@ flowchart LR
 | 宿主未注入执行器 | 默认拒绝 | 没有显式放行时，进程没有启动。 | [E-FULLT-10](full-source-review.md#evidence-E-FULLT-10) |
 | 宿主注入执行器 | 委托执行 | 保留宿主返回的状态和降级信息。执行器存在不证明实际隔离。 | [E-FULLT-11](full-source-review.md#evidence-E-FULLT-11) |
 
+## 为什么失败也要让搜索缓存失效
+
+如果执行器已经启动，程序可能在失败前修改文件。旧搜索结果因此失效。若在检查阶段就拒绝，则没有发生这次进程调用。这两个分支要分别判断。
+
+## 区分检查和实际执行
+
+前两条箭头是执行前的检查。只有通过适用的限制，才会进入执行分支。缓存失效跟随已经开始的执行尝试。
+
+```mermaid
+flowchart TB
+  accTitle: 区分检查和实际执行
+  accDescr: 前两条箭头是执行前的检查。只有通过适用的限制，才会进入执行分支。缓存失效跟随已经开始的执行尝试。
+  n0["终端处理器"]
+  n1["命令检查"]
+  n2["能力白名单"]
+  n3["执行尝试"]
+  n4["宿主执行端口"]
+  n5["撤销旧搜索结果"]
+  n0 -->|"E-T06-A-01 先检查危险操作"| n1
+  n0 -->|"E-T06-A-02 有额外限制时"| n2
+  n0 -->|"E-T06-A-03 检查通过"| n3
+  n3 -->|"E-T06-A-04 选择执行方式"| n4
+  n3 -->|"E-T06-A-05 执行后清理"| n5
+```
+
+### 本图术语说明
+
+| 阅读位置 | 对应实现或端口 |
+| --- | --- |
+| 终端处理器 | `src/tools/runtime/handlers/terminal.ts#handleExec` |
+| 命令检查 | `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandSafety` |
+| 能力白名单 | `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandAllowlist` |
+| 执行尝试 | `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` |
+| 宿主执行端口 | `src/tools/runtime/handlers/terminal.ts#execInSandboxOrDirect` |
+| 撤销旧搜索结果 | `src/tools/runtime/handlers/searchCacheGeneration.ts#invalidateSearchCache` |
+
+| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
+| --- | --- | --- | --- |
+| E-T06-A-01 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandSafety` | `test/runtime-terminal-safety.test.ts#case:writes%20a%20stable%20audit%20classification%20for%20every%20failure%20path%20without%20the%20command%20text`；以 sudo whoami 覆盖 security block，并断言审计稳定分类且不含命令原文；该测试不等于 canonical blocked 信封已实现。 | cwd 解析与 timeout 归一之后调用共享 shell 安全检查；不安全命令直接 fail，不启动执行器。 |
+| E-T06-A-02 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminalSafety.ts#checkTerminalCommandAllowlist` | `test/runtime-terminal-safety.test.ts#case:blocks%20git%20with%20a%20subdirectory%20cwd%20before%20the%20sandbox%20executor%20through%20the%20Evolution%20router`；用例验证 Evolution 下非项目根 cwd 的 git 调用在 sandbox executor 前被拦截。 | 只有 ctx.commandAllowlist 存在时追加 bin/参数检查，并传入 cwdIsProjectRoot；Evolution 使用只读取证清单。 |
+| E-T06-A-03 | `src/tools/runtime/handlers/terminal.ts#handleExec` → `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` | `test/runtime-terminal-safety.test.ts#case:re-runs%20code.search%20after%20the%20executor%20was%20invoked%20(%25s)`；参数化 exit0/exit1/exit137/throw/timeout/plain-exec：执行先真实改盘，后续同 cache 搜索 total=0 且 cached=false。 | 通过前置门后调用执行包装；包装在成功、非零退出、137、抛错等 settle 后统一失效搜索缓存。 |
+| E-T06-A-04 | `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` → `src/tools/runtime/handlers/terminal.ts#execInSandboxOrDirect` | `test/tool-availability.test.ts#case:blocks%20terminal.exec%20before%20starting%20a%20process%20when%20the%20injected%20executor%20has%20no%20exec%20method`；注入对象缺少 exec 时 handler 默认 blocked，不因对象真值自动启用 plain exec。 | 优先 await sandboxExecutor.exec(command,{cwd,projectRoot,timeout,signal,intent})；只有 allowUnsandboxedTerminal===true 才可 plain exec。宿主执行器是注入边界。 |
+| E-T06-A-05 | `src/tools/runtime/handlers/terminal.ts#execAndInvalidateSearchCache` → `src/tools/runtime/handlers/searchCacheGeneration.ts#invalidateSearchCache` | `test/runtime-terminal-safety.test.ts#case:re-runs%20code.search%20after%20the%20executor%20was%20invoked%20(%25s)`；每种执行结局只记录一次 generation=1，日志不含 small.ts 或 sed 文本。 | finally 推进缓存实例 WeakMap 代数；执行中产生的旧代数搜索条目也会失效。 |
+
 ## 情境对照 · 刚读过文件，为什么还要再读？
 
 | 条件 | 结果 | 解释 | 依据 |
 | --- | --- | --- | --- |
 | 文件版本已变化 | 暂停覆盖 | 旧指纹不能代表当前文件，重新读取后再判断。 | [E-T06-C2-03](call-flow.md#evidence-E-T06-C2-03) |
 | 上次只读了一段 | 不能省掉全文 | 有版本指纹不代表完整内容已在模型上下文里出现。 | [E-FULLT-03](full-source-review.md#evidence-E-FULLT-03) |
+
+## 中断或失败时，先查什么？
+
+缺少执行器时，默认返回 blocked。已有输出后发生中断，仍然要核对状态和诊断。仅看到退出码 137，无法断定一定超时。
+
+[查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 
 ## 输入、输出与副作用
 
@@ -117,7 +129,7 @@ flowchart LR
 | `src/agent/runtime/toolPipeline/accessGates.ts` | runtime action/参数/策略前置访问门 |
 | `src/agent/policies/SafetyPolicy.ts` | sender、fileScope、requireApprovalFor 等策略 |
 
-## 失败、取消与恢复
+## 失败、取消与恢复的实现细节
 
 - 路径越界/保护路径/缺沙箱：副作用前拒绝；缺沙箱可转用 code/graph/knowledge。显式 plain-exec 降级会保留警告。
 - cancel/timeout/137/非零退出：保留实际已观察输出；terminal _meta.resultStatus 优先于兼容 ok。中断不代表回滚，写后不盲目重试。
@@ -146,4 +158,4 @@ terminalSafety当前把raw命令切块还原，覆盖路径、转义、引号拼
 
 ## 接着读
 
-[上下文放不下时，哪些事实还能带到下一轮？](../07-memory-context/overview.md)
+[窗口放不下时，什么还能带到下一轮？](../07-memory-context/overview.md)

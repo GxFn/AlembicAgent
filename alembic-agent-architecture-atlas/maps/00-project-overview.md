@@ -10,6 +10,7 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构图谱维护者
 sourcePaths:
+  - src/ai/AiProvider.ts
   - src/agent/runtime/AgentRuntime.ts
   - src/agent/runtime/ToolExecutionPipeline.ts
   - src/agent/service/AgentRuntimeBuilder.ts
@@ -20,7 +21,7 @@ contractPaths:
   - package.json
 refreshTriggers:
   - tsconfig.json
-sourceFingerprint: sha256:f41ee2fda0bb3a9bd44848ee3ec44a5c77f93098dda3b78c37a775f6de24516d
+sourceFingerprint: sha256:5eec1faf7298120336eed32ed90bfea154db98dd9e2a7bff73e966eda1a3e858
 testEvidence: anchored
 generatedBy: mixed
 ---
@@ -74,10 +75,10 @@ flowchart TB
 
 | 编号 | 代码依据 | 测试依据 | 如何判断 |
 | --- | --- | --- | --- |
-| E-GPW-01 | `src/agent/service/AgentService.ts#AgentService.run` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`；断言已定位，实际执行见页面证据。样板装配：Service/Builder/Runtime/Pipeline/Adapter/Router/code.read 未替换，provider 为脚本，断言真实内容进入第二轮 role=tool 消息及最终 toolCalls。接缝定位由代码正文补充。 | 服务先完成配置与装配。 |
-| E-GPW-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` → `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`；断言已定位，实际执行见页面证据。样板装配：Service/Builder/Runtime/Pipeline/Adapter/Router/code.read 未替换，provider 为脚本，断言真实内容进入第二轮 role=tool 消息及最终 toolCalls。接缝定位由代码正文补充。 | 这一步能证明发出请求。 |
-| E-GPW-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`；断言已定位，实际执行见页面证据。样板装配：Service/Builder/Runtime/Pipeline/Adapter/Router/code.read 未替换，provider 为脚本，断言真实内容进入第二轮 role=tool 消息及最终 toolCalls。接缝定位由代码正文补充。 | 工具调用仍需通过准入。 |
-| E-GPW-04 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/ToolExecutionPipeline.ts#ToolExecutionPipeline.execute` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`；断言已定位，实际执行见页面证据。样板装配：Service/Builder/Runtime/Pipeline/Adapter/Router/code.read 未替换，provider 为脚本，断言真实内容进入第二轮 role=tool 消息及最终 toolCalls。接缝定位由代码正文补充。 | 通过本轮规则后才可能开始实际读取。 |
+| E-GPW-01 | `src/agent/service/AgentService.ts#AgentService.run` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 服务先完成配置与装配。 |
+| E-GPW-02 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` → `src/ai/AiProvider.ts#AiProvider.chatWithTools` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。脚本模型只模拟协议，未访问真实厂商。 | 这一步能证明发出请求。 |
+| E-GPW-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 工具调用仍需通过准入。 |
+| E-GPW-04 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` → `src/agent/runtime/ToolExecutionPipeline.ts#ToolExecutionPipeline.execute` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 通过本轮规则后才可能开始实际读取。 |
 
 ## 如何验证一次回答
 

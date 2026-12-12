@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 05-tool-contracts-overview
 topic: "05"
-title: 工具契约与目录 · 职责
+title: 工具出现在列表里，为什么调用还会被拒绝？
 viewType: architecture
 truthKind: current-code
 reviewDepth: L2
@@ -10,6 +10,10 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/tools/runtime/parameters.ts
+  - src/ai/providers/OpenAiProvider.ts
+  - src/agent/runtime/toolPipeline/runtimeBridge.ts
+  - src/agent/runtime/AgentRuntime.ts
   - src/tools/catalog/CapabilityCatalog.ts
   - src/tools/catalog/UnifiedToolCatalog.ts
   - src/tools/catalog/schemaQuery.ts
@@ -28,6 +32,9 @@ sourcePaths:
   - src/tools/runtime/toolsets/CapabilityRegistry.ts
   - src/tools/runtime/toolsets/index.ts
 testPaths:
+  - test/openai-sdk.test.ts
+  - test/mining-e2e-pipeline.test.ts
+  - alembic-agent-architecture-atlas/test/pilot.test.ts
   - test/capability-registry-system-interaction.test.ts
   - test/code-outline-port.test.ts
   - test/tool-availability.test.ts
@@ -38,7 +45,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:882c49c6d1818147e4d070ce7a2a855862583c389ed3130159df22d4baf754ce
+sourceFingerprint: sha256:0468e8656cf1ff31e261c4293c679d24a74a56c86d4d31ee52438c57b2d6b8ff
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -46,51 +53,11 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 05 · 工具契约与目录
+# 工具出现在列表里，为什么调用还会被拒绝？
 
-> 模型看到了工具，为什么执行时还会被拒绝？
+模型刚拿到文件读取说明，宿主随后撤销了权限。模型仍然可以提出读取，但处理器不能继续开工。工具说明记录的是查询那一刻的范围。
 
-每轮先从能力声明和宿主可用性生成模型可见的工具说明。模型提交动作时，适配器重新核对权限、动作和参数。获得调度位置后，还要依据当时的宿主状态检查。
-
-这段时间差很重要。工具排队时宿主可能撤回授权。拒绝发生在处理器之前时，可以确认没有开始写入。执行之后的异常则要看真实回执。
-
-[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
-
-## 工具展示与执行准入
-
-```mermaid
-flowchart LR
-  accTitle: 模型看到了工具，为什么执行时还会被拒绝？
-  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
-  n0["运行时查询"]
-  n1["能力目录"]
-  n2["筛选注册动作"]
-  n3["生成工具说明"]
-  n4["路由适配器"]
-  n5["检查准入"]
-  n0 -->|"E-T05-A-01 查询可用动作"| n1
-  n1 -->|"E-T05-A-02 收窄范围"| n2
-  n1 -->|"E-T05-A-03 生成说明"| n3
-  n4 -->|"E-T05-A-04 执行前复查"| n5
-```
-
-### 本图术语说明
-
-| 职责 | 对应实现或端口 |
-| --- | --- |
-| 运行时查询 | `src/tools/catalog/schemaQuery.ts#queryToolSchemas` |
-| 能力目录 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` |
-| 筛选注册动作 | `src/tools/runtime/selection.ts#createToolRegistryView` |
-| 生成工具说明 | `src/tools/runtime/registry.ts#projectRegistrySchemas` |
-| 路由适配器 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` |
-| 检查准入 | `src/tools/runtime/router.ts#ToolRouter.explain` |
-
-| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
-| --- | --- | --- | --- |
-| E-T05-A-01 | `src/tools/catalog/schemaQuery.ts#queryToolSchemas` → `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` | `test/tool-schema-projection.test.ts#case:uses%20querySchemas%20directly%20and%20enforces%20its%20effective%20actions%20before%20calling%20an%20external%20host`；断言 querySchemas 调用一次、旧 mixed 方法零调用；仅 code.read 到达宿主，graph 与未开放 action 进入 blockedTools。 | 现代端口分支实际调用 catalog.querySchemas(portQuery)，随后仍按调用前 selection 快照收窄；此边指向默认 runtime catalog 实现，旧宿主另走兼容探测。 |
-| E-T05-A-02 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` → `src/tools/runtime/selection.ts#createToolRegistryView` | `test/tool-schema-projection.test.ts#case:returns%20one%20effective%20action%20set%20and%20narrows%20available%20management%20branches`；断言 graph 被移除，knowledge.manage 只广告 update，原 registry 仍含 publish，allowedTools 冻结。 | 传入 TOOL_REGISTRY、query.selection 与规范 availability，返回只包含有效动作/operation 的视图。 |
-| E-T05-A-03 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` → `src/tools/runtime/registry.ts#projectRegistrySchemas` | `test/tool-schema-projection.test.ts#case:projects%20action-level%20allowlists%20into%20provider-visible%20schemas`；knowledge schema 的 action 仅 submit，必需字段与 reasoning/content 保留；meta 仅 review。 | 对受限 view 生成 provider schema；单 action 展开参数，多 action 使用 envelope；同一结果携带 allowedTools。 |
-| E-T05-A-04 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` → `src/tools/runtime/router.ts#ToolRouter.explain` | `test/tool-availability.test.ts#case:explains%20the%20same%20capability%20rejection%20as%20execute%20without%20allocating%20a%20context`；同一禁止的 graph.overview 在 explain/execute 中一致拒绝；create 与 getOverview 均零调用。 | parse 与 availability 后调用 explain；不允许时返回 admission failure，不调用 contextFactory.create。 |
+先读[项目总览](../00-project-overview.md)，也可以直接看[这一段的调用细节](call-flow.md)。
 
 ## 情境对照 · 工具选择为空，权限有多大？
 
@@ -99,12 +66,74 @@ flowchart LR
 | 没有额外限制 | 保留已注册范围 | 仍然要按能力和宿主可用性筛选。 | [E-T05-C1-02](call-flow.md#evidence-E-T05-C1-02) |
 | 明确给出空集合 | 不展示工具 | 显式空集合表达禁用，不能回退到全量动作。 | [E-T05-C1-03](call-flow.md#evidence-E-T05-C1-03) |
 
+## 为什么执行前要再查一次
+
+目录按能力和宿主状态生成说明。适配器在分配上下文前检查请求，路由在取得执行位置后再次检查。这样即使权限在排队时发生变化，旧说明也不能替代当前授权。
+
+## 从展示到执行
+
+顺着模型这一列读。先收到允许的动作说明，再提出具体请求。通过参数校验也只是取得进入调度的资格。
+
+```mermaid
+flowchart TB
+  accTitle: 从展示到执行
+  accDescr: 顺着模型这一列读。先收到允许的动作说明，再提出具体请求。通过参数校验也只是取得进入调度的资格。
+  n0["本轮查询"]
+  n1["能力目录"]
+  n2["注册表视图"]
+  n3["工具说明"]
+  n4["路由适配器"]
+  n5["准入判断"]
+  n6["模型"]
+  n7["工具管道"]
+  n8["参数验证"]
+  n0 -->|"E-T05-A-01 查可用动作"| n1
+  n1 -->|"E-T05-A-02 按权限筛选"| n2
+  n1 -->|"E-T05-A-03 生成参数约束"| n3
+  n4 -->|"E-T05-A-04 检查当前权限"| n5
+  n3 -->|"E-T05-A-05 随消息发出"| n6
+  n6 -->|"E-T05-A-06 提议调用"| n7
+  n7 -->|"E-T05-A-07 发送请求"| n4
+  n5 -->|"E-T05-A-08 核对动作参数"| n8
+```
+
+### 本图术语说明
+
+| 阅读位置 | 对应实现或端口 |
+| --- | --- |
+| 本轮查询 | `src/tools/catalog/schemaQuery.ts#queryToolSchemas` |
+| 能力目录 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` |
+| 注册表视图 | `src/tools/runtime/selection.ts#createToolRegistryView` |
+| 工具说明 | `src/tools/runtime/registry.ts#projectRegistrySchemas` |
+| 路由适配器 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` |
+| 准入判断 | `src/tools/runtime/router.ts#ToolRouter.explain` |
+| 模型 | `src/ai/providers/OpenAiProvider.ts#chatWithTools` |
+| 工具管道 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` |
+| 参数验证 | `src/tools/runtime/parameters.ts#validateToolParameters` |
+
+| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
+| --- | --- | --- | --- |
+| E-T05-A-01 | `src/tools/catalog/schemaQuery.ts#queryToolSchemas` → `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` | `test/tool-schema-projection.test.ts#case:uses%20querySchemas%20directly%20and%20enforces%20its%20effective%20actions%20before%20calling%20an%20external%20host`；断言 querySchemas 调用一次、旧 mixed 方法零调用；仅 code.read 到达宿主，graph 与未开放 action 进入 blockedTools。 | 现代端口分支实际调用 catalog.querySchemas(portQuery)，随后仍按调用前 selection 快照收窄；此边指向默认 runtime catalog 实现，旧宿主另走兼容探测。 |
+| E-T05-A-02 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` → `src/tools/runtime/selection.ts#createToolRegistryView` | `test/tool-schema-projection.test.ts#case:returns%20one%20effective%20action%20set%20and%20narrows%20available%20management%20branches`；断言 graph 被移除，knowledge.manage 只广告 update，原 registry 仍含 publish，allowedTools 冻结。 | 传入 TOOL_REGISTRY、query.selection 与规范 availability，返回只包含有效动作/operation 的视图。 |
+| E-T05-A-03 | `src/tools/runtime/adapter/RuntimeCapabilityCatalog.ts#RuntimeCapabilityCatalog.querySchemas` → `src/tools/runtime/registry.ts#projectRegistrySchemas` | `test/tool-schema-projection.test.ts#case:projects%20action-level%20allowlists%20into%20provider-visible%20schemas`；knowledge schema 的 action 仅 submit，必需字段与 reasoning/content 保留；meta 仅 review。 | 对受限 view 生成 provider schema；单 action 展开参数，多 action 使用 envelope；同一结果携带 allowedTools。 |
+| E-T05-A-04 | `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.executeCall` → `src/tools/runtime/router.ts#ToolRouter.explain` | `test/tool-availability.test.ts#case:explains%20the%20same%20capability%20rejection%20as%20execute%20without%20allocating%20a%20context`；同一禁止的 graph.overview 在 explain/execute 中一致拒绝；create 与 getOverview 均零调用。 | parse 与 availability 后调用 explain；不允许时返回 admission failure，不调用 contextFactory.create。 |
+| E-T05-A-05 | `src/agent/runtime/AgentRuntime.ts#callLLM` → `src/ai/providers/OpenAiProvider.ts#chatWithTools` | `test/openai-sdk.test.ts#case:runs%20a%20native%20SDK%20tool%20round%20through%20the%20actual%20AgentRuntime%20exactly%20once`；已读真实 AgentRuntime + OpenAiProvider fixture：断言宿主 execute 只调用一次、两次 HTTP body，第二轮包含第一次 Responses reasoning 的 item_reference。断言已定位，实际执行见页面证据。 | Runtime 在最终取消检查后，向注入 Provider 的 chatWithTools 传递已装配 messages、schemas、effectiveToolChoice、systemPrompt、预算参数与 abortSignal；内置 OpenAI Provider 进入门面 Gateway 路径。 |
+| E-T05-A-06 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`；断言已定位，实际执行见页面证据。样板装配：Service/Builder/Runtime/Pipeline/Adapter/Router/code.read 未替换，provider 为脚本，断言真实内容进入第二轮 role=tool 消息及最终 toolCalls。接缝定位由代码正文补充。 | 模型提出名为 pilot-read 的读取调用。它只表达意图，文件还没有打开。 |
+| E-T05-A-07 | `src/agent/runtime/toolPipeline/runtimeBridge.ts#executeRuntimeToolCall` → `src/tools/runtime/adapter/ToolRouterAdapter.ts#ToolRouterAdapter.execute` | `test/mining-e2e-pipeline.test.ts#case:%E5%81%A5%E5%BA%B7%E6%A8%A1%E5%9D%97%EF%BC%9Aanalyze(%E7%9C%9F%E5%8F%B0%E8%B4%A6)%E2%86%92note_finding(ledger-id)%E2%86%92%E8%B4%A8%E9%87%8F%E9%97%A8%E2%86%92produce%E2%86%92submit%20%E5%85%A8%E9%93%BE%E4%BA%A7%E5%87%BA%201%20%E6%9D%A1%20rule`；源码断言：脚本化 provider + 临时 fixture 仓，真实 Service/Compiler/Builder/Coordinator/PipelineStrategy/Runtime/Adapter/Router/handler，内存 fake gateway。created 长度为1，evidenceRefs≥3，child outcome=completed，lifecycle=pending且ready=false；不证明真实 provider 或 Core durable 写入。断言已定位，实际执行见页面证据。 | request完成后最终检查取消，await runtime.toolRouter.execute；得到Envelope先redactModelBoundEnvelope，再recordExecutedEnvelope和structuredContent/ordinary投影。 装配：真实装配示例test/mining-e2e-pipeline.test.ts:392-423；Single生命周期测试使用router spy。 |
+| E-T05-A-08 | `src/tools/runtime/router.ts#ToolRouter.explain` → `src/tools/runtime/parameters.ts#validateToolParameters` | `test/tool-availability.test.ts#case:keeps%20safe-integer%20admission%20for%20the%20review%20queue%20limit%20before%20host%20allocation`；超过 MAX_SAFE_INTEGER 的 review-queue limit 返回 TOOL_CALL_INVALID/writeState=not-started，宿主 context 和 reader 零调用。 | Ajv 参数校验在 capability、stage、availability 判断之前执行；schema 编译失败与模型参数不匹配使用不同准入阶段/状态。 |
+
 ## 情境对照 · 模型已拿到工具说明，权限还能变吗？
 
 | 条件 | 结果 | 解释 | 依据 |
 | --- | --- | --- | --- |
 | 请求到达前已撤权 | 拒绝分配上下文 | 适配器先用当前授权检查动作。 | [E-T05-C1-04](call-flow.md#evidence-E-T05-C1-04) |
 | 排队期间撤权 | 处理器不会开工 | 获得执行机会后重新检查，不沿用入队时的许可。 | [E-FULLT-01](../06-tool-execution/full-source-review.md#evidence-E-FULLT-01) |
+
+## 中断或失败时，先查什么？
+
+未通过动作或参数检查时，处理器还没有开始。执行之后才出现故障，则要查看返回的写入状态。需要核实时，先向宿主读取结果，不能把未知当成未写入。
+
+[查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 
 ## 输入、输出与副作用
 
@@ -129,7 +158,7 @@ flowchart LR
 | `src/tools/runtime/adapter/ToolRouterAdapter.ts` | 把 runtime router 适配到统一请求/回执合同 |
 | `src/tools/runtime/router.ts` | 参数/能力/阶段/availability 准入、并发调度与 handler 调用 |
 
-## 失败、取消与恢复
+## 失败、取消与恢复的实现细节
 
 - 未知工具、参数错误、能力或阶段拒绝：返回准入错误，拒绝发生在实际副作用前；模型/调用方根据 reason 修正参数或权限。
 - 排队期间取消或撤权：取消可移除等待项；取得 slot 后重读宿主 availability，不能沿用入队时许可。
@@ -164,4 +193,4 @@ System类和system_interaction已退役；CapabilityRegistry私有按名表不�
 
 ## 接着读
 
-[一次工具调用，什么时候开始影响外部世界？](../06-tool-execution/overview.md)
+[命令通过检查后，进程就启动了吗？](../06-tool-execution/overview.md)

@@ -2,10 +2,10 @@ import type { AtlasDocument } from './model';
 import { readerSections } from './sections';
 
 export const route = [
-  ['00-project-overview', '认识项目', '从一个问题看 Agent 的职责'],
-  ['13-complete-sequence', '跟随文件问答', '追踪请求与回执的 18 步'],
-  ['00-core-objects', '分清核心对象', '对照任务、轮次和工具结果'],
-  ['00-design-principles', '理解设计取舍', '为什么需要分开确认结果'],
+  ['00-project-overview', '项目总览', '谁负责一次问答'],
+  ['13-complete-sequence', '执行主线', '跟着一行代码走完两轮'],
+  ['00-core-objects', '核心对象', '请求怎样对上回执'],
+  ['00-design-principles', '设计原则', '为什么取消不等于回滚'],
 ] as const;
 
 type Choice = { label: string; outcome: string; detail: string; document: string; edge: string };
@@ -99,4 +99,24 @@ export function sequenceSteps(source: string): Step[] {
     result.push({ from, to, edge: m[3], action: m[4] });
   }
   return result;
+}
+
+// E 编号用于跳回证据。图中可以隐藏前缀，但不能丢掉原始 ID 或正文里的证据引用。
+export function splitEdgeLabel(value: string, known?: readonly string[]) {
+  // SVG 的两个 tspan 之间可能没有空格。只接受本图已有的编号，拒绝从正文猜一条边。
+  if (known) {
+    const label = value.trim();
+    const id = known.find((k) => label.startsWith(k));
+    const text = id ? label.slice(id.length).trim() : '';
+    return id && text ? { id, text } : null;
+  }
+  const pair = /^(E-[A-Z0-9-]+-\d{2})\s+(.+)$/u.exec(value.trim());
+  return pair ? { id: pair[1], text: pair[2] } : null;
+}
+export function readScale(width: number, available: number) {
+  return Math.min(1.08, Math.max(0.9, available / Math.max(width, 1)));
+}
+
+export function pageName(doc: AtlasDocument) {
+  return doc.body.match(/^# (.+)$/mu)?.[1].replace(/[\x60*_]/gu, '') ?? doc.metadata.title;
 }

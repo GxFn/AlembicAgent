@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 07-memory-context-overview
 topic: "07"
-title: 记忆、上下文与提示 · 职责
+title: 窗口放不下时，什么还能带到下一轮？
 viewType: architecture
 truthKind: current-code
 reviewDepth: L2
@@ -43,47 +43,50 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 07 · 记忆、上下文与提示
+# 窗口放不下时，什么还能带到下一轮？
 
-> 上下文放不下时，哪些事实还能带到下一轮？
+模型看过一段代码，不代表压缩后它仍然看得到原文。工作记忆保留近期发现，消息窗口决定送给模型的内容。另一个维度需要查历史证据时，才会用到已接入的会话存储。
 
-工作记忆保留本次探索的发现和进度，消息窗口负责把有限内容送给模型。会话存储能让其他维度检索已交接的证据，持久记忆依赖宿主提供的存储。系统任务默认只创建工作记忆。
+先读[项目总览](../00-project-overview.md)，也可以直接看[这一段的调用细节](call-flow.md)。
 
-压缩摘要返回时，窗口内容可能已变化。替换前会再核对原消息和读取视图，丢弃过时摘要。模型已经消耗的用量仍然计入本次运行。
+## 情境对照 · 压缩完成时又来了新消息怎么办？
 
-[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 输入已变化 | 丢弃旧摘要 | 不能让迟到的压缩结果覆盖较新的消息。 | [E-FULLM-09](full-source-review.md#evidence-E-FULLM-09) |
+| 快照仍一致 | 替换窗口 | 通过版本和锚点检查才使用压缩后的内容。 | [E-FULLM-10](full-source-review.md#evidence-E-FULLM-10) |
 
-## 一轮工作记忆的来源
+## 为什么不能直接采用刚生成的摘要
+
+压缩也要耗时。新消息可能在摘要生成时到达。替换之前再次核对消息和读取版本，过时的摘要会被丢弃，已经发生的模型费用仍然计入本次运行。
+
+## 本轮信息来自哪里
+
+系统任务新建独立的工作范围。记忆协调器从这个范围组织提示，只有接入会话存储后才能按需检索其他维度。
 
 ```mermaid
-flowchart LR
-  accTitle: 上下文放不下时，哪些事实还能带到下一轮？
-  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
-  n0["系统上下文工厂"]
-  n1["创建工作记忆"]
+flowchart TB
+  accTitle: 本轮信息来自哪里
+  accDescr: 系统任务新建独立的工作范围。记忆协调器从这个范围组织提示，只有接入会话存储后才能按需检索其他维度。
+  n0["系统任务工厂"]
+  n1["记忆协调器"]
   n2["每轮准备"]
-  n3["构建记忆提示"]
-  n4["记忆协调器"]
-  n5["按范围取上下文"]
-  n6["跨维检索"]
-  n7["会话存储"]
-  n0 -->|"E-T07-A-01 划分作用域"| n1
-  n2 -->|"E-T07-A-02 读取发现"| n3
-  n4 -->|"E-T07-A-03 按预算投影"| n5
-  n6 -->|"E-T07-A-04 查找证据"| n7
+  n3["当前工作记忆"]
+  n4["会话存储"]
+  n0 -->|"E-T07-A-01 新建工作范围"| n1
+  n2 -->|"E-T07-A-02 请求动态提示"| n1
+  n1 -->|"E-T07-A-03 按范围读取"| n3
+  n1 -->|"E-T07-A-04 按需检索证据"| n4
 ```
 
 ### 本图术语说明
 
-| 职责 | 对应实现或端口 |
+| 阅读位置 | 对应实现或端口 |
 | --- | --- |
-| 系统上下文工厂 | `src/agent/service/SystemRunContextFactory.ts#createSystemContext` |
-| 创建工作记忆 | `src/agent/memory/MemoryCoordinator.ts#createDimensionScope` |
+| 系统任务工厂 | `src/agent/service/SystemRunContextFactory.ts#createSystemContext` |
+| 记忆协调器 | `src/agent/memory/MemoryCoordinator.ts#createDimensionScope` |
 | 每轮准备 | `src/agent/runtime/AgentRuntime.ts#prepareIteration` |
-| 构建记忆提示 | `src/agent/memory/MemoryCoordinator.ts#buildDynamicMemoryPrompt` |
-| 记忆协调器 | `src/agent/memory/MemoryCoordinator.ts#dynamicPromptForBudget` |
-| 按范围取上下文 | `src/agent/memory/ActiveContext.ts#buildContext` |
-| 跨维检索 | `src/agent/memory/MemoryCoordinator.ts#searchEvidenceWithDiagnostics` |
+| 当前工作记忆 | `src/agent/memory/ActiveContext.ts#buildContext` |
 | 会话存储 | `src/agent/memory/SessionStore.ts#searchEvidence` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
@@ -93,12 +96,11 @@ flowchart LR
 | E-T07-A-03 | `src/agent/memory/MemoryCoordinator.ts#dynamicPromptForBudget` → `src/agent/memory/ActiveContext.ts#buildContext` | `test/memory-context.test.ts#case:returns%20an%20empty%20dynamic%20memory%20prompt%20without%20scopeId%20when%20several%20scopes%20are%20active`；已读用例：两 scope 下缺 scopeId 返回空且告警含 scopes=2；显式指定 dimB 时包含 dimB 发现。另单 scope 用例验证隐式回退仍可写、可读且记 debug。断言已定位；本轮未运行，执行状态另见页面证据。 | 动态 prompt 使用目标 scope、相同 mode 的预算快照与 surplus；ActiveContext.buildContext 只投影 scratchpad 与已压缩观察台账，外层再按 token 预算截断，不把计划或近期原始观察自动拼进此片段。多 scope 且缺 scopeId 返回空并警告。 |
 | E-T07-A-04 | `src/agent/memory/MemoryCoordinator.ts#searchEvidenceWithDiagnostics` → `src/agent/memory/SessionStore.ts#searchEvidence` | `test/memory-context.test.ts#case:returns%20visible%20degraded%20diagnostics%20when%20evidence%20search%20fails`；已读用例：模拟 SessionStore.searchEvidence 抛错，断言 ok=false、degraded=true、results=[]、MEMORY_EVIDENCE_SEARCH_FAILED；缺 SessionStore 用例断言单独缺失原因。断言已定位；本轮未运行，执行状态另见页面证据。 | coordinator 将 query/dimId 交给 SessionStore，缺存储或存储抛错返回结构化 degraded 诊断；SessionStore 的维度报告替换先校验再同步重建证据与 crossRefs。 |
 
-## 情境对照 · 压缩完成时又来了新消息怎么办？
+## 中断或失败时，先查什么？
 
-| 条件 | 结果 | 解释 | 依据 |
-| --- | --- | --- | --- |
-| 输入已变化 | 丢弃旧摘要 | 不能让迟到的压缩结果覆盖较新的消息。 | [E-FULLM-09](full-source-review.md#evidence-E-FULLM-09) |
-| 快照仍一致 | 替换窗口 | 通过版本和锚点检查才使用压缩后的内容。 | [E-FULLM-10](full-source-review.md#evidence-E-FULLM-10) |
+缺少持久记忆时，任务可以只靠工作记忆继续。在多个工作范围同时存在时，漏传范围编号不会随意选取一个维度的内容。
+
+[查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 
 ## 输入、输出与副作用
 
@@ -125,7 +127,7 @@ flowchart LR
 | `src/agent/context/l4MemoryPackage.ts` | 结构化压缩包、摘要覆盖检查与稳定摘要包装 |
 | `src/agent/prompts/insightAnalyst.ts` | 组装分析提示，直接读取 session/semantic memory |
 
-## 失败、取消与恢复
+## 失败、取消与恢复的实现细节
 
 - 持久读取或 embedding 超时：默认读取期限 5 秒，嵌套共享 deadline；持久片段失败降级空段，embedding 失败可回退词法；迟到结果不重新进入消费路径。
 - 多 scope 未指明目标：动态读返回空；noteFinding 拒绝记录并返回 missing-active-context；单 scope 仍允许明确诊断的兼容回退。
@@ -160,4 +162,4 @@ ConversationStore只保留create/append/load；load继续兼容旧[对话摘要]
 
 ## 接着读
 
-[模型引用了一段代码，怎样才能据此创建知识？](../08-evidence-knowledge/overview.md)
+[有了源码引用，为什么还不能算知识已入库？](../08-evidence-knowledge/overview.md)

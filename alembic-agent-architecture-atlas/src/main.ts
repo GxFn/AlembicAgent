@@ -4,8 +4,8 @@ import rawBootstrap from '../evidence/live/bootstrap.json';
 import { docRoute, embeddedEvidenceKey } from '../scripts/relations.mjs';
 import { renderInputKey } from '../scripts/render-contract.mjs';
 import { DiagramScope, verifyDiagrams } from './diagrams';
-import { comparisons, route as learningRoute, sequenceSteps } from './guide';
-import { icon, overview, showDecision } from './home';
+import { comparisons, route as learningRoute, pageName, sequenceSteps } from './guide';
+import { overview, readingPath, showDecision } from './home';
 import { AtlasAssetLoader, digestText, LatestSelection } from './loader';
 import {
   type AtlasDocument,
@@ -23,6 +23,7 @@ import {
   searchCatalog,
 } from './model';
 import { sectionIdentities } from './sections';
+import { atlasMark, icon } from './visuals';
 import './styles.css';
 const loader = new AtlasAssetLoader(rawBootstrap as Bootstrap);
 const navigation = new LatestSelection();
@@ -142,15 +143,75 @@ function starred() {
     return new Set<string>();
   }
 }
+function navGroups() {
+  const docs = documents(),
+    active = parseRoute(location.hash);
+  const order = [
+    'architecture',
+    'vertical-slice',
+    'call-flow',
+    'state',
+    'recovery',
+    'file-dependency',
+    'guide',
+  ];
+  const nav = (id: string, title: string) =>
+    `<a class="navigation-item" href="${docRoute(id)}" ${active.id === id ? 'aria-current="page"' : ''}>${h(title)}</a>`;
+  const groups = [{ id: '00', slug: 'guide', title: '入门与索引' }, ...topics()];
+  return groups
+    .map((t) => {
+      const members = docs
+        .filter((d) => d.metadata.topic === t.id)
+        .sort((a, b) => order.indexOf(a.metadata.viewType) - order.indexOf(b.metadata.viewType));
+      const guide = t.id === '00';
+      const inside = members.some((d) => d.id === active.id);
+      const links = guide
+        ? [
+            ...learningRoute
+              .filter(([id]) => docs.some((d) => d.id === id))
+              .map(([id, label]) => nav(id, label)),
+            ...members
+              .filter((d) => !learningRoute.some(([id]) => id === d.id))
+              .map((d) => nav(d.id, d.metadata.title)),
+          ]
+        : members.map((d) =>
+            nav(
+              d.id,
+              d.metadata.viewType === 'architecture'
+                ? pageName(d)
+                : d.metadata.viewType === 'file-dependency'
+                  ? '文件依赖'
+                  : d.metadata.viewType === 'call-flow'
+                    ? '按调用追踪'
+                    : d.metadata.title,
+            ),
+          );
+      return `<details class="navigation-group" ${inside ? 'open' : ''}><summary>${guide ? icon('book', 16) : `<span>${h(t.id)}</span>`}${h(t.title)}${icon('right', 15)}</summary>${links.join('')}</details>`;
+    })
+    .join('');
+}
+type FindScope = 'docs' | 'cases' | 'saved';
+let findScope: FindScope = 'docs';
+function openSearch(type: FindScope) {
+  const field = required(document.querySelector<HTMLInputElement>('#search-input'));
+  findScope = type;
+  field.value = '';
+  search();
+  const modal = required(document.querySelector<HTMLDialogElement>('#search-dialog'));
+  if (!modal.open) {
+    modal.showModal();
+  }
+  field.focus();
+}
 function bookmark(doc: AtlasDocument) {
-  const button = document.createElement('button');
-  button.className = 'bookmark';
+  const btn = required(document.querySelector<HTMLButtonElement>('#save-place'));
   const draw = () => {
     const on = starred().has(doc.id);
-    button.innerHTML = `${icon('star')}${on ? '已收藏' : '收藏'}`;
-    button.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-pressed', String(on));
+    btn.title = on ? '取消收藏' : '收藏本页';
+    btn.setAttribute('aria-label', btn.title);
   };
-  button.onclick = () => {
+  btn.onclick = () => {
     const ids = starred();
     if (!ids.delete(doc.id)) {
       ids.add(doc.id);
@@ -159,30 +220,46 @@ function bookmark(doc: AtlasDocument) {
     draw();
   };
   draw();
-  required(document.querySelector('.document-meta')).append(button);
+}
+function iconButton(id: string, name: Parameters<typeof icon>[0], label: string) {
+  return `<button id="${id}" class="icon-button" type="button" title="${label}" aria-label="${label}">${icon(name)}</button>`;
 }
 function shell() {
-  app.classList.remove('on-home');
-  document.documentElement.dataset.theme = pref('theme') === 'dark' ? 'dark' : 'light';
-  document.documentElement.classList.toggle('focus-mode', pref('focus') === 'true');
-
-  const current = catalog.current?.id ?? '尚未封存';
-  app.innerHTML = `<a class="skip-link" href="#main-content">跳到正文</a><header class="topbar"><button id="nav-toggle" class="icon-button" aria-label="切换目录" title="切换目录">${icon('menu')}</button><a class="brand" href="#/home"><span class="brand-mark">${icon('map')}</span><span>AlembicAgent<small>ARCHITECTURE ATLAS</small></span></a><button class="search-trigger" id="search-open" aria-label="搜索专题、文件或符号"><span>搜索专题、文件或符号</span><kbd>⌘ K</kbd></button><div class="header-actions"><button id="favorites" title="我的收藏" aria-label="我的收藏">${icon('star')}</button><button id="theme" aria-label="切换明暗主题"></button></div><div class="snapshot-switch"><span class="status-dot"></span><label for="snapshot">阅读版本</label><select id="snapshot"><option value="">当前版本</option>${catalog.history.map((s) => `<option value="${h(s.id)}" ${snapshot?.id === s.id ? 'selected' : ''}>历史 · ${h(s.id)}</option>`).join('')}</select></div></header><div class="layout"><aside class="sidebar" id="sidebar"><div class="side-intro"><span class="eyebrow">阅读导航</span><p>AlembicAgent</p></div><nav aria-label="主要导航"><a class="nav-item" href="#/home"><span>⌂</span> 开始阅读</a><a class="nav-item" href="#/files"><span>⌘</span> 文件与依赖</a><a class="nav-item" href="#/scenarios"><span>↳</span> 从故障出发</a><a class="nav-item" href="#/health"><span>◎</span> 来源与维护</a><a class="nav-item" href="#/doc/01-public-api-and-hosts"><span>↗</span> 宿主接入路线</a><a class="nav-item" href="#/doc/00-diagram-standard"><span>↗</span> 图谱阅读规范</a><div class="nav-heading">${topics().length} 个专题 <span>SOURCE MAPS</span></div>${topics()
-    .map((t) => {
-      const doc = documents().find(
-        (d) => d.metadata.topic === t.id && d.metadata.viewType === 'architecture',
-      );
-      return `<a class="topic-link ${doc ? '' : 'unavailable'}" href="#/doc/${doc?.id ?? `${t.slug}-overview`}"><span class="topic-number">${t.id}</span><span>${h(t.title)}</span></a>`;
-    })
-    .join(
-      '',
-    )}</nav><div class="sidebar-footer"><span class="tiny-label">SOURCE BASELINE</span><code>${h((snapshot?.baselineCommit ?? catalog.git.commit).slice(0, 10))}</code><p>只读架构文档<br>最近封存：${h(current)}</p></div></aside><main id="main-content" tabindex="-1"></main><aside class="evidence-panel" id="evidence" aria-label="来源与证据"></aside></div><dialog id="search-dialog"><div class="dialog-top"><label for="search-input">搜索图谱</label><button id="search-close" aria-label="关闭搜索">✕</button></div><input id="search-input" type="search" placeholder="例如 AgentRuntime、取消、knowledge.submit" autocomplete="off"><div id="search-results" aria-live="polite"></div></dialog><dialog id="source-dialog"><div class="dialog-top"><strong>来源定位</strong><button id="source-close" aria-label="关闭来源">✕</button></div><div id="source-details"></div></dialog><div class="toast" id="toast" role="status"></div>`;
+  const view = parseRoute(location.hash);
+  const rootView = view.kind === 'home' && !new URL(location.href).searchParams.has('verify');
+  document.body.classList.toggle('home', rootView);
+  document.documentElement.dataset.theme =
+    pref('theme') ?? (matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark');
+  document.body.classList.toggle('focus-mode', pref('focus') === 'true' && view.kind === 'doc');
+  document.title = 'AlembicAgent 架构图谱';
+  const primary = [
+    ['#/home', '图谱首页'],
+    ['#/doc/reading-index', '专题目录'],
+    ['#/files', '文件索引'],
+  ];
+  const snapshotPicker = `<label class="snapshot-switch" ${catalog.history.length || snapshot ? '' : 'hidden'}>阅读版本<select id="snapshot"><option value="">当前版本</option>${catalog.history.map((s) => `<option value="${h(s.id)}" ${snapshot?.id === s.id ? 'selected' : ''}>${h(s.id)}</option>`).join('')}</select></label>`;
+  app.innerHTML = `<a class="skip-link" href="#main-content">跳到正文</a><header class="topbar"><div class="topbar-inner">
+ ${iconButton('menu-toggle', 'menu', '打开图谱导航')}
+ <a class="brand" href="#/home" aria-label="AlembicAgent 图谱首页">${atlasMark}AlembicAgent</a>
+ <nav class="primary-nav" aria-label="主导航">${primary.map(([url, name]) => `<a href="${url}" ${(location.hash || '#/home').split('?')[0] === url ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
+ <div class="utilities"><button id="search-open" aria-label="搜索图谱" aria-haspopup="dialog">${icon('search', 16)}<span>搜索图谱</span><kbd>⌘ K</kbd></button>
+ ${iconButton('favorites', 'bookmark', '我的收藏')}${iconButton('theme', 'moon', '切换主题')}</div></div></header>
+ <div class="workspace"><div id="nav-scrim" hidden></div><aside id="sidebar" class="sidebar" aria-label="图谱导航">
+ <div class="sidebar-heading">图谱导航${iconButton('nav-close', 'close', '关闭导航')}</div>
+ <nav>${navGroups()}<div class="side-more"><a href="#/files">${icon('files', 16)} 文件与依赖</a><a href="#/scenarios">${icon('route', 16)} 从故障出发</a><a href="#/health">${icon('activity', 16)} 来源与维护</a>${snapshotPicker}</div></nav>
+ </aside><main id="main-content" class="main-content" tabindex="-1"></main><aside class="context-panel" id="evidence" aria-label="本页目录与证据"></aside></div>
+ <dialog id="search-dialog" aria-label="查找图谱"><div class="search-wrap">${icon('search')}<input id="search-input" type="search" aria-label="检索图谱" placeholder="搜索专题、文件、符号或证据编号" autocomplete="off"><button id="search-close" aria-label="关闭搜索">Esc</button></div>
+ <div class="finder-tabs"><button data-scope="docs">当前图谱</button><button data-scope="cases">情境对照</button><button data-scope="saved">我的收藏</button></div>
+ <div id="search-results" class="search-results" aria-live="polite"></div><div class="search-footer"><span>↑ ↓　选择</span><span>↵　打开</span><span>Esc　关闭</span></div></dialog>
+ <dialog id="source-dialog"><div class="dialog-top"><strong>来源定位</strong>${iconButton('source-close', 'close', '关闭来源')}</div><div id="source-details"></div></dialog>
+ <div id="notice" role="status"></div>${iconButton('back-top', 'left', '回到页首')}`;
   const theme = required(document.querySelector<HTMLButtonElement>('#theme'));
-  const paintTheme = () => {
+  function paintTheme() {
     const dark = document.documentElement.dataset.theme === 'dark';
     theme.innerHTML = icon(dark ? 'sun' : 'moon');
-    theme.title = dark ? '浅色模式' : '深色模式';
-  };
+    theme.title = dark ? '切换到浅色主题' : '切换到深色主题';
+    theme.setAttribute('aria-label', theme.title);
+  }
   paintTheme();
   theme.onclick = () => {
     const value = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -190,75 +267,187 @@ function shell() {
     save('theme', value);
     paintTheme();
   };
-  required(document.querySelector<HTMLButtonElement>('#favorites')).onclick = () => {
-    const saved = starred();
-    const available = documents().filter((d) => saved.has(d.id));
-    required(document.querySelector('#source-details')).innerHTML =
-      `<h2>我的收藏</h2>${available.length ? available.map((d) => `<a class="search-result" href="${docRoute(d.id)}">${h(d.metadata.title)}</a>`).join('') : '<p>当前版本还没有收藏。打开文档，选择标题上方的「收藏」。</p>'}`;
-    required(document.querySelector<HTMLDialogElement>('#source-dialog')).showModal();
-  };
   const side = required(document.querySelector<HTMLElement>('#sidebar'));
-  const toggle = required(document.querySelector<HTMLButtonElement>('#nav-toggle'));
-  toggle.onclick = () => {
-    if (app.classList.contains('on-home') || matchMedia('(max-width:800px)').matches) {
-      side.classList.toggle('is-open');
+  const scrim = required(document.querySelector<HTMLElement>('#nav-scrim'));
+  const menu = required(document.querySelector<HTMLButtonElement>('#menu-toggle'));
+  const closeMenu = required(document.querySelector<HTMLButtonElement>('#nav-close'));
+  function setOpen(open: boolean) {
+    side.classList.toggle('open', open);
+    scrim.hidden = !open;
+    menu.setAttribute('aria-expanded', String(open));
+    if (open) {
+      closeMenu.focus();
+    } else {
+      menu.focus();
+    }
+  }
+  menu.onclick = () => setOpen(true);
+  closeMenu.onclick = () => setOpen(false);
+  scrim.onclick = () => setOpen(false);
+  required(document.querySelector<HTMLSelectElement>('#snapshot')).onchange = (e) => {
+    const id = (e.target as HTMLSelectElement).value;
+    const url = new URL(location.href);
+    if (id) {
+      url.searchParams.set('snapshot', id);
+    } else {
+      url.searchParams.delete('snapshot');
+    }
+    history.pushState({}, '', url);
+    void navigate();
+  };
+  const dialog = required(document.querySelector<HTMLDialogElement>('#search-dialog'));
+  const source = required(document.querySelector<HTMLDialogElement>('#source-dialog'));
+  const input = required(document.querySelector<HTMLInputElement>('#search-input'));
+  required(document.querySelector<HTMLButtonElement>('#search-open')).onclick = () =>
+    openSearch('docs');
+  required(document.querySelector<HTMLButtonElement>('#favorites')).onclick = () =>
+    openSearch('saved');
+  required(document.querySelector<HTMLButtonElement>('#search-close')).onclick = () =>
+    dialog.close();
+  required(document.querySelector<HTMLButtonElement>('#source-close')).onclick = () =>
+    source.close();
+  input.oninput = search;
+  dialog.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach((btn) => {
+    btn.onclick = () => openSearch(btn.dataset.scope as FindScope);
+  });
+  dialog.onkeydown = (e) => {
+    const links = [...dialog.querySelectorAll<HTMLAnchorElement>('#search-results a')];
+    if (!links.length) {
       return;
     }
-    save('focus', String(document.documentElement.classList.toggle('focus-mode')));
-  };
-  app.onclick = (event) => {
-    if (event.target instanceof Element) {
-      if (!event.target.closest('#nav-toggle,#sidebar') || event.target.closest('#sidebar a')) {
-        side.classList.remove('is-open');
-      }
-      if (event.target.closest('dialog a')) {
-        document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
-      }
+    if (e.key === 'Enter' && e.target === input) {
+      e.preventDefault();
+      links[0].click();
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const index = links.indexOf(document.activeElement as HTMLAnchorElement);
+      const next = index + (e.key === 'ArrowDown' ? 1 : -1);
+      (next < 0 || next >= links.length ? input : links[next]).focus();
     }
   };
-  required(document.querySelector<HTMLSelectElement>('#snapshot')).addEventListener(
-    'change',
-    (event) => {
-      const id = (event.target as HTMLSelectElement).value;
-      const url = new URL(location.href);
-      if (id) {
-        url.searchParams.set('snapshot', id);
-      } else {
-        url.searchParams.delete('snapshot');
-      }
-      history.pushState({}, '', url);
-      void navigate();
-    },
-  );
-  const dialog = required(document.querySelector<HTMLDialogElement>('#search-dialog'));
-  required(document.querySelector('#search-open')).addEventListener('click', () => {
-    dialog.showModal();
-    required(document.querySelector<HTMLInputElement>('#search-input')).focus();
-  });
-  required(document.querySelector('#search-close')).addEventListener('click', () => dialog.close());
-  required(document.querySelector('#source-close')).addEventListener('click', () =>
-    required(document.querySelector<HTMLDialogElement>('#source-dialog')).close(),
-  );
-  required(document.querySelector<HTMLInputElement>('#search-input')).addEventListener(
-    'input',
-    search,
-  );
+  const top = required(document.querySelector<HTMLButtonElement>('#back-top'));
+  top.hidden = true;
+  top.onclick = () => {
+    window.scrollTo(0, 0);
+    required(document.querySelector<HTMLElement>('#main-content')).focus({ preventScroll: true });
+  };
+  window.onscroll = () => {
+    top.hidden = window.scrollY < 450;
+  };
+  app.onclick = (event) => {
+    if (!(event.target instanceof Element)) {
+      return;
+    }
+    if (event.target.closest('dialog a')) {
+      document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+    }
+    if (event.target.closest('#sidebar a') && side.classList.contains('open')) {
+      setOpen(false);
+    }
+    if (
+      event.target.closest('#outline-toggle,#evidence') === null ||
+      event.target.closest('#evidence a')
+    ) {
+      setOutline(false);
+    }
+  };
 }
+function setOutline(open: boolean) {
+  document.querySelector('#evidence')?.classList.toggle('open', open);
+  document.querySelector('#outline-toggle')?.setAttribute('aria-expanded', String(open));
+}
+function docBar(doc: AtlasDocument) {
+  const t = topics().find((t) => t.id === doc.metadata.topic);
+  const root = t
+    ? documents().find((d) => d.metadata.topic === t.id && d.metadata.viewType === 'architecture')
+        ?.id
+    : null;
+  const good = !snapshot && doc.freshness === 'matched' && !doc.errors.length;
+  return `<div id="doc-bar"><div class="crumbs"><a href="#/home">首页</a>${icon('right', 14)}<a href="${docRoute(root ?? 'reading-index')}">${h(t ? `${t.id} ${t.title}` : '阅读指南')}</a>
+ <span class="status-mark ${good ? 'status-current' : 'status-stale'}">${snapshot ? '历史' : good ? '当前' : '待复核'}</span></div><div class="doc-actions">
+ ${iconButton('save-place', 'bookmark', '收藏本页')}${iconButton('copy-link', 'link', '复制当前链接')}${iconButton('focus-mode', 'panel', '切换专注阅读')}${iconButton('outline-toggle', 'list', '本页目录与证据')}</div></div>`;
+}
+function connectBar(doc: AtlasDocument) {
+  bookmark(doc);
+  const focus = required(document.querySelector<HTMLButtonElement>('#focus-mode'));
+  const outline = required(document.querySelector<HTMLButtonElement>('#outline-toggle'));
+  const panel = required(document.querySelector('#evidence'));
+  focus.setAttribute('aria-pressed', String(document.body.classList.contains('focus-mode')));
+  focus.onclick = () => {
+    const value = document.body.classList.toggle('focus-mode');
+    save('focus', String(value));
+    focus.setAttribute('aria-pressed', String(value));
+    setOutline(false);
+  };
+  outline.onclick = () => setOutline(!panel.classList.contains('open'));
+  required(document.querySelector<HTMLButtonElement>('#copy-link')).onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      toast('已复制当前链接');
+    } catch {
+      showAsset('复制当前链接', location.href);
+    }
+  };
+}
+
 function toast(message: string) {
-  const node = required(document.querySelector<HTMLElement>('#toast'));
+  const node = required(document.querySelector<HTMLElement>('#notice'));
   node.textContent = message;
   node.classList.add('visible');
   window.setTimeout(() => node.classList.remove('visible'), 2200);
 }
 function search() {
   const query = required(document.querySelector<HTMLInputElement>('#search-input')).value;
+  const terms = query.trim().toLowerCase();
+  const host = required(document.querySelector<HTMLElement>('#search-results'));
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-scope]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.scope === findScope));
+  }
+  const options = casesForVersion();
+  const noMatches = '<p class="empty">没有匹配结果，试试问题中的一个词。</p>';
+  if (findScope === 'cases') {
+    host.innerHTML =
+      options
+        .filter((c) =>
+          [c.question, ...c.choices.flatMap((v) => [v.label, v.outcome, v.edge, v.detail])]
+            .join(' ')
+            .toLowerCase()
+            .includes(terms),
+        )
+        .map(
+          (c) =>
+            `<a href="${docRoute(c.doc, c.id)}"><span class="result-number">${h(c.topic)}</span><span><strong>${h(c.question)}</strong><small>${h(c.choices.map((v) => v.label).join(' / '))}</small></span></a>`,
+        )
+        .join('') || noMatches;
+    return;
+  }
+  if (findScope === 'saved' || !terms) {
+    const saved = starred();
+    const list = documents().filter((doc) =>
+      findScope === 'saved'
+        ? saved.has(doc.id)
+        : doc.metadata.viewType === 'architecture' || doc.id === '00-project-overview',
+    );
+    host.innerHTML =
+      list
+        .filter((doc) =>
+          [pageName(doc), doc.metadata.title, doc.path].join(' ').toLowerCase().includes(terms),
+        )
+        .map(
+          (doc) =>
+            `<a href="${docRoute(doc.id)}">${icon(findScope === 'saved' ? 'bookmark' : 'book', 16)}<span>${h(pageName(doc))}</span></a>`,
+        )
+        .join('') ||
+      (terms ? noMatches : '<p class="empty">打开一篇文档，点击书签即可在这里找到它。</p>');
+    return;
+  }
   const result = searchCatalog(documents(), inventory().files, query);
   const key = query.trim().toUpperCase();
   const resultRoute = (doc: AtlasDocument, section?: string) =>
     doc.rows.some((r) => r.id === key)
       ? docRoute(doc.id, undefined, key)
       : docRoute(doc.id, section);
-  const host = required(document.querySelector('#search-results'));
   host.innerHTML = query.trim()
     ? `<p class="search-count">${result.totalDocuments} 篇文档 · ${result.totalFiles} 个文件；展示前 ${result.documents.length} 篇／${result.files.length} 个</p>${result.documents.length ? '<h3>专题与说明</h3>' : ''}${result.documents.map((d) => `<a class="search-result" href="${resultRoute(d, d.section)}"><span>${h(d.metadata.title)}</span><small>${viewNames[d.metadata.viewType]} · ${snapshot ? '历史时点' : h(d.freshness)} · 专题 ${d.metadata.topic}</small><p>${h(d.snippet)}</p></a>`).join('')}${result.files.length ? '<h3>文件与符号</h3>' : ''}${result.files
         .map(
@@ -343,12 +532,14 @@ function fillToc(doc: AtlasDocument) {
     return;
   }
   toc.replaceChildren();
-  document.querySelectorAll<HTMLElement>('.prose h2').forEach((heading) => {
-    const link = document.createElement('a');
-    link.textContent = heading.textContent;
-    link.href = docRoute(doc.id, heading.id);
-    toc.append(link);
-  });
+  document
+    .querySelectorAll<HTMLElement>('.prose h2,.prose .reference-fold summary')
+    .forEach((heading) => {
+      const link = document.createElement('a');
+      link.textContent = heading.textContent;
+      link.href = docRoute(doc.id, heading.id);
+      toc.append(link);
+    });
 }
 function locateRoute() {
   const route = parseRoute(location.hash);
@@ -361,7 +552,11 @@ function locateRoute() {
   }
   const target = document.getElementById(id);
   if (target) {
-    target.scrollIntoView({ block: 'start' });
+    reveal(target);
+    if (target.parentElement instanceof HTMLDetailsElement) {
+      target.parentElement.open = true;
+    }
+    target.scrollIntoView({ block: 'start', behavior: 'instant' });
     if (route.edge && activeDocument) {
       target.classList.add('evidence-selected');
       sideEvidence(activeDocument, route.edge);
@@ -472,61 +667,58 @@ function healthPage(main: HTMLElement) {
   update();
 }
 
+// 当前数据与历史快照各自缓存，避免渲染一次对话框就重新解析所有地图。
+const caseIndex = new WeakMap<AtlasDocument[], ReturnType<typeof comparisons>>();
+function casesForVersion() {
+  const all = documents();
+  const items = caseIndex.get(all) ?? comparisons(all);
+  caseIndex.set(all, items);
+  return items;
+}
 function home(main: HTMLElement) {
-  app.classList.add('on-home');
+  // 历史包若没有记录版本，不能借用当前 package 的版本号。
+  const api = (snapshot ?? catalog).publicApi;
+  const edition =
+    api &&
+    typeof api === 'object' &&
+    'packageVersion' in api &&
+    typeof api.packageVersion === 'string'
+      ? `v${api.packageVersion}`
+      : '';
+
   const all = documents();
   overview(
     main,
     all,
     topics(),
-    comparisons(all),
+    casesForVersion(),
     inventory().files.filter((f) => f.kind === 'source').length,
     all[0]?.metadata.baselineCommit ?? catalog.git.commit,
+    snapshot ? `历史快照 ${edition}` : edition || '当前版本',
+    () => openSearch('cases'),
   );
+  const picker = document.querySelector<HTMLElement>('.snapshot-switch');
+  if (picker && !picker.hidden) {
+    main.prepend(picker);
+  }
 }
 function markdown(body: string) {
   return DOMPurify.sanitize(marked.parse(body, { async: false, gfm: true }) as string);
 }
 function docPage(main: HTMLElement, doc: AtlasDocument) {
   activeDocument = doc;
-  const order = [
-    'architecture',
-    'vertical-slice',
-    'call-flow',
-    'state',
-    'recovery',
-    'file-dependency',
-    'guide',
-  ];
-  const siblings = documents()
-    .filter((d) => d.metadata.topic === doc.metadata.topic)
-    .sort((a, b) => order.indexOf(a.metadata.viewType) - order.indexOf(b.metadata.viewType));
+  document.title = `${pageName(doc)} · AlembicAgent`;
   const body = doc.body.replace(
     /```mermaid\r?\n[\s\S]*?```/gu,
     () => '<div class="diagram-placeholder"></div>',
   );
-  main.innerHTML = `<div class="breadcrumb"><a href="#/home">架构图谱</a><span>/</span>${h(topics().find((t) => t.id === doc.metadata.topic)?.title ?? '阅读指南')}</div><div class="document-meta">${badge(snapshot ? '历史阅读' : (truthNames[doc.metadata.truthKind] ?? doc.metadata.truthKind))}${badge(snapshot ? '历史时点' : doc.freshness === 'matched' ? '来源一致' : '来源待复核', doc.freshness === 'matched' && !snapshot ? 'good' : 'warning')}<span>${h(doc.metadata.reviewDepth)} · ${h(doc.metadata.verifiedAt)}</span></div><nav class="document-tabs" aria-label="专题视图">${siblings.map((d) => `<a class="${d.id === doc.id ? 'active' : ''}" href="#/doc/${d.id}">${h(d.metadata.viewType === 'guide' || siblings.filter((other) => other.metadata.viewType === d.metadata.viewType).length > 1 ? d.metadata.title : (viewNames[d.metadata.viewType] ?? d.metadata.title))}</a>`).join('')}</nav>${doc.errors.length ? `<div class="warning-panel"><strong>这份说明需要复核</strong><p>${doc.errors.map(h).join('<br>')}</p></div>` : ''}<article class="prose">${markdown(body)}</article><div class="bottom-note">来源和验证范围见右侧证据栏；窄屏位于正文下方。<a href="#/files">查看文件依赖 ↗</a></div>`;
+  main.innerHTML = `${docBar(doc)}${doc.errors.length ? `<div class="warning-panel">当前材料有待复核的输入。${doc.errors.map(h).join('<br>')}</div>` : ''}<article class="article prose">${markdown(body)}</article>`;
   sideEvidence(doc);
-  bookmark(doc);
-  const all = documents();
-  const comparisonsHere = comparisons(all).filter((c) => c.doc === doc.id);
-  const currentIndex = learningRoute.findIndex(([id]) => id === doc.id);
+  connectBar(doc);
+  const comparisonsHere = casesForVersion().filter((c) => c.doc === doc.id);
   const prose = required(main.querySelector<HTMLElement>('.prose'));
-  if (currentIndex !== -1) {
-    const bar = document.createElement('nav');
-    bar.className = 'learning-bar';
-    bar.setAttribute('aria-label', '入门阅读路线');
-    bar.innerHTML = learningRoute
-      .map(([id, title], i) =>
-        all.some((d) => d.id === id)
-          ? `<a href="${docRoute(id)}" class="${currentIndex === i ? 'here' : ''}">0${i + 1} ${h(title)}</a>`
-          : '',
-      )
-      .join('');
-    prose.before(bar);
-    if (doc.metadata.topic === '00') {
-      main.querySelector('.document-tabs')?.remove();
-    }
+  if (learningRoute.some(([id]) => doc.id === id)) {
+    prose.insertAdjacentHTML('beforeend', readingPath(documents(), doc.id));
   }
   main.querySelectorAll<HTMLAnchorElement>('.prose a').forEach((link) => {
     const href = link.getAttribute('href') ?? '';
@@ -580,7 +772,6 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
   headings.forEach((heading, index) => {
     heading.id = headingIds[index];
   });
-  fillToc(doc);
   for (const item of comparisonsHere) {
     const heading = document.getElementById(item.id);
     const table = heading?.nextElementSibling;
@@ -588,18 +779,11 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
       continue;
     }
     const card = document.createElement('div');
-    card.className = 'decision';
-    showDecision(card, item);
-    table.replaceWith(card);
+    table.before(card);
+    showDecision(card, item, table);
+    heading.textContent = item.question;
   }
-  if (comparisonsHere.length) {
-    const links = document.createElement('div');
-    links.className = 'case-links';
-    links.innerHTML = comparisonsHere
-      .map((c) => `<a href="${docRoute(doc.id, c.id)}">对照 · ${h(c.question)} ↘</a>`)
-      .join('');
-    prose.querySelector('blockquote')?.after(links);
-  }
+  fillToc(doc);
   main.querySelectorAll<HTMLElement>('.prose code').forEach((code) => {
     if (code.closest('pre')) {
       return;
@@ -618,9 +802,17 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
         } catch {
           /*显示原文*/
         }
-        button.textContent = `${p} · ${title}`;
+        button.title = `${p} · ${title}`;
+        button.setAttribute('aria-label', button.title);
+        button.textContent = code.closest('td') ? `${p.split('/').at(-1)} ↗` : button.title;
       } else {
-        button.textContent = text;
+        const [file, symbol] = text.split('#');
+        if (code.closest('td') && symbol) {
+          button.textContent = `${file.split('/').at(-1)} · ${symbol}`;
+          button.setAttribute('aria-label', text);
+        } else {
+          button.textContent = text;
+        }
       }
       button.addEventListener('click', () => showSource(text));
       code.replaceWith(button);
@@ -650,6 +842,7 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
       row.cells[0].replaceChildren(button);
     }
   });
+  groupReferences(prose);
   const placeholders = main.querySelectorAll<HTMLElement>('.diagram-placeholder');
   const rendered = [...placeholders].map((host, index) => {
     host.className = 'diagram-host';
@@ -671,6 +864,95 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
     }
   });
 }
+function reveal(target: Element) {
+  for (let current = target.parentElement; current; current = current.parentElement) {
+    if (current instanceof HTMLDetailsElement) {
+      current.open = true;
+    }
+  }
+}
+// 阅读路径先呈现问题、结论和流向。证据表留在对应图下，收到深链或图中点击时自动展开。
+function groupReferences(article: HTMLElement) {
+  for (const placeholder of article.querySelectorAll('.diagram-placeholder')) {
+    const heading = placeholder.nextElementSibling;
+    if (heading?.tagName !== 'H3' || heading.textContent?.trim() !== '本图术语说明') {
+      continue;
+    }
+    const evidence = document.createElement('details');
+    evidence.className = 'sources';
+    heading.before(evidence);
+    let cursor: Element | null = heading;
+    while (
+      cursor &&
+      !cursor.matches('h2,h1,.diagram-placeholder') &&
+      (cursor === heading || !/^H[3-6]$/u.test(cursor.tagName))
+    ) {
+      const next: Element | null = cursor.nextElementSibling;
+      const end = cursor.matches('table') && cursor.querySelector('.edge-ref');
+      evidence.append(cursor);
+      if (end) {
+        break;
+      }
+      cursor = next;
+    }
+    const count = evidence.querySelectorAll('.edge-ref').length;
+    if (!count) {
+      evidence.replaceWith(...evidence.childNodes);
+      continue;
+    }
+    evidence.insertAdjacentHTML(
+      'afterbegin',
+      `<summary>${icon('book', 16)} 查看实现与测试依据 <small>${count} 条关系</small>${icon('right', 15)}</summary>`,
+    );
+  }
+  for (const table of article.querySelectorAll('table')) {
+    if (table.closest('.table-scroll')) {
+      continue;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'table-scroll';
+    table.before(wrap);
+    wrap.append(table);
+    if (table.querySelector('.edge-ref')) {
+      table.classList.add('evidence-table');
+      const fields = [...table.querySelectorAll('thead th')].map(
+        (c) => c.textContent?.trim() ?? '',
+      );
+      table.querySelectorAll('tbody tr').forEach((row) => {
+        [...row.querySelectorAll('td')].forEach((td, i) => {
+          td.dataset.field = fields[i];
+        });
+      });
+    }
+  }
+  // 原始资料保留在正文内，先读主线的读者不必逐项穿过文件清单与版本沿革。
+  if (activeDocument?.metadata.viewType === 'architecture') {
+    const h2 = [...article.querySelectorAll(':scope > h2')];
+    for (const h of h2) {
+      if (
+        !/^(输入、输出与副作用|从这些文件开始|已知边界与未验证范围|失败、取消与恢复的实现细节|.*的补充说明|补充核对|实现细节与边界)/u.test(
+          h.textContent ?? '',
+        )
+      ) {
+        continue;
+      }
+      const details = document.createElement('details');
+      details.className = 'reference-fold';
+      const summary = document.createElement('summary');
+      summary.textContent = h.textContent;
+      details.append(summary);
+      h.before(details);
+      summary.id = h.id;
+      while (
+        details.nextElementSibling &&
+        !details.nextElementSibling.matches('h2,.reading-path')
+      ) {
+        details.append(details.nextElementSibling);
+      }
+      h.remove();
+    }
+  }
+}
 function selectGraph(label: string) {
   const id = label.match(/E-[A-Z0-9-]+-\d{2}/u)?.[0];
   if (id) {
@@ -684,6 +966,7 @@ function selectGraph(label: string) {
         sideEvidence(activeDocument, id);
         history.replaceState({}, '', docRoute(activeDocument.id, undefined, id));
       }
+      reveal(row);
       row.scrollIntoView({ behavior: 'smooth', block: 'center' });
       toast(`已定位 ${id}`);
     } else {
@@ -1055,10 +1338,14 @@ function render() {
   document.querySelectorAll<HTMLAnchorElement>('.sidebar a').forEach((a) => {
     if (a.hash === (location.hash.split('?')[0] || '#/home')) {
       a.classList.add('active');
+      const side = a.closest<HTMLElement>('#sidebar');
+      if (side && a.offsetTop > side.offsetHeight - 80) {
+        side.scrollTop = Math.max(0, a.offsetTop - 160);
+      }
     }
   });
   if (!route.section && !route.edge) {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   } else {
     locateRoute();
   }
@@ -1075,7 +1362,10 @@ window.addEventListener('popstate', () => {
 });
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
-    document.querySelector('#sidebar')?.classList.remove('is-open');
+    setOutline(false);
+    if (document.querySelector('#sidebar.open')) {
+      document.querySelector<HTMLButtonElement>('#nav-close')?.click();
+    }
     const expanded = document.querySelector('.diagram-host.expanded');
     expanded?.classList.remove('expanded');
     const full = expanded?.querySelector('button[data-zoom="full"]');
@@ -1091,7 +1381,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.key === '/' || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) {
     event.preventDefault();
-    document.querySelector<HTMLDialogElement>('#search-dialog')?.showModal();
+    openSearch('docs');
     document.querySelector<HTMLInputElement>('#search-input')?.focus();
   }
 });

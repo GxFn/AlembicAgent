@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 11-observability-overview
 topic: "11"
-title: 事件、诊断与脱敏 · 职责
+title: 同一条工具结果，为什么日志里看到的不同？
 viewType: architecture
 truthKind: current-code
 reviewDepth: L2
@@ -42,55 +42,11 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 11 · 事件、诊断与脱敏
+# 同一条工具结果，为什么日志里看到的不同？
 
-> 工具已经执行，为什么日志里的内容不同？
+开发者看到的是为观察而生成的副本。工具结果保留执行状态，事件只取展示需要的字段，再按通道处理敏感内容。
 
-开发者事件是专门生成的展示副本。运行时提取可观察字段，按渠道处理敏感内容，再通知监听者。业务回执保留原本的状态和身份。
-
-观察者报错会留下诊断，已完成的工具不会为一条失败的通知再执行。执行前有权阻断的 Hook 另有职责，它可以在工具开始前拒绝调用。
-
-[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
-
-## 观察者如何接收事件
-
-```mermaid
-flowchart LR
-  accTitle: 工具已经执行，为什么日志里的内容不同？
-  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
-  n0["模型输入"]
-  n1["生成观察事件"]
-  n2["默认钩子"]
-  n3["事件总线"]
-  n4["钩子异常"]
-  n5["诊断记录"]
-  n6["工具结束事件"]
-  n7["展示脱敏"]
-  n0 -->|"E-T11-A-01 提取可见字段"| n1
-  n2 -->|"E-T11-A-02 转发模型事件"| n3
-  n4 -->|"E-T11-A-03 记录失败"| n5
-  n6 -->|"E-T11-A-04 处理敏感字段"| n7
-```
-
-### 本图术语说明
-
-| 职责 | 对应实现或端口 |
-| --- | --- |
-| 模型输入 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.assembleLlmInput` |
-| 生成观察事件 | `src/agent/runtime/processEvents.ts#projectLlmInputEvent` |
-| 默认钩子 | `src/agent/runtime/HookSystem.ts#registerDefaultHooks` |
-| 事件总线 | `src/agent/runtime/AgentEventBus.ts#AgentEventBus.publish` |
-| 钩子异常 | `src/agent/runtime/HookSystem.ts#HookSystem.recordHookError` |
-| 诊断记录 | `src/agent/runtime/DiagnosticsCollector.ts#DiagnosticsCollector.warn` |
-| 工具结束事件 | `src/agent/runtime/processEvents.ts#projectToolEndEvent` |
-| 展示脱敏 | `src/agent/utils/Redaction.ts#redactDeveloperText` |
-
-| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
-| --- | --- | --- | --- |
-| E-T11-A-01 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.assembleLlmInput` → `src/agent/runtime/processEvents.ts#projectLlmInputEvent` | `test/native-provider-sdk.test.ts#case:executes%20one%20actual%20Runtime%20tool%20round%20and%20keeps%20native%20reasoning%20out%20of%20progress%20events`；已读真实 Runtime 的多 Provider fixture：断言宿主执行一次、模型请求两次，并且 progress JSON 不含 fixture hidden reasoning 或签名。断言已定位，实际执行见页面证据。 | Runtime 在装配与测量完成后调用纯投影器，将实际 provider 消息、工具 schema、请求/有效 toolChoice 与输入估算组成开发者事件；模型原生隐藏推理不会作为展示正文。 |
-| E-T11-A-02 | `src/agent/runtime/HookSystem.ts#registerDefaultHooks` → `src/agent/runtime/AgentEventBus.ts#AgentEventBus.publish` | `test/hook-system-event-constants.test.ts#case:bridges%20only%20llm%3Acall%3A*%20under%20the%20AgentEvents%20constant%20values`；默认注册恰好两个 llm 桥，旧 agent:exit 手动事件不再产生 step:completed。断言已定位，实际执行见页面证据。 | 只桥接 llm:call:before/after → LLM_CALL_START/END。工具开始/结束由 Runtime 直接发布；旧 agent:exit 桥与从未分发 HookEvent 已退役。 |
-| E-T11-A-03 | `src/agent/runtime/HookSystem.ts#HookSystem.recordHookError` → `src/agent/runtime/DiagnosticsCollector.ts#DiagnosticsCollector.warn` | `test/hook-system-run-diagnostics.test.ts#case:records%20a%20throwing%20tool%3Aexecute%3Abefore%20hook%20as%20a%20hook_handler_failed%20warning%20without%20blocking%20the%20tool`；已读真实 Runtime 用例：hook 抛错后工具仍执行一次、回复 done，运行诊断含单条 tool 归属 warning 且不含合成秘密。另读取双 sink 用例确认失败只归属对应 dispatch。断言已定位，实际执行见页面证据。 | 钩子错误先脱敏后写本地 hookErrors、processEvent metadata 与当次 dispatch 的 diagnostics sink；sink 自身失败隔离。tool:execute:before 抛错不等于返回 false，不自动阻断工具。 |
-| E-T11-A-04 | `src/agent/runtime/processEvents.ts#projectToolEndEvent` → `src/agent/utils/Redaction.ts#redactDeveloperText` | `test/evidence-ledger-readback.test.ts#case:%E5%9B%9E%E8%AF%BB%E5%8E%9F%E6%96%87%E4%B8%8D%E5%86%99%E5%9B%9E%E5%8F%B0%E8%B4%A6%EF%BC%8C%E5%BC%80%E5%8F%91%E8%80%85%E4%BA%8B%E4%BB%B6%E4%BB%8D%E7%BB%8F%20processEvents%20%E8%84%B1%E6%95%8F`；已读用例：evidence.get 可给模型返回 verbatim，台账文件与 stats 保持不变且不含合成秘密；把该结果交给 projectToolEndEvent 后，开发者事件不含秘密。断言已定位，实际执行见页面证据。 | 投影器只对展示 content.text 进行脱敏，并保留 duration/cache/status 等 metadata；原业务回执与模型回读通道不被此投影器原地改写。 |
+先读[项目总览](../00-project-overview.md)，也可以直接看[这一段的调用细节](call-flow.md)。
 
 ## 情境对照 · 同一段内容在不同通道怎么处理？
 
@@ -99,6 +55,56 @@ flowchart LR
 | 给开发者展示 | 生成脱敏副本 | 保留业务结果，展示文本单独处理。 | [E-SOURCE-04](source-policy-and-channels.md#evidence-E-SOURCE-04) |
 | 作为生产证据 | 按来源处理 | 结合工具和文件来源生成待存储内容。 | [E-SOURCE-02](source-policy-and-channels.md#evidence-E-SOURCE-02) |
 | 作为原样见证 | 先检查能否接收 | 不符合条件就拒绝，不能把改写后的内容充作原件。 | [E-SOURCE-06](source-policy-and-channels.md#evidence-E-SOURCE-06) |
+
+## 为什么通知失败不能重新调用工具
+
+观察发生时，工具可能早已写入。重放工具来补一条日志，会重复真实操作。通知失败进入诊断，执行前负责准入的钩子仍然可以阻断尚未开始的动作。
+
+## 展示内容和诊断怎样分开
+
+从运行时看两类职责。事件投影负责整理和脱敏，钩子负责分发通知并记录观察失败。
+
+```mermaid
+flowchart TB
+  accTitle: 展示内容和诊断怎样分开
+  accDescr: 从运行时看两类职责。事件投影负责整理和脱敏，钩子负责分发通知并记录观察失败。
+  n0["运行时"]
+  n1["事件投影"]
+  n2["事件钩子"]
+  n3["事件总线"]
+  n4["诊断记录"]
+  n5["脱敏副本"]
+  n0 -->|"E-T11-A-01 提取模型输入"| n1
+  n2 -->|"E-T11-A-02 转发模型事件"| n3
+  n2 -->|"E-T11-A-03 记录通知异常"| n4
+  n1 -->|"E-T11-A-04 处理工具结果"| n5
+  n0 -->|"E-T11-A-05 发出生命周期通知"| n2
+```
+
+### 本图术语说明
+
+| 阅读位置 | 对应实现或端口 |
+| --- | --- |
+| 运行时 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.assembleLlmInput` |
+| 事件投影 | `src/agent/runtime/processEvents.ts#projectLlmInputEvent` |
+| 事件钩子 | `src/agent/runtime/HookSystem.ts#registerDefaultHooks` |
+| 事件总线 | `src/agent/runtime/AgentEventBus.ts#AgentEventBus.publish` |
+| 诊断记录 | `src/agent/runtime/DiagnosticsCollector.ts#DiagnosticsCollector.warn` |
+| 脱敏副本 | `src/agent/utils/Redaction.ts#redactDeveloperText` |
+
+| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
+| --- | --- | --- | --- |
+| E-T11-A-01 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.assembleLlmInput` → `src/agent/runtime/processEvents.ts#projectLlmInputEvent` | `test/native-provider-sdk.test.ts#case:executes%20one%20actual%20Runtime%20tool%20round%20and%20keeps%20native%20reasoning%20out%20of%20progress%20events`；已读真实 Runtime 的多 Provider fixture：断言宿主执行一次、模型请求两次，并且 progress JSON 不含 fixture hidden reasoning 或签名。断言已定位，实际执行见页面证据。 | Runtime 在装配与测量完成后调用纯投影器，将实际 provider 消息、工具 schema、请求/有效 toolChoice 与输入估算组成开发者事件；模型原生隐藏推理不会作为展示正文。 |
+| E-T11-A-02 | `src/agent/runtime/HookSystem.ts#registerDefaultHooks` → `src/agent/runtime/AgentEventBus.ts#AgentEventBus.publish` | `test/hook-system-event-constants.test.ts#case:bridges%20only%20llm%3Acall%3A*%20under%20the%20AgentEvents%20constant%20values`；默认注册恰好两个 llm 桥，旧 agent:exit 手动事件不再产生 step:completed。断言已定位，实际执行见页面证据。 | 只桥接 llm:call:before/after → LLM_CALL_START/END。工具开始/结束由 Runtime 直接发布；旧 agent:exit 桥与从未分发 HookEvent 已退役。 |
+| E-T11-A-03 | `src/agent/runtime/HookSystem.ts#HookSystem.recordHookError` → `src/agent/runtime/DiagnosticsCollector.ts#DiagnosticsCollector.warn` | `test/hook-system-run-diagnostics.test.ts#case:records%20a%20throwing%20tool%3Aexecute%3Abefore%20hook%20as%20a%20hook_handler_failed%20warning%20without%20blocking%20the%20tool`；已读真实 Runtime 用例：hook 抛错后工具仍执行一次、回复 done，运行诊断含单条 tool 归属 warning 且不含合成秘密。另读取双 sink 用例确认失败只归属对应 dispatch。断言已定位，实际执行见页面证据。 | 钩子错误先脱敏后写本地 hookErrors、processEvent metadata 与当次 dispatch 的 diagnostics sink；sink 自身失败隔离。tool:execute:before 抛错不等于返回 false，不自动阻断工具。 |
+| E-T11-A-04 | `src/agent/runtime/processEvents.ts#projectToolEndEvent` → `src/agent/utils/Redaction.ts#redactDeveloperText` | `test/evidence-ledger-readback.test.ts#case:%E5%9B%9E%E8%AF%BB%E5%8E%9F%E6%96%87%E4%B8%8D%E5%86%99%E5%9B%9E%E5%8F%B0%E8%B4%A6%EF%BC%8C%E5%BC%80%E5%8F%91%E8%80%85%E4%BA%8B%E4%BB%B6%E4%BB%8D%E7%BB%8F%20processEvents%20%E8%84%B1%E6%95%8F`；已读用例：evidence.get 可给模型返回 verbatim，台账文件与 stats 保持不变且不含合成秘密；把该结果交给 projectToolEndEvent 后，开发者事件不含秘密。断言已定位，实际执行见页面证据。 | 投影器只对展示 content.text 进行脱敏，并保留 duration/cache/status 等 metadata；原业务回执与模型回读通道不被此投影器原地改写。 |
+| E-T11-A-05 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.constructor` | 未覆盖：未绑定该连接的独立运行断言，按装配代码解释。 | 运行时创建钩子系统并连接默认事件桥。只有指定的模型事件默认转发。 |
+
+## 中断或失败时，先查什么？
+
+监听失败会留下诊断。执行前检查明确拒绝时，本次调用没有开始。结果返回后的通知失败时，原操作已经发生，不能因此自动再做一次。
+
+[查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 
 ## 输入、输出与副作用
 
@@ -128,7 +134,7 @@ flowchart LR
 | `src/agent/evidence/ProductionEvidenceLedgerAuthority.ts` | 按证据 profile 固定注入默认 redactor 或见证通道 |
 | `src/agent/evidence/EvidenceLedgerStore.ts` | 证据入账、内容哈希、freshness 与诊断持久化边界 |
 
-## 失败、取消与恢复
+## 失败、取消与恢复的实现细节
 
 - 观察钩子或诊断 sink 抛错/异步拒绝：记录 hook_handler_failed，先脱敏错误，保留本地 hookErrors，继续后续 hooks；只有 before hook 的 false 是工具阻断信号。
 - 畸形外部诊断：DiagnosticsCollector.merge 对数组、元素和非负有限计数守卫；坏项变成明确 warning，合法兄弟项继续合并。
@@ -158,4 +164,4 @@ PCV 对相同 qualifiedPath 不再让后一条覆盖前一条：按真实身份�
 
 ## 接着读
 
-[本地开发和发布安装，分别拿到哪一份 Core？](../12-build-contracts/overview.md)
+[本地开发和发布安装，拿到的是同一份 Core 吗？](../12-build-contracts/overview.md)

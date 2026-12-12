@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 03-runtime-lifecycle-overview
 topic: "03"
-title: 循环、预算与取消 · 职责
+title: 模型还想继续，什么时候必须停？
 viewType: architecture
 truthKind: current-code
 reviewDepth: L2
@@ -10,6 +10,8 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/agent/service/AgentRuntimeBuilder.ts
+  - src/agent/profiles/presets/index.ts
   - src/agent/runtime/AgentExecutionTimeoutError.ts
   - src/agent/runtime/AgentRuntime.ts
   - src/agent/runtime/AgentState.ts
@@ -32,7 +34,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:de60f3b283f78a2e22d78acaa036ef5b9d1e8b5fd866a8997eb90154f59103d3
+sourceFingerprint: sha256:b258c16f66f7711d2181f3ede8982044e3256bf5777eda254d68a6b9d4bb99a7
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -40,41 +42,51 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 03 · 循环、预算与取消
+# 模型还想继续，什么时候必须停？
 
-> 模型还想继续，谁能让循环停下来？
+一轮读取结束后，运行时先看任务能否继续，再看下一次请求装不装得下。前者决定是否退出，后者决定要不要压缩消息。
 
-一次回复可能只是一条读取建议。循环先检查取消、时间、轮数与策略，再组装模型输入。工具执行完，已确认的结果被写入历史，下一轮才有材料回答。
+先读[项目总览](../00-project-overview.md)，也可以直接看[这一段的调用细节](call-flow.md)。
 
-阶段输入预算触发压缩。运行级输入上限另由策略处理，阶段未声明相应输入预算时会记录绕过诊断。超时或取消会停止等待，已经确认的工具结果仍保留，正在执行的写入则需要向宿主核对。
+## 情境对照 · 继续压缩，还是结束运行？
 
-[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 阶段输入压力升高 | 先整理输入 | 触发阶段压缩本身不会判定整次运行失败。 | [E-FULLP-03](full-policy-review.md#evidence-E-FULLP-03) |
+| 耗尽迭代次数 | 结束循环 | 停止下一轮工具探索，允许收尾时可尝试总结。 | [E-T03-A-03](overview.md#evidence-E-T03-A-03) |
 
-## 谁在什么时候检查预算
+## 为什么输入预算不等于停止条件
+
+阶段的输入量触发压缩。限制整个任务的轮数与期限另行检查。若运行级策略还设置了累计输入上限，只有当前阶段也声明相应预算，策略才会据此终止。否则会记录跳过原因。
+
+## 一轮调用前的两次判断
+
+以单循环策略为例。期限覆盖整个策略。轮次开始时检查能否继续，向模型发请求前才会整理和测量输入。
 
 ```mermaid
-flowchart LR
-  accTitle: 模型还想继续，谁能让循环停下来？
-  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+flowchart TB
+  accTitle: 一轮调用前的两次判断
+  accDescr: 以单循环策略为例。期限覆盖整个策略。轮次开始时检查能否继续，向模型发请求前才会整理和测量输入。
   n0["运行入口"]
-  n1["期限与取消"]
-  n2["单次策略"]
+  n1["有期限的操作"]
+  n2["单循环策略"]
   n3["执行循环"]
   n4["退出判断"]
   n5["输入预算"]
-  n0 -->|"E-T03-A-01 限制等待时间"| n1
-  n2 -->|"E-T03-A-02 开始迭代"| n3
-  n3 -->|"E-T03-A-03 检查停止条件"| n4
-  n3 -->|"E-T03-A-04 测量输入"| n5
+  n0 -->|"E-T03-A-01 传入取消信号"| n1
+  n2 -->|"E-T03-A-02 开始一轮"| n3
+  n3 -->|"E-T03-A-03 还能继续吗"| n4
+  n3 -->|"E-T03-A-04 需要压缩吗"| n5
+  n1 -->|"E-T03-A-05 调用策略"| n2
 ```
 
 ### 本图术语说明
 
-| 职责 | 对应实现或端口 |
+| 阅读位置 | 对应实现或端口 |
 | --- | --- |
 | 运行入口 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` |
-| 期限与取消 | `src/shared/operation.ts#runOperation` |
-| 单次策略 | `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` |
+| 有期限的操作 | `src/shared/operation.ts#runOperation` |
+| 单循环策略 | `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` |
 | 执行循环 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.reactLoop` |
 | 退出判断 | `src/agent/runtime/ExitController.ts#ExitController.checkBeforeIteration` |
 | 输入预算 | `src/agent/runtime/BudgetController.ts#BudgetController.checkBeforeLLMCall` |
@@ -85,13 +97,7 @@ flowchart LR
 | E-T03-A-02 | `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` → `src/agent/runtime/AgentRuntime.ts#AgentRuntime.reactLoop` | `test/agent-lifecycle.test.ts#case:permits%20the%20first%20model%20call%20when%20the%20iteration%20budget%20is%20one`；harness使用真实Runtime+SingleStrategy，Builder为返回该runtime的替身，provider chat为vi.fn返回done；maxIterations=1，断言Service status=success、reply=done且provider只调用一次。断言已定位，实际执行见页面证据。 | 传message.content/history、metadata.context，再用opts覆盖；reactLoop复用本Runtime活动scope，独立调用时自建scope。 |
 | E-T03-A-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.shouldExit` → `src/agent/runtime/ExitController.ts#ExitController.checkBeforeIteration` | `test/exit-controller-runtime-timeout.test.ts#case:%E7%AD%96%E7%95%A5%E8%B6%85%E6%97%B6%2050ms%E3%80%81%E9%98%B6%E6%AE%B5%20600s%EF%BC%9A%E9%80%80%E5%87%BA%E5%8E%9F%E5%9B%A0%E4%B8%BA%20stage_timeout%EF%BC%8CtimedOutStages%20%E9%9D%9E%E7%A9%BA%EF%BC%8C%E4%B8%8D%E5%86%8D%E5%8F%91%E5%BC%BA%E5%88%B6%E6%91%98%E8%A6%81`；真实Runtime，policy timeout=50ms、stage=600000ms、provider工具轮有延迟；断言cancelReason=stage_timeout、timedOutStages非空、forced_summary_suppressed、无policy_stop且timedOut=true。断言已定位，实际执行见页面证据。 | 传当前LoopContext与run累计tokenUsage；检查顺序abort→有效超时→tracker→无tracker轮数→policy，首次token超限且tracker未终结可给一次SUMMARIZE机会。 |
 | E-T03-A-04 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.prepareIteration` → `src/agent/runtime/BudgetController.ts#BudgetController.checkBeforeLLMCall` | `test/BudgetController.test.ts#case:measures%20a%20micro-stage%20budget%20against%20in-stage%20input%2C%20not%20the%20run-level%20cumulative%20input`；run累计input=300000的新微阶段，对比est/12000而非(300000+est)/12000；断言action=normal、ratio<0.75、工具quota=6000/15、run累计不变。此测试直接调用BudgetController，无provider。断言已定位，实际执行见页面证据。 | 每轮先runCompactionCycle再checkBeforeLLMCall；预检只返回normal/compress，session压力触发压缩，不直接决定终态。 |
-
-## 情境对照 · 继续压缩，还是结束运行？
-
-| 条件 | 结果 | 解释 | 依据 |
-| --- | --- | --- | --- |
-| 阶段输入压力升高 | 先整理输入 | 触发阶段压缩本身不会判定整次运行失败。 | [E-FULLP-03](full-policy-review.md#evidence-E-FULLP-03) |
-| 耗尽迭代次数 | 结束循环 | 停止下一轮工具探索，允许收尾时可尝试总结。 | [E-T03-A-03](overview.md#evidence-E-T03-A-03) |
+| E-T03-A-05 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` → `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` | `test/agent-lifecycle.test.ts#case:permits%20the%20first%20model%20call%20when%20the%20iteration%20budget%20is%20one`；harness使用真实Runtime+SingleStrategy，Builder为返回该runtime的替身，provider chat为vi.fn返回done；maxIterations=1，断言Service status=success、reply=done且provider只调用一次。断言已定位，实际执行见页面证据。 | runOperation中调用this.strategy.execute。此边只适用于preset解析为Single或显式注入Single；Pipeline走PipelineStrategy；跨模块／维度协调由Service进入Coordinator并创建独立child Runtime，当前没有FanOutStrategy。 装配：`src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` 绑定 strategy=preset.strategyInstance；`src/agent/profiles/presets/index.ts#resolveStrategy` 将 single 解析为 SingleStrategy。 |
 
 ## 情境对照 · 同样没拿到最终回答，区别在哪里？
 
@@ -100,6 +106,12 @@ flowchart LR
 | 发出取消信号 | aborted | 保留已确认的回执，停止继续派发。 | [E-STATE-04](state-and-recovery.md#evidence-E-STATE-04) |
 | 先到运行期限 | timeout | 期限先固定结果，再取消子操作。 | [E-STATE-05](state-and-recovery.md#evidence-E-STATE-05) |
 | 工具返回后观察失败 | 保留回执并报错 | 观察失败不会导致工具重放。 | [E-V4R-26](runtime-failure-deep-review.md#evidence-E-V4R-26) |
+
+## 中断或失败时，先查什么？
+
+开始前取消不会调用模型。运行中先收到取消信号就返回 aborted，先到期限则返回 timeout。两种情况都不会额外请求一轮总结，也不会清空之前的回执。
+
+[查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 
 ## 输入、输出与副作用
 
@@ -124,7 +136,7 @@ flowchart LR
 | `src/agent/runtime/toolReceipt.ts` | 回执身份保存与模型显示配额 |
 | `src/agent/runtime/LLMInputMeasurement.ts` | 完整请求的本地 token/重复块估算 |
 
-## 失败、取消与恢复
+## 失败、取消与恢复的实现细节
 
 - 开工前取消：Service可在preflight直接返回aborted/timeout，Runtime strategy不开始；shouldAbort异步检查受同一显式期限约束，消耗时间从Runtime剩余期限扣除。
 - 在途取消与硬超时：runOperation先settle终态再abort内层。已回执工具和usage保留；Runtime忽略迟到strategy/provider成功。硬超时使用owner-bound快照，外层不能冒领内层结果。 依据 `test/agent-lifecycle.test.ts#case:keeps%20confirmed%20tool%20receipts%20when%20cancellation%20interrupts%20a%20later%20model%20request`（仅定位与阅读）。
@@ -156,4 +168,4 @@ Runtime不再调用消息replyFn，返回reply由宿主投递。state只含phase
 
 ## 接着读
 
-[换一家模型供应商，哪些逻辑还保持一致？](../04-ai-protocols/overview.md)
+[换一个模型，哪些行为应该保持一致？](../04-ai-protocols/overview.md)

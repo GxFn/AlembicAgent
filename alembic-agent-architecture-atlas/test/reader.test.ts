@@ -239,3 +239,76 @@ describe('分步阅读与情境对照', () => {
     expect(steps).toHaveLength(57);
   });
 });
+
+describe('读者能从问题追到结果', () => {
+  it('keeps the evidence identity when the visible action loses its prefix', async () => {
+    const { splitEdgeLabel, readScale } = await import('../src/guide');
+    expect(splitEdgeLabel('E-T13-C1-02  开始执行')).toEqual({
+      id: 'E-T13-C1-02',
+      text: '开始执行',
+    });
+    expect(splitEdgeLabel('E-KFLOW-05 E-3@9-12')).toEqual({ id: 'E-KFLOW-05', text: 'E-3@9-12' });
+    // Mermaid 将换行拆成多个 tspan 时，textContent 可能丢失编号后的空格。
+    expect(splitEdgeLabel('E-T11-A-05发出生命周期通知', ['E-T11-A-05'])).toEqual({
+      id: 'E-T11-A-05',
+      text: '发出生命周期通知',
+    });
+    expect(splitEdgeLabel('E-T11-A-05发出生命周期通知', ['E-T11-A-01'])).toBeNull();
+    expect(splitEdgeLabel('根据 E-3 继续')).toBeNull();
+    expect(splitEdgeLabel('E-T13-R1-03')).toBeNull();
+    expect(readScale(2600, 620)).toBeGreaterThanOrEqual(0.9);
+    expect(readScale(400, 800)).toBeLessThanOrEqual(1.1);
+  });
+
+  it('answers the question in a connected diagram on each of the thirteen opening pages', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { atlasRoot, walk, documentParts, diagrams, evidenceRows } = await import(
+      '../scripts/atlas-lib.mjs'
+    );
+    const all = walk(atlasRoot, 'maps').filter((p: string) => p.endsWith('/overview.md'));
+    expect(all.length).toBe(13);
+    for (const path of all) {
+      const { body, metadata } = documentParts(readFileSync(path, 'utf8'));
+      const graph = diagrams(body, metadata.diagramId)[0].source as string;
+      const names = [...graph.matchAll(/^\s+(\w+)\["/gmu)].map((v) => v[1]);
+      const edges = [...graph.matchAll(/^\s+(\w+) -->\|"[^"]+"\| (\w+)/gmu)];
+      const reachable = new Set([names[0]]);
+      for (let i = 0; i < names.length; i++) {
+        for (const [, from, to] of edges) {
+          if (reachable.has(from) || reachable.has(to)) {
+            reachable.add(from);
+            reachable.add(to);
+          }
+        }
+      }
+      expect(names.length, path).toBeGreaterThan(2);
+      expect(
+        names.filter((n) => !reachable.has(n)),
+        path,
+      ).toEqual([]);
+      expect(body.trimStart().split('\n')[0], path).toMatch(/？$/u);
+      expect(body.indexOf('## 情境对照'), path).toBeLessThan(body.indexOf('```mermaid'));
+      if (metadata.topic === '02') {
+        expect(graph).toContain('协调器');
+        expect(
+          evidenceRows(body).some((r: { code: string }) => r.code.includes('AgentRunCoordinator')),
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('reads the real file fixture in three short diagrams, with no loss of numbered steps', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { documentParts, diagrams } = await import('../scripts/atlas-lib.mjs');
+    const { sequenceSteps } = await import('../src/guide');
+    const { body } = documentParts(readFileSync('maps/13-end-to-end/complete-sequence.md', 'utf8'));
+    const sequences = diagrams(body).map((g: { source: string }) => sequenceSteps(g.source));
+    expect(sequences.map((steps: unknown[]) => steps.length)).toEqual([5, 6, 7]);
+    expect(sequences.flat().map((st: { edge: string }) => st.edge)).toEqual(
+      Array.from({ length: 18 }, (_, i) => `E-SLICE-${String(i + 1).padStart(2, '0')}`),
+    );
+    expect(body).toContain('sample.ts');
+    expect(body).toContain('answer = 42');
+    expect(body).toContain('已核对工具回执。');
+  });
+});

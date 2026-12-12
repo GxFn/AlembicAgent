@@ -1,749 +1,763 @@
 {
   "renderer": "mermaid",
   "rendererVersion": "12.2.0",
-  "checkedAt": "2026-12-12T12:54:53.845Z",
+  "checkedAt": "2026-12-12T13:30:32.270Z",
   "results": [
     {
       "id": "00-core-objects#1",
       "digest": "sha256:d0505f6a894249768947bf312523ed9f8708497d7d6b80eb204a657e32933307",
       "status": "pass",
-      "width": 194.25,
-      "height": 650
+      "width": 194.2421875,
+      "height": 663.9921875
     },
     {
       "id": "00-design-principles#1",
       "digest": "sha256:1f68013508b47bc8f91b078b1a37d863beb3953c2cc5778182a08f0245a900bf",
       "status": "pass",
       "width": 744,
-      "height": 213
+      "height": 214
     },
     {
       "id": "00-project-overview#1",
       "digest": "sha256:bbd8448d2e12f76bc639e21d4fd7ec7a366790238bc41c16543f160571c9826e",
       "status": "pass",
-      "width": 506.265625,
-      "height": 361.984375
+      "width": 506.25,
+      "height": 364
     },
     {
       "id": "01-overall-architecture-calls#1",
       "digest": "sha256:4979b06ecaa98f6d299dda985ffd80e8836f701e6a6b0f22397d40f57d7124cb",
       "status": "pass",
-      "width": 848,
-      "height": 272.359375
+      "width": 744,
+      "height": 351.59375
     },
     {
       "id": "01-overall-architecture-calls#2",
       "digest": "sha256:70b4a605320f0e9031ffc937723bf3b45f38cab7171e0c505c2c8bc0e378deaf",
       "status": "pass",
-      "width": 483.671875,
-      "height": 278.59375
+      "width": 360,
+      "height": 423.59375
     },
     {
       "id": "01-overall-architecture-imports#1",
       "digest": "sha256:47ceb1bfcecbb0c3bc551f3f4af5f2a4d594e2229d8f85b058c7cdd367134048",
       "status": "pass",
-      "width": 683.484375,
-      "height": 362
+      "width": 558.5,
+      "height": 436
     },
     {
       "id": "01-overall-architecture-imports#2",
       "digest": "sha256:29721ba5e00b598592902fe2b9260cddaba031f7d27667192cfaac52b7efaf0b",
       "status": "pass",
-      "width": 848,
-      "height": 213.8125
+      "width": 744,
+      "height": 258
     },
     {
       "id": "01-overall-architecture-overview#1",
-      "digest": "sha256:d6ffa84f0aa419b8bcf003a1f4e4a5e1d681148930809fb5105d727456202c31",
+      "digest": "sha256:8bda5ae14bb3fa1f1e71e2da5b43863f3c757f6ff2c4e0b97e5ab66269f9ea83",
       "status": "pass",
-      "width": 571.15625,
-      "height": 328
+      "width": 379.140625,
+      "height": 814
     },
     {
       "id": "01-public-api-and-hosts#1",
       "digest": "sha256:76dd987aa39f9290f588b4acc6273b51576a926ed6795197abb661d7756b29e2",
       "status": "pass",
-      "width": 677.03125,
-      "height": 618.1875
+      "width": 651.1328125,
+      "height": 669.1953125
     },
     {
       "id": "02-service-orchestration-calls#1",
       "digest": "sha256:089ca60c0121b7b699e493f2e5ae2ff669cb8bb8d4e8620756399fe3a18a2ec1",
       "status": "pass",
-      "width": 813.03125,
-      "height": 493.1875
+      "width": 552,
+      "height": 567.1953125
     },
     {
       "id": "02-service-orchestration-calls#2",
       "digest": "sha256:c9e969e70039a26a5351bf9fa02bf44fc22c0bf8822c0ac7cd2d6f4f4a5a7933",
       "status": "pass",
-      "width": 558.5,
-      "height": 451.59375
+      "width": 404.921875,
+      "height": 525.59375
     },
     {
       "id": "02-service-orchestration-imports#1",
       "digest": "sha256:d09b41920f85681f69a2f1fb44ee2216202926040362ea8104eecd6810ad8f8b",
       "status": "pass",
-      "width": 492.90625,
-      "height": 362
+      "width": 372.921875,
+      "height": 412
     },
     {
       "id": "02-service-orchestration-imports#2",
       "digest": "sha256:0ee7a135a90a61703d7c7fc1771f2dae7dbf228b7b18a4770c16a658cce4bcfb",
       "status": "pass",
-      "width": 649.96875,
-      "height": 362
+      "width": 564.921875,
+      "height": 436
     },
     {
       "id": "02-full-profile-review#1",
       "digest": "sha256:64f53e3ccda9f7aa436797f7f37313007670971ae1f2315f23d4b7127e12aeff",
       "status": "pass",
-      "width": 848,
-      "height": 430.0625
+      "width": 907.484375,
+      "height": 509.953125
     },
     {
       "id": "02-service-orchestration-overview#1",
-      "digest": "sha256:7a26d4c7a68a9ae2a63fa34b7e4c0b5cda05706464c8647aa448d8f7b1039c77",
+      "digest": "sha256:7aa671f96485a2fef1cd9cc15d3053a6a248f94a35776188ebe3762292c8f28c",
       "status": "pass",
-      "width": 848,
-      "height": 212.359375
+      "width": 784.5625,
+      "height": 534
     },
     {
       "id": "02-stage-failures-and-prompts#1",
       "digest": "sha256:ac754a59ab070706154c96b734fb5242bb383690e69e36b74e65db655b4207aa",
       "status": "pass",
-      "width": 814.765625,
-      "height": 650
+      "width": 814.71875,
+      "height": 1204
     },
     {
       "id": "02-stage-failures-and-prompts#2",
       "digest": "sha256:f092fd617b9a38da5d42bfe79853200717a39fadde83ad827a0d490b67492d4c",
       "status": "pass",
-      "width": 848,
-      "height": 148.546875
+      "width": 907.484375,
+      "height": 170.328125
     },
     {
       "id": "02-stage-failures-and-prompts#3",
       "digest": "sha256:74aa29259da68be7e9bb0bfa6dd813650254143db311a889508df8ce83ec52f8",
       "status": "pass",
-      "width": 586.984375,
-      "height": 650
+      "width": 586.9375,
+      "height": 1023.59375
     },
     {
       "id": "03-runtime-lifecycle-calls#1",
       "digest": "sha256:55c696763d988f1234f793c6a3501007005152fbfd503eeca1adcfb2f0266e53",
       "status": "pass",
-      "width": 848,
-      "height": 272.65625
+      "width": 761.34375,
+      "height": 351.59375
     },
     {
       "id": "03-runtime-lifecycle-calls#2",
       "digest": "sha256:36f5f51666bee413d13fb93a929a2eed3d6fba0f5ffda53dcc19727e3ed73802",
       "status": "pass",
-      "width": 848,
-      "height": 251.421875
+      "width": 772,
+      "height": 375.59375
     },
     {
       "id": "03-runtime-lifecycle-imports#1",
       "digest": "sha256:0213b232ec317050ffe8e269417982a9ea4077148a380d85466a088ac8fe3be7",
       "status": "pass",
-      "width": 675.421875,
-      "height": 213
+      "width": 564.921875,
+      "height": 238
     },
     {
       "id": "03-runtime-lifecycle-imports#2",
       "digest": "sha256:ca2e0e7b5d32db07817f777f667cb4c52a22dd73eb3e5013da4dc39d40591d62",
       "status": "pass",
-      "width": 818.359375,
-      "height": 233
+      "width": 756.921875,
+      "height": 258
     },
     {
       "id": "03-full-policy-review#1",
       "digest": "sha256:8c99b47f9b8b611ba4ad82bcbd8258b9dfbbd37574162bada646b74c9c8b3572",
       "status": "pass",
-      "width": 653.796875,
-      "height": 441.734375
+      "width": 653.7890625,
+      "height": 443.1953125
     },
     {
       "id": "03-full-policy-review#2",
       "digest": "sha256:ae7f20513167ecc8d1db6d0508c83528a52c04db80510251d74abe2158751ab3",
       "status": "pass",
-      "width": 848,
-      "height": 46.671875
+      "width": 907.484375,
+      "height": 50.1640625
     },
     {
       "id": "03-runtime-full-source-review#1",
       "digest": "sha256:3904a11e9bdcba11b57a2a262755d50dea90e3c0a22774796fec76cd0bfe3a60",
       "status": "pass",
-      "width": 1157,
-      "height": 650
+      "width": 907.484375,
+      "height": 577
     },
     {
       "id": "03-runtime-full-source-review#2",
       "digest": "sha256:4f13295e621ce3ed733e48a16733b7ce59d6b11abbe31341f754c45f8f923612",
       "status": "pass",
-      "width": 573.75,
-      "height": 650
+      "width": 573.734375,
+      "height": 662.796875
     },
     {
       "id": "03-runtime-lifecycle-overview#1",
-      "digest": "sha256:4968bbf394fd111313b8a0322c8266103bc7823bae4b3dc9232d4a5319861176",
+      "digest": "sha256:644e62e3e6fd027b2095dcecdc394a173db1d10f10bc5bf7ed705bf16058826c",
       "status": "pass",
-      "width": 848,
-      "height": 165.15625
+      "width": 379.140625,
+      "height": 664
     },
     {
       "id": "03-runtime-failure-deep-review#1",
       "digest": "sha256:2c19338fd5f9ef5c410e9736b46193d6b929734860c60ba2be03ea392d8e0b6b",
       "status": "pass",
-      "width": 1142.5,
-      "height": 605
+      "width": 907.484375,
+      "height": 551
     },
     {
       "id": "03-runtime-failure-deep-review#2",
       "digest": "sha256:3de07f93ffcc7dbd53ec0b0cf5eda35cccf5b403238db282937a3225a0723e64",
       "status": "pass",
       "width": 384.5,
-      "height": 650
+      "height": 1058.796875
     },
     {
       "id": "03-runtime-failure-deep-review#3",
       "digest": "sha256:5f736553115dcb2f818c5b48a4409c298debd70220771b3685c67ce00be4525b",
       "status": "pass",
-      "width": 749.9375,
-      "height": 650
+      "width": 749.921875,
+      "height": 1417.9921875
     },
     {
       "id": "03-state-and-recovery#1",
       "digest": "sha256:8ff7bc7e5c2bd1dffe3fb886ae8feea3cc83a0f2a1b17e882943323c52282381",
       "status": "pass",
-      "width": 848,
-      "height": 297.171875
+      "width": 907.484375,
+      "height": 319.7109375
     },
     {
       "id": "04-ai-protocols-calls#1",
       "digest": "sha256:7b466950fe2e03101c766e8ddd15604505cf3213e6188808a26847b3eaf5914a",
       "status": "pass",
-      "width": 611.703125,
-      "height": 469.1875
+      "width": 574.921875,
+      "height": 519.1953125
     },
     {
       "id": "04-ai-protocols-calls#2",
       "digest": "sha256:00f570c4eac0d09141c67f72d4dd0e404d384e2e0e69e824d7c746a8d88fcfc5",
       "status": "pass",
-      "width": 476.90625,
-      "height": 642.1875
+      "width": 382.421875,
+      "height": 765.1953125
     },
     {
       "id": "04-ai-protocols-calls#3",
       "digest": "sha256:3c7c3531f04459e9c154977bfd7f451b158699f5b09006007a4d72ea828ab0d5",
       "status": "pass",
-      "width": 208.984375,
-      "height": 261
+      "width": 196.921875,
+      "height": 310
     },
     {
       "id": "04-ai-protocols-calls#4",
       "digest": "sha256:549155929659b865be56bf70fad14df9a64b2585bbd537bf793887027f9e2e37",
       "status": "pass",
-      "width": 216.5,
-      "height": 650
+      "width": 216.484375,
+      "height": 788.796875
     },
     {
       "id": "04-ai-protocols-imports#1",
       "digest": "sha256:b64661f29827300cca9b8b68d9c8a5f34b604dde1d7239eec4b32aab68e7e3b0",
       "status": "pass",
-      "width": 564.9375,
-      "height": 362
+      "width": 564.921875,
+      "height": 364
     },
     {
       "id": "04-ai-protocols-imports#2",
       "digest": "sha256:4b62ac8f12ecf963ca72c161f53c1d4fe51012f6b028c8ec50fd83ee2545263c",
       "status": "pass",
-      "width": 773,
-      "height": 233
+      "width": 756.921875,
+      "height": 258
     },
     {
       "id": "04-ai-protocols-overview#1",
-      "digest": "sha256:afbe86c768266a5c891f5f5433b559f6e2292feab2fdba287d27c9f10aea507f",
+      "digest": "sha256:c8ee134bfaf6f5ae6fa02848e825047347a4f15e4ac031bb92e69fe3a55b4a79",
       "status": "pass",
-      "width": 848,
-      "height": 208.875
+      "width": 617.421875,
+      "height": 514
     },
     {
       "id": "05-tool-contracts-calls#1",
       "digest": "sha256:c98a4347e545201e4e3771e0c089347b2d8e19a5ba7938ae472d0b712e58174c",
       "status": "pass",
-      "width": 564.609375,
-      "height": 469.1875
+      "width": 456.421875,
+      "height": 567.1953125
     },
     {
       "id": "05-tool-contracts-calls#2",
       "digest": "sha256:b59233a88da8f4fa65f26717390c76de5f0e818f426a0185e1fbe89cda10dc1f",
       "status": "pass",
-      "width": 760.78125,
-      "height": 278.59375
+      "width": 645.84375,
+      "height": 327.59375
     },
     {
       "id": "05-tool-contracts-calls#3",
       "digest": "sha256:2b0eaa886e69850e3f7816aded91d4a8597e05ee98e4e085354449cc06d77d35",
       "status": "pass",
       "width": 552,
-      "height": 254.59375
+      "height": 255.59375
     },
     {
       "id": "05-tool-contracts-imports#1",
       "digest": "sha256:65860fc59cf581a58d23aa9a8e6d3ff3f4a1cfc1152937eee0f9e6a43f01ee65",
       "status": "pass",
-      "width": 767.25,
-      "height": 212.984375
+      "width": 742.765625,
+      "height": 238
     },
     {
       "id": "05-tool-contracts-imports#2",
       "digest": "sha256:201d068dc0aa4a2e2e686de2e73375cff638b7e50b18e32d6afa36f1633fa03f",
       "status": "pass",
-      "width": 539.34375,
-      "height": 361.984375
+      "width": 536.34375,
+      "height": 412
     },
     {
       "id": "05-tool-contracts-overview#1",
-      "digest": "sha256:c3fbbb6a20b157dd3f235c16a223d5781dd574da4d1826910f6ec368b70f9ea6",
+      "digest": "sha256:669a085dc52b0dabbbed28b38245e8c737617a52df6145555eac8f167e8a03d1",
       "status": "pass",
-      "width": 848,
-      "height": 170.578125
+      "width": 394.28125,
+      "height": 1114
     },
     {
       "id": "06-tool-execution-calls#1",
       "digest": "sha256:87a2591054a6a7833d51e3f47229aef09678a64092b61b033f3f7b87c2ee309b",
       "status": "pass",
-      "width": 848,
-      "height": 454.734375
+      "width": 596.921875,
+      "height": 591.1953125
     },
     {
       "id": "06-tool-execution-calls#2",
       "digest": "sha256:688003d3cbe97f37514a9be8c003bf2904c665a2e8021ebb835d6c7a10e83f9b",
       "status": "pass",
-      "width": 848,
-      "height": 243.78125
+      "width": 764.421875,
+      "height": 351.59375
     },
     {
       "id": "06-tool-execution-imports#1",
       "digest": "sha256:61be03418701786ac5b0f0054b4e99071139b6ddf5cd3882eaa03ca1df5da9dc",
       "status": "pass",
-      "width": 813.765625,
-      "height": 213
+      "width": 749.84375,
+      "height": 238
     },
     {
       "id": "06-tool-execution-imports#2",
       "digest": "sha256:47fe3981b7cb5c72431692aa7ae9fc5442ed01e45c2792e75256711711e0910c",
       "status": "pass",
-      "width": 827.265625,
-      "height": 213
+      "width": 756.921875,
+      "height": 238
     },
     {
       "id": "06-tool-full-source-review#1",
       "digest": "sha256:c7f4e6f3b1c275cec2221b3ac6c046a48b7314157f37e9a98ae342b74c31123c",
       "status": "pass",
-      "width": 555.6875,
-      "height": 618.1875
+      "width": 555.6796875,
+      "height": 621.1953125
     },
     {
       "id": "06-tool-full-source-review#2",
       "digest": "sha256:db125fa64daae050584f7c75d27a62933518db158300c6b7dc694a99afa48478",
       "status": "pass",
-      "width": 479.5,
-      "height": 650
+      "width": 479.4921875,
+      "height": 1119.1875
     },
     {
       "id": "06-tool-execution-overview#1",
-      "digest": "sha256:c2092d3366439bec05c9668d89cc789b7c7fd2f739e5e80d3bd31e069ddcbe5e",
+      "digest": "sha256:194d6e221ced32bde7172cf38a59031ac084df74b4caa18b6bc3a177e7ab752d",
       "status": "pass",
-      "width": 848,
-      "height": 212.34375
+      "width": 709.8515625,
+      "height": 363.9921875
     },
     {
       "id": "06-terminal-failures-and-contracts#1",
       "digest": "sha256:e18d37f43ab205daeb3a408e842ddbdfdbdf82749bd059c83086354749888c87",
       "status": "pass",
-      "width": 495.640625,
-      "height": 650
+      "width": 491.0078125,
+      "height": 1079.984375
     },
     {
       "id": "06-terminal-failures-and-contracts#2",
       "digest": "sha256:3a9ec969df1b1eb0ba381739899507af6757fffc11882d6bccc9f70e531422c0",
       "status": "pass",
-      "width": 848,
-      "height": 609.28125
+      "width": 860.3671875,
+      "height": 645.1953125
     },
     {
       "id": "06-terminal-failures-and-contracts#3",
       "digest": "sha256:2a67861893f75f689f5de0ef1d3cd0977ee6ef62d481699f9d6eaeab4138f5ee",
       "status": "pass",
       "width": 458.28125,
-      "height": 650
+      "height": 806.3984375
     },
     {
       "id": "07-memory-context-calls#1",
       "digest": "sha256:ab1177b0c9d5c9a211c96b048137dbb2b5100f486451334ffd1f661d414f4949",
       "status": "pass",
-      "width": 848,
-      "height": 248.59375
+      "width": 758,
+      "height": 375.59375
     },
     {
       "id": "07-memory-context-calls#2",
       "digest": "sha256:30e51ec185fdfa5bd13d3caf46fca51651e9cd7197556c7361d5ffdd11a8940a",
       "status": "pass",
-      "width": 848,
-      "height": 232.578125
+      "width": 759.546875,
+      "height": 375.59375
     },
     {
       "id": "07-memory-context-calls#3",
       "digest": "sha256:697539b9fd624150cc97a389ffcf2c83e8be371e26bc5e16183d7c2253de1e7c",
       "status": "pass",
-      "width": 201.84375,
-      "height": 278.59375
+      "width": 168,
+      "height": 327.59375
     },
     {
       "id": "07-memory-context-imports#1",
       "digest": "sha256:32a0e72a279a0f9bae355c1807643b11cf357fc38e89f0f3f7f9ca777492ef03",
       "status": "pass",
-      "width": 800.234375,
-      "height": 212.984375
+      "width": 756.921875,
+      "height": 262
     },
     {
       "id": "07-memory-context-imports#2",
       "digest": "sha256:511e1ab9bfddc0490a611bd013a9c07b19f76ec3c0c6f70fae8dfeda83c21637",
       "status": "pass",
-      "width": 508.953125,
-      "height": 361.984375
+      "width": 505.8046875,
+      "height": 436
     },
     {
       "id": "07-memory-context-full-source-review#1",
       "digest": "sha256:c235daea1e4dc109438759634ecfcbffbb29792ae1c0cf5ee9257882cbfcdd6a",
       "status": "pass",
-      "width": 475.890625,
-      "height": 650
+      "width": 447,
+      "height": 662.796875
     },
     {
       "id": "07-memory-context-full-source-review#2",
       "digest": "sha256:bb26c3a9d47993b0921a9ef2d916a4d9d62c63e42b76c713b0b8b3a4ed8d1d64",
       "status": "pass",
       "width": 493,
-      "height": 465.1875
+      "height": 467.1953125
     },
     {
       "id": "07-memory-context-overview#1",
-      "digest": "sha256:0c3fba2f13d315511b0931e7203515d0fbb91c73f387dfbd05c1dc177fb95b74",
+      "digest": "sha256:c8100a70f5367518b72f790a25ad118cf5a756d6fad6a1798e7755bfddd7a66d",
       "status": "pass",
-      "width": 571.15625,
-      "height": 328
+      "width": 410.28125,
+      "height": 364
     },
     {
       "id": "07-source-review-and-recovery#1",
       "digest": "sha256:8684e637707ed34add12ffef16ddaff04485b466b1803b509d7114c6dd267ad4",
       "status": "pass",
-      "width": 848,
-      "height": 368.890625
+      "width": 796.9375,
+      "height": 453.59375
     },
     {
       "id": "07-source-review-and-recovery#2",
       "digest": "sha256:dabc1a18cda553166615ed68b1707e2a3554b6c172c3d12a259a027a4bb386cc",
       "status": "pass",
-      "width": 657.6875,
-      "height": 451.59375
+      "width": 587.09375,
+      "height": 453.59375
     },
     {
       "id": "08-evidence-knowledge-calls#1",
       "digest": "sha256:348dba72e700947d223c362d6d2ad104f6cdbaaa1fd28ac31e68b554b82b782f",
       "status": "pass",
-      "width": 544.21875,
-      "height": 493.1875
+      "width": 373.5390625,
+      "height": 615.1953125
     },
     {
       "id": "08-evidence-knowledge-calls#2",
       "digest": "sha256:b580c81edba4143890d32b2f95ab29adcb409833fedb4fa692b9de8c3a255184",
       "status": "pass",
-      "width": 848,
-      "height": 235.953125
+      "width": 744,
+      "height": 375.59375
     },
     {
       "id": "08-evidence-knowledge-calls#3",
       "digest": "sha256:8ed8e329edca4a95579cc7373303cc803f57b435e27640dd0525c672ecc76a72",
       "status": "pass",
-      "width": 338.859375,
-      "height": 650
+      "width": 322.296875,
+      "height": 908.796875
     },
     {
       "id": "08-failure-and-receipts#1",
       "digest": "sha256:f688c11d77ddda809681802510999df11f6f92d3e651444c172b26aa6459e2e7",
       "status": "pass",
       "width": 529.5,
-      "height": 397.1875
+      "height": 399.1953125
     },
     {
       "id": "08-evidence-knowledge-imports#1",
       "digest": "sha256:25cd1aba2420c9a397fcc9f9be2fdb26468394a0b568d58d291378bf3ce4baa1",
       "status": "pass",
-      "width": 784.921875,
-      "height": 361.984375
+      "width": 564.921875,
+      "height": 436
     },
     {
       "id": "08-evidence-knowledge-imports#2",
       "digest": "sha256:32f8cced9d774e4c4b4b7a2186102c795e8ea9cec1497f8dd410d2ab824b9bd9",
       "status": "pass",
-      "width": 654.078125,
-      "height": 361.984375
+      "width": 564.921875,
+      "height": 436
     },
     {
       "id": "08-evidence-knowledge-overview#1",
-      "digest": "sha256:6f1de1945d1e037cd13693dc06f0d8e6a459468d41c5026143e84eaca0ae845a",
+      "digest": "sha256:532528454c7c68e654939f8e03c49d8e2ff3d832fe5487cd8fcf3fe2f194c6f0",
       "status": "pass",
-      "width": 848,
-      "height": 132.28125
+      "width": 809.421875,
+      "height": 364
     },
     {
       "id": "09-domain-runs-calls#1",
       "digest": "sha256:95c58deb3c88f186c0f0f3c14016dadff58dc68e6de2b2c90064d6b67c0c2ced",
       "status": "pass",
-      "width": 787.59375,
-      "height": 326.765625
+      "width": 696.9765625,
+      "height": 375.59375
     },
     {
       "id": "09-domain-runs-calls#2",
       "digest": "sha256:98938d53499b4771b9f8156753e48a9e5eda56b5ddb1affee2b5f6486bb553c7",
       "status": "pass",
-      "width": 848,
-      "height": 275.96875
+      "width": 752.125,
+      "height": 371.59375
     },
     {
       "id": "09-domain-runs-imports#1",
       "digest": "sha256:57b9997f064024a5ed845061e6c0a3a6c2fb0e8755636caf193897fd9dc19b0e",
       "status": "pass",
-      "width": 848,
-      "height": 213.21875
+      "width": 756.921875,
+      "height": 306
     },
     {
       "id": "09-domain-runs-imports#2",
       "digest": "sha256:d18c7c5f93132a52202add9976519cf1bb3183b5f4655d2d01e8b0e4eb9d52b1",
       "status": "pass",
-      "width": 834.328125,
-      "height": 213
+      "width": 742.765625,
+      "height": 262
     },
     {
       "id": "09-domain-runs-overview#1",
-      "digest": "sha256:8301110ae5f596e61daad486f7e22e553fd4a59ea90c6ef7d31057beda759b47",
+      "digest": "sha256:782bdc2d1b2f37cd593e5a2b9ab27689daa025775726d196ff34103ff32273e4",
       "status": "pass",
-      "width": 587.15625,
-      "height": 261
+      "width": 623.140625,
+      "height": 437.5
     },
     {
       "id": "10-authority-boundaries#1",
       "digest": "sha256:3500e093698e76dcc540023ddd2303c04e7610ac0cbd808672751b4694f764a4",
       "status": "pass",
-      "width": 848,
-      "height": 216.34375
+      "width": 853.0625,
+      "height": 447.59375
     },
     {
       "id": "10-strict-production-calls#1",
       "digest": "sha256:2743361ad0e29171f8022e78d8a01cb815079e8fb9657ccdcd9ccd8a9e164799",
       "status": "pass",
-      "width": 848,
-      "height": 217.203125
+      "width": 849.546875,
+      "height": 447.59375
     },
     {
       "id": "10-strict-production-calls#2",
       "digest": "sha256:f5cbc669fc1d0e18a715133da0372148d20ffaddb21f0566b9a9c74d5f42bf77",
       "status": "pass",
-      "width": 848,
-      "height": 158.359375
+      "width": 769.046875,
+      "height": 471.59375
     },
     {
       "id": "10-strict-production-imports#1",
       "digest": "sha256:0d67727f68da85f786ee4ba21dca69d816391ec2c949c74306d4576c8f2bfc4d",
       "status": "pass",
-      "width": 848,
-      "height": 189.328125
+      "width": 750.5,
+      "height": 310
     },
     {
       "id": "10-strict-production-imports#2",
       "digest": "sha256:d41ee1cb1e9b6d72a7c6e00b9e1556d4a978292a9d30268ac67e078a674db02f",
       "status": "pass",
-      "width": 558.78125,
-      "height": 361.984375
+      "width": 462.421875,
+      "height": 412
     },
     {
       "id": "10-strict-production-overview#1",
-      "digest": "sha256:3ac726ae106e23aafcbd50e69ec45422ac1f6ea1299af3bb738f29003503aa81",
+      "digest": "sha256:da6763fed65ea9154ebbf28d18ff1402d3677fbf6db2ff3ba5f863d8b781abf7",
       "status": "pass",
-      "width": 603.15625,
-      "height": 328
+      "width": 615.8515625,
+      "height": 388
     },
     {
       "id": "11-observability-calls#1",
       "digest": "sha256:285c48bb80d62245f87aa61ca883d82ffbe614d89730c416f8ac58e2de64fca2",
       "status": "pass",
-      "width": 848,
-      "height": 269.328125
+      "width": 745.3046875,
+      "height": 375.59375
     },
     {
       "id": "11-observability-calls#2",
       "digest": "sha256:30ed4808704e3cfa93a8a8f86832b40559b4c9247ef229c851f5ada876f53ad6",
       "status": "pass",
-      "width": 848,
-      "height": 268.5625
+      "width": 750,
+      "height": 375.59375
     },
     {
       "id": "11-observability-calls#3",
       "digest": "sha256:5250e75846c1074751ceff4d351f60348662b511a4290e1c5939e754d01da4bf",
       "status": "pass",
-      "width": 323.421875,
-      "height": 278.59375
+      "width": 180,
+      "height": 351.59375
     },
     {
       "id": "11-detector-failure-boundaries#1",
       "digest": "sha256:b22adeb703974dd63911ac38c9902f8a026db2dc8b025cf2aa93503dd57ebfb9",
       "status": "pass",
-      "width": 399.65625,
-      "height": 650
+      "width": 399.6328125,
+      "height": 975.59375
     },
     {
       "id": "11-detector-failure-boundaries#2",
       "digest": "sha256:9e2f540200be82ff566af1ca5351d97a5f85bfa76ba254333d326a5edbbb19f4",
       "status": "pass",
-      "width": 418.5625,
-      "height": 648.59375
+      "width": 396.03125,
+      "height": 675.59375
     },
     {
       "id": "11-observability-imports#1",
       "digest": "sha256:0eab0c62f20ab60ebd8179b76ff53936e0ae2a8c42782e25ebdf99de8738ef88",
       "status": "pass",
-      "width": 756.453125,
-      "height": 212.984375
+      "width": 730.9375,
+      "height": 286
     },
     {
       "id": "11-observability-imports#2",
       "digest": "sha256:97f860179cd3ae37163fcc9a7c6ee0b48626cfa1f0a1ab35027745c74a06a3b1",
       "status": "pass",
-      "width": 600.5,
-      "height": 361.984375
+      "width": 563.734375,
+      "height": 388
     },
     {
       "id": "11-observability-imports#3",
       "digest": "sha256:0e610952534b131778d72303d05b4a185e16b50228e66867ef652de32c170663",
       "status": "pass",
-      "width": 584.484375,
-      "height": 362
+      "width": 563.734375,
+      "height": 388
     },
     {
       "id": "11-observability-overview#1",
-      "digest": "sha256:72225665380a1bddbceb2b28a7715d4ff324b88f1244cd2fe87e8d8b26558c7d",
+      "digest": "sha256:30a524dd813f1c38cf9b7ea252fbab0fb6f1e84cdd5144dca83ecffce0fc8d7f",
       "status": "pass",
-      "width": 585.96875,
-      "height": 328
+      "width": 613.859375,
+      "height": 381.59375
     },
     {
       "id": "11-source-policy-and-channels#1",
       "digest": "sha256:8293a79012e68ddd7076e8b705761a7acb66934cbe8c587d6c97afa9b397d5be",
       "status": "pass",
       "width": 552,
-      "height": 650
+      "height": 686.796875
     },
     {
       "id": "12-build-contracts-calls#1",
       "digest": "sha256:d2bbaed9aaa59611b3397c6ab64e1d12793320c2304a3ed3b3e69f413d36e36c",
       "status": "pass",
-      "width": 848,
-      "height": 355.828125
+      "width": 744.421875,
+      "height": 423.59375
     },
     {
       "id": "12-build-contracts-calls#2",
       "digest": "sha256:9eecd56d014b768f7cdb51a6c0cbb127b6f74ef999d23673db2217e836dc5459",
       "status": "pass",
-      "width": 582.421875,
-      "height": 565.1875
+      "width": 372,
+      "height": 783.1953125
     },
     {
       "id": "12-build-contracts-imports#1",
       "digest": "sha256:646e9ec54451a4a706cd410db1bfbd25e3f3057c00de3796491df9f78edcfe7a",
       "status": "pass",
-      "width": 564.9375,
-      "height": 261
+      "width": 564.921875,
+      "height": 262
     },
     {
       "id": "12-build-contracts-overview#1",
-      "digest": "sha256:b836fab917558129dd6eef58b264c68b17ce8e8f668d85f5f53030c54ed2fb3a",
+      "digest": "sha256:e3ae2ac0b5d5886085a302787b79ea5620987b04622c5749d3719370da5de52a",
       "status": "pass",
-      "width": 587.15625,
-      "height": 352
+      "width": 840.5625,
+      "height": 234
     },
     {
       "id": "13-end-to-end-calls#1",
       "digest": "sha256:f5b35d7e8ea9a1fe7b9358372bbd354aed03b098d939d65b8c10ed968aef35da",
       "status": "pass",
-      "width": 720.265625,
-      "height": 469.5625
+      "width": 570.328125,
+      "height": 543.1953125
     },
     {
       "id": "13-end-to-end-calls#2",
       "digest": "sha256:91b2252789b59a3170f1dcff83876d46d1a092a941f446bda643d9b751c10f70",
       "status": "pass",
-      "width": 739.890625,
-      "height": 493.1875
+      "width": 576.375,
+      "height": 591.1953125
     },
     {
       "id": "13-complete-sequence#1",
-      "digest": "sha256:8d181b0d0f19ac8416dadcb9db27529327ea19a163b418a317f2eb5634a85aaa",
+      "digest": "sha256:c7f09cd5405592a36eab38c18373c12ee1d652c2f161be717cb3144147033f92",
       "status": "pass",
-      "width": 1630.5,
-      "height": 650
+      "width": 767.5,
+      "height": 434
+    },
+    {
+      "id": "13-complete-sequence#2",
+      "digest": "sha256:2a322db830f88e3c28dc69aebf619aafe0ad6be0ec52f4dd8ba675c10e3dd03b",
+      "status": "pass",
+      "width": 874,
+      "height": 490
+    },
+    {
+      "id": "13-complete-sequence#3",
+      "digest": "sha256:40d97af31cb9d019f6bc5ba09f6de0a20bb743ede5570253242ba404f05af17e",
+      "status": "pass",
+      "width": 907.484375,
+      "height": 516
     },
     {
       "id": "13-end-to-end-imports#1",
       "digest": "sha256:bea0b98d7776e861bfb5242e55b62f355006616ed714eac917f3da04b872c492",
       "status": "pass",
-      "width": 624.8125,
-      "height": 362
+      "width": 577.84375,
+      "height": 388
     },
     {
       "id": "13-end-to-end-imports#2",
       "digest": "sha256:22e320cf81c8f619ca921d1a8420ff8f99a0a4084fc33954d5b5f4b2be9bd10d",
       "status": "pass",
-      "width": 667.34375,
-      "height": 361.984375
+      "width": 564.921875,
+      "height": 412
     },
     {
       "id": "13-knowledge-production#1",
       "digest": "sha256:d61daaa192d5d834ff8d9bd64e4a0b597d445d347a9993317429bb87a7b6b0e8",
       "status": "pass",
-      "width": 1591.5,
-      "height": 650
+      "width": 907.484375,
+      "height": 775
     },
     {
       "id": "13-knowledge-production#2",
       "digest": "sha256:f1ecd289aa95076c0cf9a0e5146916c3891042223625424c40b2b90dadb51268",
       "status": "pass",
-      "width": 1756,
-      "height": 650
+      "width": 907.484375,
+      "height": 917
     },
     {
       "id": "13-end-to-end-overview#1",
-      "digest": "sha256:ffd985cf00a0046044e094b7bc3f4b4831ef474b8ba74d966d0a44bdba77c121",
+      "digest": "sha256:8a4aa952732ea4db122838fb28e4b323afc8b7eaf97ae3ddaad8ca6f74867752",
       "status": "pass",
-      "width": 848,
-      "height": 96.9375
+      "width": 725.5859375,
+      "height": 683.9921875
     },
     {
       "id": "13-receipt-and-recovery#1",
       "digest": "sha256:c4a97c5f8575d87cffda9c3ed40f9dfe51ee0e07ffae959682d951956d725043",
       "status": "pass",
-      "width": 700.453125,
-      "height": 302.59375
+      "width": 574.421875,
+      "height": 375.59375
     },
     {
       "id": "13-receipt-and-recovery#2",
       "digest": "sha256:c45eb5ff1018186c413dffb0d1847a3df14107e4888f88232b28b2e222907890",
       "status": "pass",
-      "width": 481.0625,
-      "height": 278.59375
+      "width": 374.421875,
+      "height": 351.59375
     }
   ]
 }

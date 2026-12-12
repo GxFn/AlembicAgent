@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 02-service-orchestration-overview
 topic: "02"
-title: 服务装配与编排 · 职责
+title: 同一个入口怎样处理对话和并行任务？
 viewType: architecture
 truthKind: current-code
 reviewDepth: L2
@@ -20,6 +20,7 @@ sourcePaths:
   - src/agent/service/SystemRunContextFactory.ts
   - src/agent/strategies/PipelineStrategy.ts
 testPaths:
+  - test/module-mining-agent-run.test.ts
   - test/agent-lifecycle.test.ts
   - test/agent-run-coordinator-duration.test.ts
   - test/agent-runtime-internal-cleanup.test.ts
@@ -30,7 +31,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:189c517e1e592b37ed93f5ec872e024dd5f35d26dd1c8595ca7d79a4f857bc44
+sourceFingerprint: sha256:e0fc1453536159d1a98c94cb3c23f3c9de0051ab28413dc3e61175213c6b0760
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -38,53 +39,11 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 02 · 服务装配与编排
+# 同一个入口怎样处理对话和并行任务？
 
-> 同一个入口，为什么能跑对话和并行扫描？
+读一个文件，可以直接启动一次运行。分析多个模块时，服务先把任务分给协调器，每个子任务再回到同一个入口。决定是否拆分的是编译后的并发计划。
 
-Profile 描述要做的任务。服务先编译这份声明，普通请求交给 Builder，跨模块任务先交给协调器分组。每个子任务重新进入服务，因此可以有独立上下文、用量与结果。
-
-单次策略只分 single 和 pipeline。前者进入一次循环，循环里仍可请求多次模型。后者在多个阶段之间交接结果。协调器决定开几次运行，策略决定每次运行内部怎样前进。
-
-[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
-
-## 配置如何变成执行策略
-
-```mermaid
-flowchart LR
-  accTitle: 同一个入口，为什么能跑对话和并行扫描？
-  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
-  n0["服务入口"]
-  n1["编译任务"]
-  n2["策略模板"]
-  n3["阶段工厂"]
-  n4["装配器"]
-  n5["展开预设"]
-  n6["生成策略"]
-  n0 -->|"E-T02-A-01 校验声明"| n1
-  n2 -->|"E-T02-A-02 按名称展开"| n3
-  n4 -->|"E-T02-A-03 读取配置"| n5
-  n5 -->|"E-T02-A-04 选择策略"| n6
-```
-
-### 本图术语说明
-
-| 职责 | 对应实现或端口 |
-| --- | --- |
-| 服务入口 | `src/agent/service/AgentService.ts#AgentService.compileProfile` |
-| 编译任务 | `src/agent/profiles/AgentProfileCompiler.ts#AgentProfileCompiler.compile` |
-| 策略模板 | `src/agent/profiles/AgentProfileCompiler.ts#compileStrategy` |
-| 阶段工厂 | `src/agent/profiles/AgentStageFactoryRegistry.ts#AgentStageFactoryRegistry.build` |
-| 装配器 | `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` |
-| 展开预设 | `src/agent/profiles/presets/index.ts#getPreset` |
-| 生成策略 | `src/agent/profiles/presets/index.ts#resolveStrategy` |
-
-| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
-| --- | --- | --- | --- |
-| E-T02-A-01 | `src/agent/service/AgentService.ts#AgentService.compileProfile` → `src/agent/profiles/AgentProfileCompiler.ts#AgentProfileCompiler.compile` | `test/agent-lifecycle.test.ts#case:service%20compilation%20preserves%20explicit%20preset%20params%20at%20the%20real%20builder%20seam`；传 chat preset params={maxIterations:2,maxTokens:333}，Service使用真实Builder构建，再spy替换runtime.execute；断言真实runtime政策预算保留2/333。只覆盖编译/装配接缝，不覆盖该例中的模型或工具执行。断言已定位，实际执行见页面证据。 | run在start日志与Runtime开工前编译profile，传params/context；未知id失败向上reject，不能静默换preset。 |
-| E-T02-A-02 | `src/agent/profiles/AgentProfileCompiler.ts#compileStrategy` → `src/agent/profiles/AgentStageFactoryRegistry.ts#AgentStageFactoryRegistry.build` | `test/mining-e2e-pipeline.test.ts#case:%E5%81%A5%E5%BA%B7%E6%A8%A1%E5%9D%97%EF%BC%9Aanalyze(%E7%9C%9F%E5%8F%B0%E8%B4%A6)%E2%86%92note_finding(ledger-id)%E2%86%92%E8%B4%A8%E9%87%8F%E9%97%A8%E2%86%92produce%E2%86%92submit%20%E5%85%A8%E9%93%BE%E4%BA%A7%E5%87%BA%201%20%E6%9D%A1%20rule`；源码断言：脚本化 provider + 临时 fixture 仓，真实 Service/Compiler/Builder/Coordinator/PipelineStrategy/Runtime/Adapter/Router/handler，内存 fake gateway。created 长度为1，evidenceRefs≥3，child outcome=completed，lifecycle=pending且ready=false；不证明真实 provider 或 Core durable 写入。断言已定位，实际执行见页面证据。 | pipeline模板将factory名称与params/context交给registry.build，返回stage数组；fanout模板自身返回undefined，执行权由concurrency计划承担。 |
-| E-T02-A-03 | `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` → `src/agent/profiles/presets/index.ts#getPreset` | `test/agent-lifecycle.test.ts#case:direct%20runtime%20builder%20preserves%20preset%20parameter%20overrides`；真实Builder直接接受chat preset参数2/333/0.1/4567，断言runtime.policies.getBudget逐项保留。只验证装配，无模型调用。断言已定位，实际执行见页面证据。 | Builder将compiled.basePreset及runtimeOverrides交给getPreset；每次build重新创建capabilities和PolicyEngine。 |
-| E-T02-A-04 | `src/agent/profiles/presets/index.ts#getPreset` → `src/agent/profiles/presets/index.ts#resolveStrategy` | `test/agent-runtime-internal-cleanup.test.ts#case:deletes%20FanOutStrategy%20and%20rejects%20the%20fan_out%20runtime%20vocabulary%20at%20build%20time`；断言已定位，实际执行见页面证据。FanOutStrategy 文件不存在；resolveStrategy/getPreset fan_out 抛错；single/pipeline/default single 保留。 边界：源码与实例构造检查。 | getPreset克隆数据容器后解析single/pipeline；未知词汇构建时拒绝，不静默回退。 |
+先读[项目总览](../00-project-overview.md)，也可以直接看[这一段的调用细节](call-flow.md)。
 
 ## 情境对照 · 任务由谁拆分？
 
@@ -93,12 +52,72 @@ flowchart LR
 | 普通对话 | 交给一个运行实例 | 单次策略可以包含多轮模型请求。 | [E-T13-A-03](../13-end-to-end/overview.md#evidence-E-T13-A-03) |
 | 声明了并发计划 | 协调器分派 | 子任务各自回到服务入口，父任务按计划合并结果。 | [E-T02-C2-03](call-flow.md#evidence-E-T02-C2-03) |
 
+## 任务数量和执行方式由谁决定
+
+协调器决定开几次运行。每次运行内部，single 执行一个循环，pipeline 按阶段执行多个循环。一个循环可以多次请求模型，所以一次对话也能先读文件再回答。
+
+## 配置在哪里分成两条路
+
+从服务入口跟着两种条件读。没有并发计划就装配实例。有计划就交给协调器，它分组、派发，再合并子任务的结果。
+
+```mermaid
+flowchart TB
+  accTitle: 配置在哪里分成两条路
+  accDescr: 从服务入口跟着两种条件读。没有并发计划就装配实例。有计划就交给协调器，它分组、派发，再合并子任务的结果。
+  n0["服务入口"]
+  n1["任务配置"]
+  n2["阶段工厂"]
+  n3["实例装配器"]
+  n4["运行预设"]
+  n5["单循环或流水线"]
+  n6["任务协调器"]
+  n0 -->|"E-T02-A-01 先编译"| n1
+  n1 -->|"E-T02-A-02 声明了流水线"| n2
+  n3 -->|"E-T02-A-03 读取默认值"| n4
+  n4 -->|"E-T02-A-04 选择策略"| n5
+  n0 -->|"E-T02-A-05 有并发计划"| n6
+  n6 -->|"E-T02-A-06 按组启动子任务"| n0
+  n0 -->|"E-T02-A-07 无并发计划"| n3
+```
+
+### 本图术语说明
+
+| 阅读位置 | 对应实现或端口 |
+| --- | --- |
+| 服务入口 | `src/agent/service/AgentService.ts#AgentService.compileProfile` |
+| 任务配置 | `src/agent/profiles/AgentProfileCompiler.ts#AgentProfileCompiler.compile` |
+| 阶段工厂 | `src/agent/profiles/AgentStageFactoryRegistry.ts#AgentStageFactoryRegistry.build` |
+| 实例装配器 | `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` |
+| 运行预设 | `src/agent/profiles/presets/index.ts#getPreset` |
+| 单循环或流水线 | `src/agent/profiles/presets/index.ts#resolveStrategy` |
+| 任务协调器 | `src/agent/coordination/AgentRunCoordinator.ts#AgentRunCoordinator.run` |
+
+| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
+| --- | --- | --- | --- |
+| E-T02-A-01 | `src/agent/service/AgentService.ts#AgentService.compileProfile` → `src/agent/profiles/AgentProfileCompiler.ts#AgentProfileCompiler.compile` | `test/agent-lifecycle.test.ts#case:service%20compilation%20preserves%20explicit%20preset%20params%20at%20the%20real%20builder%20seam`；传 chat preset params={maxIterations:2,maxTokens:333}，Service使用真实Builder构建，再spy替换runtime.execute；断言真实runtime政策预算保留2/333。只覆盖编译/装配接缝，不覆盖该例中的模型或工具执行。断言已定位，实际执行见页面证据。 | run在start日志与Runtime开工前编译profile，传params/context；未知id失败向上reject，不能静默换preset。 |
+| E-T02-A-02 | `src/agent/profiles/AgentProfileCompiler.ts#compileStrategy` → `src/agent/profiles/AgentStageFactoryRegistry.ts#AgentStageFactoryRegistry.build` | `test/mining-e2e-pipeline.test.ts#case:%E5%81%A5%E5%BA%B7%E6%A8%A1%E5%9D%97%EF%BC%9Aanalyze(%E7%9C%9F%E5%8F%B0%E8%B4%A6)%E2%86%92note_finding(ledger-id)%E2%86%92%E8%B4%A8%E9%87%8F%E9%97%A8%E2%86%92produce%E2%86%92submit%20%E5%85%A8%E9%93%BE%E4%BA%A7%E5%87%BA%201%20%E6%9D%A1%20rule`；源码断言：脚本化 provider + 临时 fixture 仓，真实 Service/Compiler/Builder/Coordinator/PipelineStrategy/Runtime/Adapter/Router/handler，内存 fake gateway。created 长度为1，evidenceRefs≥3，child outcome=completed，lifecycle=pending且ready=false；不证明真实 provider 或 Core durable 写入。断言已定位，实际执行见页面证据。 | pipeline模板将factory名称与params/context交给registry.build，返回stage数组；fanout模板自身返回undefined，执行权由concurrency计划承担。 |
+| E-T02-A-03 | `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` → `src/agent/profiles/presets/index.ts#getPreset` | `test/agent-lifecycle.test.ts#case:direct%20runtime%20builder%20preserves%20preset%20parameter%20overrides`；真实Builder直接接受chat preset参数2/333/0.1/4567，断言runtime.policies.getBudget逐项保留。只验证装配，无模型调用。断言已定位，实际执行见页面证据。 | Builder将compiled.basePreset及runtimeOverrides交给getPreset；每次build重新创建capabilities和PolicyEngine。 |
+| E-T02-A-04 | `src/agent/profiles/presets/index.ts#getPreset` → `src/agent/profiles/presets/index.ts#resolveStrategy` | `test/agent-runtime-internal-cleanup.test.ts#case:deletes%20FanOutStrategy%20and%20rejects%20the%20fan_out%20runtime%20vocabulary%20at%20build%20time`；断言已定位，实际执行见页面证据。FanOutStrategy 文件不存在；resolveStrategy/getPreset fan_out 抛错；single/pipeline/default single 保留。 边界：源码与实例构造检查。 | getPreset克隆数据容器后解析single/pipeline；未知词汇构建时拒绝，不静默回退。 |
+| E-T02-A-05 | `src/agent/service/AgentService.ts#AgentService.run` → `src/agent/coordination/AgentRunCoordinator.ts#AgentRunCoordinator.run` | `test/agent-lifecycle.test.ts#case:a%20coordinator%20that%20returns%20no%20result%20for%20a%20coordinatable%20profile%20rejects%20without%20building%20a%20runtime`；注入违反合同的coordinator返回null，断言Service reject且Builder不调用；只证明守卫，不替代真实partitioner运行。断言已定位，实际执行见页面证据。 | canCoordinate只检查concurrency存在且mode!=none；协调run返回空值会明确reject，不再fallback到父消息单runtime。 |
+| E-T02-A-06 | `src/agent/coordination/AgentRunCoordinator.ts#runChildren` → `src/agent/service/AgentService.ts#AgentService.run` | `test/module-mining-agent-run.test.ts#case:fans%20out%20one%20child%20per%20ProjectContext%20module%20without%20dimension%20cross-talk`；3个ProjectContext modules进入真实Service/Coordinator，Builder执行替身记录3次module-mining-dimension；断言父moduleResults各自ID、无dimension串值，budget只在prompt context且无budgetOverride。断言已定位，实际执行见页面证据。 | runChildren的settleChild在停止检查与lazy context解析后调用runChild(createDispatchInput(childInput))；Service绑定回调childInput=>this.run(childInput)。 装配：runChild为DI回调；绑定点AgentService构造协调器回调，不能从import推导。 |
+| E-T02-A-07 | `src/agent/service/AgentService.ts#AgentService.prepareRuntime` → `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` | `test/agent-lifecycle.test.ts#case:service%20compilation%20preserves%20explicit%20preset%20params%20at%20the%20real%20builder%20seam`；传 chat preset params={maxIterations:2,maxTokens:333}，Service使用真实Builder构建，再spy替换runtime.execute；断言真实runtime政策预算保留2/333。只覆盖编译/装配接缝，不覆盖该例中的模型或工具执行。断言已定位，实际执行见页面证据。 | Service的#prepareRuntime调用注入builder.build(compiledProfile, options)；默认Builder在本仓持有装配责任，不把host UI/daemon引入runtime。 装配：AgentService构造器注入AgentRuntimeBuilderLike；默认实现类由宿主选择。 |
+
 ## 情境对照 · 配置写错会返回运行结果吗？
 
 | 条件 | 结果 | 解释 | 依据 |
 | --- | --- | --- | --- |
 | 配置无法解析 | 服务抛出异常 | 校验或编译未完成，宿主在调用边界处理异常。 | [E-FULLF-07](full-profile-review.md#evidence-E-FULLF-07) |
 | 运行中发生异常 | 返回失败状态 | 服务按异常归类，保留本次运行已确认的部分结果。 | [E-STATE-07](../03-runtime-lifecycle/state-and-recovery.md#evidence-E-STATE-07) |
+
+## 中断或失败时，先查什么？
+
+未注册的配置在模型调用前就会报错。已经分派的任务遇到取消时各自收尾，协调器停止派发新任务。如果负责保存子结果的回调失败，父任务会带着已确认的部分结果报错。
+
+### 例子：两个模块，一个先完成
+
+假设甲、乙两个模块同时开始。甲先交回结果，乙还在等待模型。此时取消会阻止排队中的丙开工。已交回的甲仍有记录，乙根据自己的取消信号收尾。总耗时按父任务实际经过的时间计算，各子任务耗时之和单独保留。
+
+[查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 
 ## 输入、输出与副作用
 
@@ -122,7 +141,7 @@ flowchart LR
 | `src/agent/strategies/PipelineStrategy.ts` | 顺序执行阶段、工具/预算隔离、quality gate、多类修复、strict fail-closed、超时终态、producer 配额及 outcome 投影。 |
 | `src/agent/service/SystemRunContextFactory.ts` | 按 provider/model 创建 ContextWindow、独立 MemoryCoordinator 维度 scope 与 analyst tracker。 |
 
-## 失败、取消与恢复
+## 失败、取消与恢复的实现细节
 
 - 编译/装配未开工：compile、build、setFileCache、message组装失败保持reject并写明确日志；只有runtime.execute异常才按Service错误结果投影。
 - 协调停止：stop-new取消未派发同tier与后续tier，已开始child等待结算；onChildResult等消费失败后不再派发新child，父抛带partialResult的协调错误。 依据 `test/agent-lifecycle.test.ts#case:waits%20for%20started%20children%2C%20preserves%20their%20facts%2C%20and%20never%20starts%20queued%20children%20after%20consumer%20failure`（仅定位与阅读）。
@@ -153,4 +172,4 @@ flowchart LR
 
 ## 接着读
 
-[模型还想继续，谁能让循环停下来？](../03-runtime-lifecycle/overview.md)
+[模型还想继续，什么时候必须停？](../03-runtime-lifecycle/overview.md)

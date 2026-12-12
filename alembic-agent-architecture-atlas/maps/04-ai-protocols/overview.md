@@ -2,7 +2,7 @@
 schemaVersion: 1
 diagramId: 04-ai-protocols-overview
 topic: "04"
-title: AI与原生协议 · 职责
+title: 换一个模型，哪些行为应该保持一致？
 viewType: architecture
 truthKind: current-code
 reviewDepth: L2
@@ -44,53 +44,11 @@ reviewRecord: evidence/readings.json
 generatedBy: mixed
 ---
 
-# 04 · AI与原生协议
+# 换一个模型，哪些行为应该保持一致？
 
-> 换一家模型供应商，哪些逻辑还保持一致？
+同一条读取请求可以发给不同厂商。执行循环始终交付消息和允许的工具，模型适配器负责把它们换成厂商接受的请求格式。
 
-执行循环把消息、可用工具和取消信号交给统一模型接口。提供方把请求送入网关，网关核对参数并处理重试，各家传输层负责协议和原生续接信息。
-
-连接探测单独判断有没有收到有效响应。能连上、能返回可见文本、能给出合规工具调用是三个问题。缺少工具接口实现时会报告合同错误，普通文本调用不会代替工具回合。
-
-[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
-
-## 从模型配置到请求参数
-
-```mermaid
-flowchart LR
-  accTitle: 换一家模型供应商，哪些逻辑还保持一致？
-  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
-  n0["提供方工厂"]
-  n1["识别配置"]
-  n2["循环"]
-  n3["工具对话端口"]
-  n4["提供方"]
-  n5["模型网关"]
-  n6["参数约束"]
-  n0 -->|"E-T04-A-01 读取配置"| n1
-  n2 -->|"E-T04-A-02 请求工具对话"| n3
-  n4 -->|"E-T04-A-03 委托请求"| n5
-  n5 -->|"E-T04-A-04 限制参数"| n6
-```
-
-### 本图术语说明
-
-| 职责 | 对应实现或端口 |
-| --- | --- |
-| 提供方工厂 | `src/ai/AiFactory.ts#createProvider` |
-| 识别配置 | `src/ai/configuration.ts#detectProvider` |
-| 循环 | `src/agent/runtime/AgentRuntime.ts#callLLM` |
-| 工具对话端口 | `src/ai/providers/OpenAiProvider.ts#chatWithTools` |
-| 提供方 | `src/ai/AiProvider.ts#_gatewayChatWithTools` |
-| 模型网关 | `src/ai/gateway/LLMGateway.ts#chatWithTools` |
-| 参数约束 | `src/ai/guard/ParameterGuard.ts#guard` |
-
-| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
-| --- | --- | --- | --- |
-| E-T04-A-01 | `src/ai/AiFactory.ts#createProvider` → `src/ai/configuration.ts#detectProvider` | `test/ai-configuration.test.ts#case:lets%20createProvider()%20discover%20the%20provider%20when%20ALEMBIC_AI_PROVIDER%3Dauto%20instead%20of%20rejecting%20the%20identity`；已读用例：无凭据断言 API_KEY_MISSING/provider=auto；配置 fixture 凭据后断言 OpenAiProvider，与 autoDetectProvider 模型一致，并验证显式 model 与 provider 优先。断言已定位，实际执行见页面证据。 | 没有显式 provider 且环境声明 auto 时，工厂调用 detectProvider；没有可用凭据抛 API_KEY_MISSING，有凭据时构造对应 Provider。显式 provider/model 仍优先；这不是按任务语义自动择模。 |
-| E-T04-A-02 | `src/agent/runtime/AgentRuntime.ts#callLLM` → `src/ai/providers/OpenAiProvider.ts#chatWithTools` | `test/openai-sdk.test.ts#case:runs%20a%20native%20SDK%20tool%20round%20through%20the%20actual%20AgentRuntime%20exactly%20once`；已读真实 AgentRuntime + OpenAiProvider fixture：断言宿主 execute 只调用一次、两次 HTTP body，第二轮包含第一次 Responses reasoning 的 item_reference。断言已定位，实际执行见页面证据。 | Runtime 在最终取消检查后，向注入 Provider 的 chatWithTools 传递已装配 messages、schemas、effectiveToolChoice、systemPrompt、预算参数与 abortSignal；内置 OpenAI Provider 进入门面 Gateway 路径。 |
-| E-T04-A-03 | `src/ai/AiProvider.ts#_gatewayChatWithTools` → `src/ai/gateway/LLMGateway.ts#chatWithTools` | `test/openai-sdk.test.ts#case:runs%20a%20native%20SDK%20tool%20round%20through%20the%20actual%20AgentRuntime%20exactly%20once`；同一端到端 fixture 通过实际内置 Provider/Gateway 完成工具回合；该测试覆盖调用接线，未逐项断言门面全部默认参数。断言已定位，实际执行见页面证据。 | 门面优先使用非空 opts.messages，否则构造一条 user 消息；把 toolSchemas 映射为 tools，补默认 choice、温度、maxTokens，并经惰性 Gateway 调用。 |
-| E-T04-A-04 | `src/ai/gateway/LLMGateway.ts#chatWithTools` → `src/ai/guard/ParameterGuard.ts#guard` | `test/LLMGateway.test.ts#case:filters%20model%20parameters%20before%20the%20native%20Anthropic%20request`；已读用例：要求不允许 temperature 的模型调用 native Anthropic SDK，断言实际请求 body 没有 temperature，文本与 usage 正常归一化。另已读 unsupported-toolCalling 用例断言仍发送 schemas 且只警告一次。断言已定位，实际执行见页面证据。 | Gateway 先用 ModelRegistry 解析 modelRef，再将 temperature/maxTokens/toolChoice/reasoningEffort 交给 ParameterGuard；过滤和钳制有诊断。模型声明不支持 toolCalling 只告警，不等同工具权限拒绝；明确 toolChoice=none 仍去掉 tools。 |
+先读[项目总览](../00-project-overview.md)，也可以直接看[这一段的调用细节](call-flow.md)。
 
 ## 情境对照 · 没有普通文本，探测一定失败吗？
 
@@ -98,6 +56,60 @@ flowchart LR
 | --- | --- | --- | --- |
 | 仍有有效响应证据 | 探测可通过 | 例如仅返回了工具调用。探测通过只说明请求收到了响应。 | [E-T04-PROBE-03](call-flow.md#evidence-E-T04-PROBE-03) |
 | 没有任何响应证据 | 探测不通过 | 保留探测判定与诊断，不能据此认定工具可用。 | [E-T04-PROBE-04](call-flow.md#evidence-E-T04-PROBE-04) |
+
+## 为什么探测通过仍可能无法调用工具
+
+探测只回答服务有没有返还有效响应。有些模型先返回推理或用量，未立即给出正文。业务请求还得满足工具接口、参数和续接协议，不能用探测结果代替实际调用。
+
+## 从选定模型到发出请求
+
+工厂根据配置选择适配器。宿主把适配器交给运行时，模型网关再核对参数并交给具体传输层。
+
+```mermaid
+flowchart TB
+  accTitle: 从选定模型到发出请求
+  accDescr: 工厂根据配置选择适配器。宿主把适配器交给运行时，模型网关再核对参数并交给具体传输层。
+  n0["模型工厂"]
+  n1["配置识别"]
+  n2["执行循环"]
+  n3["模型适配器"]
+  n4["模型网关"]
+  n5["参数检查"]
+  n6["厂商传输层"]
+  n0 -->|"E-T04-A-01 自动选择时"| n1
+  n2 -->|"E-T04-A-02 提交工具和消息"| n3
+  n3 -->|"E-T04-A-03 统一请求"| n4
+  n4 -->|"E-T04-A-04 按模型约束"| n5
+  n0 -->|"E-T04-A-05 构造已选实例"| n3
+  n4 -->|"E-T04-A-06 发出一次请求"| n6
+```
+
+### 本图术语说明
+
+| 阅读位置 | 对应实现或端口 |
+| --- | --- |
+| 模型工厂 | `src/ai/AiFactory.ts#createProvider` |
+| 配置识别 | `src/ai/configuration.ts#detectProvider` |
+| 执行循环 | `src/agent/runtime/AgentRuntime.ts#callLLM` |
+| 模型适配器 | `src/ai/providers/OpenAiProvider.ts#chatWithTools` |
+| 模型网关 | `src/ai/gateway/LLMGateway.ts#chatWithTools` |
+| 参数检查 | `src/ai/guard/ParameterGuard.ts#guard` |
+| 厂商传输层 | `src/ai/transport/OpenAiTransport.ts#chatWithTools` |
+
+| 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
+| --- | --- | --- | --- |
+| E-T04-A-01 | `src/ai/AiFactory.ts#createProvider` → `src/ai/configuration.ts#detectProvider` | `test/ai-configuration.test.ts#case:lets%20createProvider()%20discover%20the%20provider%20when%20ALEMBIC_AI_PROVIDER%3Dauto%20instead%20of%20rejecting%20the%20identity`；已读用例：无凭据断言 API_KEY_MISSING/provider=auto；配置 fixture 凭据后断言 OpenAiProvider，与 autoDetectProvider 模型一致，并验证显式 model 与 provider 优先。断言已定位，实际执行见页面证据。 | 没有显式 provider 且环境声明 auto 时，工厂调用 detectProvider；没有可用凭据抛 API_KEY_MISSING，有凭据时构造对应 Provider。显式 provider/model 仍优先；这不是按任务语义自动择模。 |
+| E-T04-A-02 | `src/agent/runtime/AgentRuntime.ts#callLLM` → `src/ai/providers/OpenAiProvider.ts#chatWithTools` | `test/openai-sdk.test.ts#case:runs%20a%20native%20SDK%20tool%20round%20through%20the%20actual%20AgentRuntime%20exactly%20once`；已读真实 AgentRuntime + OpenAiProvider fixture：断言宿主 execute 只调用一次、两次 HTTP body，第二轮包含第一次 Responses reasoning 的 item_reference。断言已定位，实际执行见页面证据。 | Runtime 在最终取消检查后，向注入 Provider 的 chatWithTools 传递已装配 messages、schemas、effectiveToolChoice、systemPrompt、预算参数与 abortSignal；内置 OpenAI Provider 进入门面 Gateway 路径。 |
+| E-T04-A-03 | `src/ai/AiProvider.ts#_gatewayChatWithTools` → `src/ai/gateway/LLMGateway.ts#chatWithTools` | `test/openai-sdk.test.ts#case:runs%20a%20native%20SDK%20tool%20round%20through%20the%20actual%20AgentRuntime%20exactly%20once`；同一端到端 fixture 通过实际内置 Provider/Gateway 完成工具回合；该测试覆盖调用接线，未逐项断言门面全部默认参数。断言已定位，实际执行见页面证据。 | 门面优先使用非空 opts.messages，否则构造一条 user 消息；把 toolSchemas 映射为 tools，补默认 choice、温度、maxTokens，并经惰性 Gateway 调用。 |
+| E-T04-A-04 | `src/ai/gateway/LLMGateway.ts#chatWithTools` → `src/ai/guard/ParameterGuard.ts#guard` | `test/LLMGateway.test.ts#case:filters%20model%20parameters%20before%20the%20native%20Anthropic%20request`；已读用例：要求不允许 temperature 的模型调用 native Anthropic SDK，断言实际请求 body 没有 temperature，文本与 usage 正常归一化。另已读 unsupported-toolCalling 用例断言仍发送 schemas 且只警告一次。断言已定位，实际执行见页面证据。 | Gateway 先用 ModelRegistry 解析 modelRef，再将 temperature/maxTokens/toolChoice/reasoningEffort 交给 ParameterGuard；过滤和钳制有诊断。模型声明不支持 toolCalling 只告警，不等同工具权限拒绝；明确 toolChoice=none 仍去掉 tools。 |
+| E-T04-A-05 | `src/ai/AiFactory.ts#createProvider` | 未覆盖：未绑定该连接的独立运行断言，按装配代码解释。 | 工厂构造选中的提供方。执行循环使用宿主实际传入的实例，不能仅凭配置推断已调用。 |
+| E-T04-A-06 | `src/ai/gateway/LLMGateway.ts#chatWithTools` → `src/ai/transport/OpenAiTransport.ts#chatWithTools` | `test/LLMGateway.test.ts#case:applies%20the%20global%20timeout%20even%20when%20provider%20credentials%20are%20explicit`；已读用例：provider 显式 timeout=200ms，但 Gateway 全局 timeout=5ms；fixture fetch 等待 signal，断言真实 Gateway 调用以 after 5ms 超时拒绝。另真实 Runtime fixture 覆盖完整接线。断言已定位，实际执行见页面证据。 | Gateway 构造 TransportRequest 并在可靠性回调内调用 transport.chatWithTools；OpenAiTransport 按 apiStyle 选择 chat 或 responses，使用 sdkCallOptions 后由 runRequest 包住 SDK model.doGenerate。 |
+
+## 中断或失败时，先查什么？
+
+达到重试上限后，调用方会收到失败信息。取消信号会结束等待。若适配器没有实现工具对话，系统报告接口错误，不会把本次请求换成普通聊天。
+
+[查阅具体调用](call-flow.md) · [查看文件依赖](file-dependency.md)
 
 ## 输入、输出与副作用
 
@@ -124,7 +136,7 @@ flowchart LR
 | `src/ai/transport/sdkProtocol.ts` | SDK 输入转换、schema 编译、工具回执验证、usage/finishReason 投影 |
 | `src/ai/transport/sdkContinuation.ts` | 捕获与校验原生 reasoning/signature 续接信息 |
 
-## 失败、取消与恢复
+## 失败、取消与恢复的实现细节
 
 - 调用方取消：Runtime 在观察回调后再次检查 signal；ReliabilityController 对取消直接退出，不继续重试；Transport 持有请求终态。
 - 429/网络/服务端暂时失败：按分类重试；429 建立共享冷却；并发槽在退避期间释放，熔断与半开探测由可靠性控制器管理。
@@ -156,4 +168,4 @@ flowchart LR
 
 ## 接着读
 
-[模型看到了工具，为什么执行时还会被拒绝？](../05-tool-contracts/overview.md)
+[工具出现在列表里，为什么调用还会被拒绝？](../05-tool-contracts/overview.md)
