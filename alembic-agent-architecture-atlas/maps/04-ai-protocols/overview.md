@@ -4,10 +4,10 @@ diagramId: 04-ai-protocols-overview
 topic: "04"
 title: AI与原生协议 · 职责
 viewType: architecture
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/AgentRuntime.ts
@@ -36,7 +36,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:c830ae0e6fb03e98e0b465d5126845776cae5173558c4d8e92c26e2294fd4eea
+sourceFingerprint: sha256:ca62d1021082c8e74ca577ee1557cd4c3c01dcffba531e724819d9c6608f8708
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -46,42 +46,44 @@ generatedBy: mixed
 
 # 04 · AI与原生协议
 
-> 一次带工具的模型调用如何从 Runtime 到达原生供应商协议，又如何安全续接下一轮？
+> 换一家模型供应商，哪些逻辑还保持一致？
 
-AgentRuntime 通过 AiProvider 门面调用该Provider私有的惰性业务 LLMGateway；Gateway 解析模型、过滤参数并持有 provider 级可靠性控制，Transport 使用版本化 SDK doGenerate 执行单次请求。工具返回先经 schema 与调用身份校验，续接元数据绑定 provider、model、连接摘要及消息投影。自动发现只选择配置身份与默认模型；工具许可仍由 Runtime/工具合同决定。
+执行循环把消息、可用工具和取消信号交给统一模型接口。提供方把请求送入网关，网关核对参数并处理重试，各家传输层负责协议和原生续接信息。
 
-[真实调用](call-flow.md) · [直接依赖](file-dependency.md) · [阅读规范](../00-diagram-standard.md)
+连接探测单独判断有没有收到有效响应。能连上、能返回可见文本、能给出合规工具调用是三个问题。缺少工具接口实现时会报告合同错误，普通文本调用不会代替工具回合。
 
-## 职责与主要接缝
+[沿调用往下读](call-flow.md) · [看文件之间的依赖](file-dependency.md) · [回到全局路线](../README.md)
+
+## 从模型配置到请求参数
 
 ```mermaid
-flowchart TB
-  accTitle: 职责与主要接缝
-  accDescr: 本图按文件聚合已核对的委托关系，不代表部署拓扑或完整调用顺序。
-  n0["AiFactory.ts"]
-  n1["configuration.ts"]
-  n2["AgentRuntime.ts"]
-  n3["OpenAiProvider.ts"]
-  n4["AiProvider.ts"]
-  n5["LLMGateway.ts"]
-  n6["ParameterGuard.ts"]
-  n0 -->|"E-T04-A-01 按配置发现身份"| n1
-  n2 -->|"E-T04-A-02 运行时发起统一调用"| n3
-  n4 -->|"E-T04-A-03 门面进入网关"| n5
-  n5 -->|"E-T04-A-04 按模型约束参数"| n6
+flowchart LR
+  accTitle: 换一家模型供应商，哪些逻辑还保持一致？
+  accDescr: 每条箭头表示一次有依据的委托，独立的入口没有先后关系。
+  n0["提供方工厂"]
+  n1["识别配置"]
+  n2["循环"]
+  n3["工具对话端口"]
+  n4["提供方"]
+  n5["模型网关"]
+  n6["参数约束"]
+  n0 -->|"E-T04-A-01 读取配置"| n1
+  n2 -->|"E-T04-A-02 请求工具对话"| n3
+  n4 -->|"E-T04-A-03 委托请求"| n5
+  n5 -->|"E-T04-A-04 限制参数"| n6
 ```
 
 ### 本图术语说明
 
-| 术语／节点 | 含义与范围 |
+| 职责 | 对应实现或端口 |
 | --- | --- |
-| AiFactory.ts | `src/ai/AiFactory.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| configuration.ts | `src/ai/configuration.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| AgentRuntime.ts | `src/agent/runtime/AgentRuntime.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| OpenAiProvider.ts | `src/ai/providers/OpenAiProvider.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| AiProvider.ts | `src/ai/AiProvider.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| LLMGateway.ts | `src/ai/gateway/LLMGateway.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
-| ParameterGuard.ts | `src/ai/guard/ParameterGuard.ts`；本图按实现文件聚合职责；具体装配条件见下表。 |
+| 提供方工厂 | `src/ai/AiFactory.ts#createProvider` |
+| 识别配置 | `src/ai/configuration.ts#detectProvider` |
+| 循环 | `src/agent/runtime/AgentRuntime.ts#callLLM` |
+| 工具对话端口 | `src/ai/providers/OpenAiProvider.ts#chatWithTools` |
+| 提供方 | `src/ai/AiProvider.ts#_gatewayChatWithTools` |
+| 模型网关 | `src/ai/gateway/LLMGateway.ts#chatWithTools` |
+| 参数约束 | `src/ai/guard/ParameterGuard.ts#guard` |
 
 | 编号 | 代码依据 | 测试依据 | 关系与可证明范围 |
 | --- | --- | --- | --- |
@@ -89,6 +91,13 @@ flowchart TB
 | E-T04-A-02 | `src/agent/runtime/AgentRuntime.ts#callLLM` → `src/ai/providers/OpenAiProvider.ts#chatWithTools` | `test/openai-sdk.test.ts#case:runs%20a%20native%20SDK%20tool%20round%20through%20the%20actual%20AgentRuntime%20exactly%20once`；已读真实 AgentRuntime + OpenAiProvider fixture：断言宿主 execute 只调用一次、两次 HTTP body，第二轮包含第一次 Responses reasoning 的 item_reference。断言已定位，实际执行见页面证据。 | Runtime 在最终取消检查后，向注入 Provider 的 chatWithTools 传递已装配 messages、schemas、effectiveToolChoice、systemPrompt、预算参数与 abortSignal；内置 OpenAI Provider 进入门面 Gateway 路径。 |
 | E-T04-A-03 | `src/ai/AiProvider.ts#_gatewayChatWithTools` → `src/ai/gateway/LLMGateway.ts#chatWithTools` | `test/openai-sdk.test.ts#case:runs%20a%20native%20SDK%20tool%20round%20through%20the%20actual%20AgentRuntime%20exactly%20once`；同一端到端 fixture 通过实际内置 Provider/Gateway 完成工具回合；该测试覆盖调用接线，未逐项断言门面全部默认参数。断言已定位，实际执行见页面证据。 | 门面优先使用非空 opts.messages，否则构造一条 user 消息；把 toolSchemas 映射为 tools，补默认 choice、温度、maxTokens，并经惰性 Gateway 调用。 |
 | E-T04-A-04 | `src/ai/gateway/LLMGateway.ts#chatWithTools` → `src/ai/guard/ParameterGuard.ts#guard` | `test/LLMGateway.test.ts#case:filters%20model%20parameters%20before%20the%20native%20Anthropic%20request`；已读用例：要求不允许 temperature 的模型调用 native Anthropic SDK，断言实际请求 body 没有 temperature，文本与 usage 正常归一化。另已读 unsupported-toolCalling 用例断言仍发送 schemas 且只警告一次。断言已定位，实际执行见页面证据。 | Gateway 先用 ModelRegistry 解析 modelRef，再将 temperature/maxTokens/toolChoice/reasoningEffort 交给 ParameterGuard；过滤和钳制有诊断。模型声明不支持 toolCalling 只告警，不等同工具权限拒绝；明确 toolChoice=none 仍去掉 tools。 |
+
+## 情境对照 · 没有普通文本，探测一定失败吗？
+
+| 条件 | 结果 | 解释 | 依据 |
+| --- | --- | --- | --- |
+| 仍有有效响应证据 | 探测可通过 | 例如仅返回了工具调用。探测通过只说明请求收到了响应。 | [E-T04-PROBE-03](call-flow.md#evidence-E-T04-PROBE-03) |
+| 没有任何响应证据 | 探测不通过 | 保留探测判定与诊断，不能据此认定工具可用。 | [E-T04-PROBE-04](call-flow.md#evidence-E-T04-PROBE-04) |
 
 ## 输入、输出与副作用
 
@@ -144,3 +153,7 @@ flowchart TB
 源码：`src/ai/AiProvider.ts#probeResponseEvidence`、`src/ai/AiProvider.ts#AiProvider.probe`、`src/ai/AiFactory.ts#getProviderWithFallback`、`src/ai/AiProviderManager.ts#AiProviderManager.switchProvider`。断言已定位，实际执行见页面证据。
 
 已退役的Gateway probe/resolveWithFallback/getModelDef、共享getLLMGateway/resetLLMGateway和Transport chat/chatStructured不恢复为平行线路。查询模型用ModelRegistry；结构化本地校验继续由Gateway.chatStructured执行。依据 `test/agent-dcr-retirements.test.ts#case:removes%20Gateway%20probe%2C%20fallback%20and%20model%20lookup%20helpers%20but%20keeps%20chatStructured`、`test/agent-dcr-retirements.test.ts#case:does%20not%20export%20the%20shared%20Gateway%20singleton%20functions%20from%20any%20AI%20entry`、`test/agent-dcr-retirements.test.ts#case:removes%20Transport-level%20chat%20and%20chatStructured%20from%20the%20base%20and%20every%20transport`。Provider自身chatWithStructuredOutput保留，不能与Transport快捷入口混淆。
+
+## 接着读
+
+[模型看到了工具，为什么执行时还会被拒绝？](../05-tool-contracts/overview.md)

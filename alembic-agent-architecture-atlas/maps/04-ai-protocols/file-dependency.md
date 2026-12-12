@@ -4,10 +4,10 @@ diagramId: 04-ai-protocols-imports
 topic: "04"
 title: AI与原生协议 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/runtime/AgentRuntime.ts
@@ -23,7 +23,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:f373194a949ce93f6190a86204d1ea952e80e2297832f4b36052c5f8c8e6535a
+sourceFingerprint: sha256:ded7f13e061df60835c4af50eeebdb0f729a5dcea8530424b2122612eec088f7
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -33,15 +33,15 @@ generatedBy: AST
 
 # AI与原生协议 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md)
+沿模型配置、网关和协议的直接依赖查看厂商差异落在哪里。不要用某个 SDK 的存在推断当前请求选中了它。
 
 选取本专题入口的最多8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · AgentRuntime、ModelRegistry
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · AgentRuntime、ModelRegistry
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["AgentRuntime.ts"]
   n1["ModelRegistry.ts"]
@@ -73,11 +73,11 @@ flowchart TB
 | E-T04-D1-03 | `src/ai/AiFactory.ts` → `src/ai/AiProvider.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./AiProvider.js；第 237 行，kind=re-export，typeOnly=false。只证明结构关系。 |
 | E-T04-D1-04 | `src/ai/AiProvider.ts` → `src/ai/gateway/LLMGateway.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./gateway/LLMGateway.js；第 415 行，kind=dynamic-import，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · LLMGateway、configuration
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · LLMGateway、configuration
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["LLMGateway.ts"]
   n1["configuration.ts"]
