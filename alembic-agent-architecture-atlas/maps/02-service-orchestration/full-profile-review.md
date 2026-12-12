@@ -2,12 +2,12 @@
 schemaVersion: 1
 diagramId: 02-full-profile-review
 topic: "02"
-title: Profile与宿主装配：当前全文审阅
+title: Profile与宿主装配：全文审阅记录
 viewType: guide
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/profiles/AgentProfileCompiler.ts
@@ -34,7 +34,7 @@ contractPaths:
   - package.json
   - tsconfig.json
 refreshTriggers: []
-sourceFingerprint: sha256:7cf93e992bb587be6feec384be793cf29cf774bbeebcdd1c443fc3304f2bb183
+sourceFingerprint: sha256:6cce0d75b88441962cabd109baf7b9eadd00d5502993315efc65c4f83fe592a6
 testEvidence: anchored
 externalContracts:
   - Core仅作为公开包合同；本页不审阅、修改或验收Core内部。
@@ -42,11 +42,13 @@ reviewRecord: evidence/reviews/source-full-v6.json
 generatedBy: mixed
 ---
 
-# Profile与宿主装配：当前全文审阅
+# Profile与宿主装配：全文审阅记录
+
+先判断失败发生在任务编译还是实例构建。未知配置在编译时就会失败，缺失工具路由则在创建实例时暴露。两种情况都还没有开始一次模型请求。
 
 沿声明→编译→阶段工厂→运行基块→Builder读到真实接线。描述字段、额外工具列表、运行级策略、每轮schema和实际执行准入不是同一个开关。
 
-本页完整重读 11 个源文件、1890 个库存行，不再沿用“只看差异”的深度。段落范围含末尾换行产生的空行。全文阅读不等于分支覆盖，未定位的故障注入明确保留；本轮仅更新 Atlas。全体53文件的逐段、分支和断言身份见[结构化复核记录](../../evidence/reviews/source-full-v6.json)。
+v6 审阅时完整重读 11 个源文件、1890 个库存行，不再沿用“只看差异”的深度。段落范围含末尾换行产生的空行。全文阅读不等于分支覆盖，未定位的故障注入明确保留；当次仅更新 Atlas。全体53文件的逐段、分支和断言身份见[结构化复核记录](../../evidence/reviews/source-full-v6.json)。
 
 ## 从声明到可运行对象
 
@@ -91,7 +93,7 @@ flowchart TB
 
 ## AgentProfileCompiler.ts
 
-`src/agent/profiles/AgentProfileCompiler.ts` · 520 库存行（末尾空行计入）；本轮全文读取，声明引用/override到运行装配配置的编译器。
+`src/agent/profiles/AgentProfileCompiler.ts` · 520 库存行（末尾空行计入）；v6 全文读取，声明引用/override到运行装配配置的编译器。
 
 行为链：可信compiled标记直返；id/preset/override分流；stage factory+policy+action space+concurrency输出。
 
@@ -130,7 +132,7 @@ flowchart TB
 
 ## AgentStageFactoryRegistry.ts
 
-`src/agent/profiles/AgentStageFactoryRegistry.ts` · 297 库存行（末尾空行计入）；本轮全文读取，命名stage工厂与独立数据副本。
+`src/agent/profiles/AgentStageFactoryRegistry.ts` · 297 库存行（末尾空行计入）；v6 全文读取，命名stage工厂与独立数据副本。
 
 行为链：resolve→工厂执行→cloneRuntimeConfig；普通生成按条件返回1/4/6阶段，strict另路。
 
@@ -160,7 +162,7 @@ flowchart TB
 
 ## generate.profile.ts
 
-`src/agent/profiles/definitions/generate.profile.ts` · 42 库存行（末尾空行计入）；本轮全文读取，generate父子声明。
+`src/agent/profiles/definitions/generate.profile.ts` · 42 库存行（末尾空行计入）；v6 全文读取，generate父子声明。
 
 行为链：父tiered Coordinator→独立dimension pipeline；同一concurrency单源。
 
@@ -178,7 +180,7 @@ flowchart TB
 
 ## ScopedModuleMiningProfile.ts
 
-`src/agent/profiles/definitions/module-mining/ScopedModuleMiningProfile.ts` · 52 库存行（末尾空行计入）；本轮全文读取，模块挖掘父子声明。
+`src/agent/profiles/definitions/module-mining/ScopedModuleMiningProfile.ts` · 52 库存行（末尾空行计入）；v6 全文读取，模块挖掘父子声明。
 
 行为链：父按projectContextModules分区→child维度pipeline→moduleMiningResults。
 
@@ -198,7 +200,7 @@ flowchart TB
 
 ## chatPreset.ts
 
-`src/agent/profiles/presets/chatPreset.ts` · 36 库存行（末尾空行计入）；本轮全文读取，chat运行基块。
+`src/agent/profiles/presets/chatPreset.ts` · 36 库存行（末尾空行计入）；v6 全文读取，chat运行基块。
 
 行为链：conversation+code_analysis→single→预算工厂。
 
@@ -217,7 +219,7 @@ flowchart TB
 
 ## types.ts
 
-`src/agent/profiles/presets/types.ts` · 38 库存行（末尾空行计入）；本轮全文读取，preset与运行策略类型边界。
+`src/agent/profiles/presets/types.ts` · 38 库存行（末尾空行计入）；v6 全文读取，preset与运行策略类型边界。
 
 行为链：声明模板先编译，运行词汇仅single/pipeline。
 
@@ -235,7 +237,7 @@ flowchart TB
 
 ## index.ts
 
-`src/agent/profiles/presets/index.ts` · 128 库存行（末尾空行计入）；本轮全文读取，冻结preset目录与独立装配副本。
+`src/agent/profiles/presets/index.ts` · 128 库存行（末尾空行计入）；v6 全文读取，冻结preset目录与独立装配副本。
 
 行为链：own-key查preset→数据克隆→策略实例新建；函数/实例作为端口保留。
 
@@ -262,7 +264,7 @@ flowchart TB
 
 ## insightPreset.ts
 
-`src/agent/profiles/presets/insightPreset.ts` · 235 库存行（末尾空行计入）；本轮全文读取，分析→质量门→生产→拒绝门运行基块。
+`src/agent/profiles/presets/insightPreset.ts` · 235 库存行（末尾空行计入）；v6 全文读取，分析→质量门→生产→拒绝门运行基块。
 
 行为链：分析交接按quality_gate名确认，produce依赖工件，门重试与fast retry使用不同提示。
 
@@ -288,7 +290,7 @@ flowchart TB
 
 ## AgentRunContracts.ts
 
-`src/agent/service/AgentRunContracts.ts` · 297 库存行（末尾空行计入）；本轮全文读取，Service/Compiler/Builder/Runtime间的公开数据合同。
+`src/agent/service/AgentRunContracts.ts` · 297 库存行（末尾空行计入）；v6 全文读取，Service/Compiler/Builder/Runtime间的公开数据合同。
 
 行为链：声明模板与运行配置分离；context/shared ports与execution选项流向Runtime。
 
@@ -311,7 +313,7 @@ flowchart TB
 
 ## AgentRuntimeBuilder.ts
 
-`src/agent/service/AgentRuntimeBuilder.ts` · 153 库存行（末尾空行计入）；本轮全文读取，每次构建新Capability/Strategy/Runtime的宿主装配。
+`src/agent/service/AgentRuntimeBuilder.ts` · 153 库存行（末尾空行计入）；v6 全文读取，每次构建新Capability/Strategy/Runtime的宿主装配。
 
 行为链：compile或可信compiled→getPreset副本→能力/Policy工厂→Runtime新实例。
 
@@ -338,7 +340,7 @@ flowchart TB
 
 ## SystemRunContextFactory.ts
 
-`src/agent/service/SystemRunContextFactory.ts` · 92 库存行（末尾空行计入）；本轮全文读取，系统运行独立上下文资源工厂。
+`src/agent/service/SystemRunContextFactory.ts` · 92 库存行（末尾空行计入）；v6 全文读取，系统运行独立上下文资源工厂。
 
 行为链：模型预算查询→新CW/MemoryCoordinator/scan scope/tracker→systemRunContext投影。
 

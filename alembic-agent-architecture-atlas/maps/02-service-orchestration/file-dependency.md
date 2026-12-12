@@ -4,10 +4,10 @@ diagramId: 02-service-orchestration-imports
 topic: "02"
 title: 服务装配与编排 · 直接依赖
 viewType: file-dependency
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L1
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/coordination/AgentRunCoordinator.ts
@@ -23,7 +23,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:90b5fb1149815d80cc4ef08cb1f0c01ea8133c920a1b7a07b35974cbc61a9928
+sourceFingerprint: sha256:fd24aa5bb9135d3272bf58d406c065cb08fadd6b147624f13e68b9bb8d15ea36
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -33,15 +33,15 @@ generatedBy: AST
 
 # 服务装配与编排 · 精选直接依赖
 
-[职责与边界](overview.md) · [真实调用](call-flow.md)
+从编译器找到声明来源，再看工厂与 Builder 的引入方向。预设引用阶段构造函数，只有展开时才产生该次实例。
 
 选取本专题入口的最多8条直接依赖；完整库存可在阅读器「文件与依赖」查看。以仓库全路径为节点身份，同名文件不会合并。Core／Node／第三方包只在完整探索器的外部边界出现。
 
-## 静态依赖 1
+## 导入 · AgentProfileCompiler、AgentProfileRegistry
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 1
+  accTitle: 导入 · AgentProfileCompiler、AgentProfileRegistry
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["AgentProfileCompiler.ts"]
   n1["AgentProfileRegistry.ts"]
@@ -67,11 +67,11 @@ flowchart TB
 | E-T02-D1-02 | `src/agent/profiles/AgentProfileCompiler.ts` → `src/agent/profiles/AgentStageFactoryRegistry.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ./AgentStageFactoryRegistry.js；第 14 行，kind=import，typeOnly=false。只证明结构关系。 |
 | E-T02-D1-04 | `src/agent/profiles/AgentStageFactoryRegistry.ts` → `src/agent/profiles/presets/index.ts` | 未覆盖：静态依赖由本图谱解析器反例测试支持；不把 import 当作行为覆盖。 | TypeScript AST 解析 ../profiles/presets/index.js；第 15 行，kind=import，typeOnly=false。只证明结构关系。 |
 
-## 静态依赖 2
+## 导入 · index、PipelineStrategy
 
 ```mermaid
 flowchart TB
-  accTitle: 静态依赖 2
+  accTitle: 导入 · index、PipelineStrategy
   accDescr: 这是文件直接导入，不是函数调用图；类型边不表示运行时执行。
   n0["index.ts"]
   n1["PipelineStrategy.ts"]

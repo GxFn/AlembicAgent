@@ -4,10 +4,10 @@ diagramId: 02-service-orchestration-calls
 topic: "02"
 title: 服务装配与编排 · 调用
 viewType: call-flow
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L2
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/coordination/AgentRunCoordinator.ts
@@ -30,7 +30,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:9f5771f877453edf50da4d42a7bddb2951d3182219e4f90c731ca784642da050
+sourceFingerprint: sha256:3f1420c795f3a4468510792b17de072df72da8f464236c5f8ab3b1c3cdb6c1b0
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -40,17 +40,17 @@ generatedBy: mixed
 
 # 服务装配与编排 · 真实调用
 
-Service校验与编译输入后按concurrency分流：协调profile经partitioner产生child并递归Service.run，每child独立Builder/Runtime；普通profile用preset展开capability、single或pipeline策略和policy后执行。跨维度／模块扇出归Coordinator；旧同Runtime的FanOutStrategy及fan_out运行时词汇已退役。子运行结果、父聚合结果和取消事实分别保留。
+跟着一次调用分别走普通装配和协调路径。遇到子任务再次进入 run 时，先看它带的子配置及信号。
 
 [职责与边界](overview.md) · [直接依赖](file-dependency.md)
 
 图中调用边经实现正文核对；AST只用于符号定位。接口／注入对象是调用端口，不据此推定所有宿主实现相同。测试表区分精确断言与执行状态；是否运行及其输入指纹见页面证据。
 
-## 调用接缝 1
+## 交接 · AgentService · compileProfile、profiles/AgentProfileCompiler · compile
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 1
+  accTitle: 交接 · AgentService · compileProfile、profiles/AgentProfileCompiler · compile
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["AgentService.ts · compileProfile"]
   n1["profiles/AgentProfileCompiler.ts · compile"]
@@ -84,11 +84,11 @@ flowchart TB
 | E-T02-C1-03 | `src/agent/service/AgentRuntimeBuilder.ts#AgentRuntimeBuilder.build` → `src/agent/profiles/presets/index.ts#getPreset` | `test/agent-lifecycle.test.ts#case:direct%20runtime%20builder%20preserves%20preset%20parameter%20overrides`；真实Builder直接接受chat preset参数2/333/0.1/4567，断言runtime.policies.getBudget逐项保留。只验证装配，无模型调用。断言已定位，实际执行见页面证据。 | Builder将compiled.basePreset及runtimeOverrides交给getPreset；每次build重新创建capabilities和PolicyEngine。 |
 | E-T02-C1-04 | `src/agent/profiles/presets/index.ts#getPreset` → `src/agent/profiles/presets/index.ts#resolveStrategy` | `test/agent-runtime-internal-cleanup.test.ts#case:deletes%20FanOutStrategy%20and%20rejects%20the%20fan_out%20runtime%20vocabulary%20at%20build%20time`；断言已定位，实际执行见页面证据。FanOutStrategy 文件不存在；resolveStrategy/getPreset fan_out 抛错；single/pipeline/default single 保留。 边界：源码与实例构造检查。 | 仅single/pipeline创建策略；未知词汇失败。fanout声明模板在compiler消去，由concurrency计划接管。 |
 
-## 调用接缝 2
+## 交接 · AgentRuntimeBuilder · build、AgentRuntime · constructor
 
 ```mermaid
 flowchart TB
-  accTitle: 调用接缝 2
+  accTitle: 交接 · AgentRuntimeBuilder · build、AgentRuntime · constructor
   accDescr: 本组列出当前实现的有界调用关系，回调与依赖注入按证据表解释。
   n0["AgentRuntimeBuilder.ts · build"]
   n1["AgentRuntime.ts · constructor"]

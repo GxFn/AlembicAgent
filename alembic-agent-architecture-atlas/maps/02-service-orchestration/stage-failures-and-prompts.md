@@ -4,10 +4,10 @@ diagramId: 02-stage-failures-and-prompts
 topic: "02"
 title: 阶段失败与提示逐文件深读
 viewType: recovery
-truthKind: in-progress-worktree
+truthKind: current-code
 reviewDepth: L3
-verifiedAt: 2026-10-23
-baselineCommit: 37bdc7f7b6dc6e0fcc12b95de1dfa5251848b0b0
+verifiedAt: 2026-12-12
+baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
   - src/agent/profiles/AgentStageFactoryRegistry.ts
@@ -39,7 +39,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:bc3bc421bb5e4d54e712b7b03f5134b0fc795e7110a1ce77d8dfb18e32a6ca0c
+sourceFingerprint: sha256:8ea8b2612a6723816ff223137f46bd62f474e387f7147b1a37c3796a1b56adda
 testEvidence: anchored
 externalContracts:
   - Core仅作为公开包合同；本页不审阅、修改或验收Core内部。
@@ -48,6 +48,8 @@ generatedBy: mixed
 ---
 
 # 阶段门、重试与提示装配：逐文件深读
+
+第一次尝试超时时，先查工具是否开始执行。已出现工具活动、启动次数不明或需要读回时，快速重试可能造成重复副作用，管线不会据此直接重跑。
 
 沿 v4 全文记录与匹配旧 blob 的差异复核PipelineStrategy、StageFactory、insightAnalyst和Conversation。主阶段回执、修复微阶段、工具副作用和最终outcome各有独立含义；图中的继续执行不自动表示业务成功。测试以真实Agent控制层和可控阶段／provider组成，不证明真实AI质量或Core生产持久化。
 
