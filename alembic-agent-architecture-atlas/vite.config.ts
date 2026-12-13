@@ -123,5 +123,11 @@ export default defineConfig({
       },
     },
   ],
-  build: { manifest: true, outDir: 'dist', emptyOutDir: true, sourcemap: false },
+  // 预览进程正从 dist 提供文件时，允许先在专用目录中完成构建和校验，再替换入口。
+  build: {
+    manifest: true,
+    outDir: process.env.ATLAS_STAGED_BUILD === '1' ? '.cache/flows/site' : 'dist',
+    emptyOutDir: true,
+    sourcemap: false,
+  },
 });

@@ -101,7 +101,7 @@ export function overview(
     </div></div>
    <div class="hero-art">${layerIllustration(ids)}</div></section>
    ${readingPath(docs)}
-   ${ids.has('13-complete-sequence') ? `<nav class="home-paths" aria-label="按问题阅读"><a href="#/doc/13-complete-sequence?scene=success&step=second">${icon('route', 16)} 业务旅程 · 追踪 42</a><a href="#/scenarios">${icon('branch', 16)} 情境对照</a><a href="#/files">${icon('files', 16)} 文件索引</a><a href="#/health">${icon('activity', 16)} 证据台账</a></nav>` : ''}
+   ${ids.has('13-complete-sequence') ? `<nav class="home-paths" aria-label="按问题阅读"><a href="#/doc/13-complete-sequence?scene=success&step=second">${icon('route', 16)} 业务旅程 · 追踪 42</a>${version.startsWith('历史') ? '' : `<a href="#/flows">${icon('layers', 16)} 业务推演</a>`}<a href="#/scenarios">${icon('branch', 16)} 情境对照</a><a href="#/files">${icon('files', 16)} 文件索引</a><a href="#/health">${icon('activity', 16)} 证据台账</a></nav>` : ''}
    <section class="topic-section" aria-labelledby="browse-heading"><div class="browse-header">
      <h2 id="browse-heading">浏览专题</h2><div class="category-tabs" role="group" aria-label="主题筛选">
      ${sections.map((name, i) => `<button data-filter="${i}" aria-pressed="${!i}">${name}</button>`).join('')}</div>

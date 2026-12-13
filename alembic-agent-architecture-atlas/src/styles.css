@@ -2825,3 +2825,39 @@ summary {
   margin-right: 8px;
   font-weight: 550;
 }
+
+.flow-entry,
+.flow-entry strong,
+.flow-entry a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.flow-entry {
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 12px 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.flow-entry strong {
+  color: var(--accent);
+  font-weight: 560;
+}
+.article .flow-entry a {
+  color: var(--primary);
+  text-decoration: none;
+}
+.article .flow-entry a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 740px) {
+  .finder-tabs {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .finder-tabs button {
+    font-size: 12px;
+    padding: 6px 7px;
+  }
+}

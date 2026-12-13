@@ -422,3 +422,128 @@ it('每一条教学交接通向实际证据，六个终点按本场景的精确�
     }
   }
 });
+
+describe('业务推演 · 条件与交接', () => {
+  it('按相同读取提议对齐，拒绝的工具消息不算信封，取消后不产生下一轮', async () => {
+    const { flows, splitAt, resolveFlow, flowURL } = await import('../src/flows');
+    const g = flows[0],
+      get = (key: string) => g.cases.find((v) => v.id === key);
+    const denial = get('denied'),
+      cancel = get('cancelled'),
+      ok = get('success');
+    if (!denial || !cancel || !ok) {
+      throw new Error('缺少同请求对照');
+    }
+    expect(g.steps[splitAt(denial, cancel)].id).toBe('permit');
+    expect(g.steps[splitAt(ok, cancel)].id).toBe('after');
+    expect(denial.path[g.steps.findIndex((s) => s.id === 'read')]).toBeNull();
+    expect(cancel.path[g.steps.findIndex((s) => s.id === 'second')]).toBeNull();
+    expect(denial.values.envelopes).toBe('0');
+    expect(cancel.values.envelopes).toBe('1');
+    expect(denial.values.turns).toBe('2');
+    expect(cancel.values.turns).toBe('1');
+    const address = flowURL(g, denial, cancel, 'permit', 'test');
+    expect(resolveFlow(address)).toMatchObject({
+      current: denial,
+      other: cancel,
+      tab: 'test',
+      step: splitAt(denial, cancel),
+    });
+  });
+  it('每个可选步骤都能定位原图，不拿另一场景的事实填空。比较只允许同组不同情境', async () => {
+    const { flows, resolveFlow, splitAt, flowURL, searchFlows } = await import('../src/flows');
+    const { readFileSync } = await import('node:fs');
+    // @ts-expect-error 仅在 Atlas 内核对 Markdown 的本地证据表。
+    const { atlasRoot, walk, documentParts, evidenceRows } = await import(
+      '../scripts/atlas-lib.mjs'
+    );
+    const ids = new Set(
+      walk(atlasRoot, 'maps')
+        .filter((f: string) => f.endsWith('.md'))
+        .flatMap((f: string) =>
+          evidenceRows(documentParts(readFileSync(f, 'utf8')).body).map(
+            (r: { id: string }) => r.id,
+          ),
+        ),
+    );
+    for (const g of flows) {
+      expect(new Set(g.steps.map((x) => x.id)).size).toBe(g.steps.length);
+      for (const c of g.cases) {
+        expect(c.path).toHaveLength(g.steps.length);
+        expect(Object.keys(c.values)).toEqual(Object.keys(g.fields));
+        for (const [i, cell] of c.path.entries()) {
+          if (!cell) {
+            continue;
+          }
+          expect(ids.has(cell.edge ?? g.steps[i].edge), `${g.id}:${g.steps[i].id}`).toBe(true);
+          expect(cell.text.length).toBeGreaterThan(3);
+          const { current, other, step } = resolveFlow(flowURL(g, c, c, g.steps[i].id, 'code'));
+          expect(current.id).toBe(c.id);
+          expect(other.id).not.toBe(c.id);
+          expect(step).toBe(i);
+        }
+        for (const other of g.cases.filter((v) => v.id !== c.id)) {
+          const i = splitAt(c, other);
+          expect(i).toBeGreaterThanOrEqual(0);
+          expect(c.path[i]?.title).not.toBe(other.path[i]?.title);
+        }
+      }
+    }
+    expect(searchFlows('E-FAST-04').some((m) => m.group.id === 'retry')).toBe(true);
+    expect(searchFlows('toolCallId').length).toBeGreaterThan(0);
+    expect(searchFlows('pipeline_timeout_terminal').length).toBeGreaterThan(0);
+    expect(resolveFlow('#/flows/round/denied/read?against=denied&proof=bad').tab).toBe('messages');
+  });
+});
+
+it('每一步都有受限行段与可定位的合同和测试；受控样板与产品历史分开标注', async () => {
+  const { flows } = await import('../src/flows');
+  // @ts-expect-error 仅在 Atlas 的本地构建时读取源码。
+  const { compileFlowProof } = await import('../scripts/flow-proof.mjs');
+  const excerpts = compileFlowProof().clips;
+  for (const g of flows) {
+    for (const c of g.cases) {
+      for (const [i, item] of c.path.entries()) {
+        if (!item) {
+          continue;
+        }
+        for (const key of [item.source ?? g.steps[i].source, c.test, g.contract]) {
+          const e = excerpts[key];
+          expect(e, key).toBeDefined();
+          expect(e.lines.length).toBeGreaterThan(0);
+          expect(e.lines.length).toBeLessThanOrEqual(18);
+          expect(e.start).toBeGreaterThan(0);
+          expect(e.end - e.start + 1).toBe(e.lines.length);
+          expect(e.lines.join(' ')).not.toMatch(/\/Users\/|127\.0\.0\.1/u);
+        }
+      }
+      expect(excerpts[c.test].file).toMatch(/test\/.*\.test\.ts$/u);
+    }
+  }
+});
+
+it('未到达的轮次不产生工具消息，取消已保留的信封也不能补作 M2 输入', async () => {
+  const { flows, increment } = await import('../src/flows');
+  const g = flows[0];
+  const message = (id: string, step: string) => increment(g, requiredCase(id), step);
+  function requiredCase(id: string) {
+    const c = g.cases.find((c) => c.id === id);
+    if (!c) {
+      throw new Error('缺少情境');
+    }
+    return c;
+  }
+  expect(message('cancelled', 'second')).toBeNull();
+  expect(message('before', 'proposal')).toBeNull();
+  expect(message('cancelled', 'receipt')).toContain('R1');
+  expect(message('denied', 'receipt')).not.toContain('R1');
+  expect(message('denied', 'second')).toContain('toolCallId=T1');
+  expect(message('denied', 'read')).toBeNull();
+});
+
+it('按诊断码先给真实命中步骤，按流程名保留首选对照', async () => {
+  const { searchFlows } = await import('../src/flows');
+  const match = searchFlows('pipeline_timeout_terminal')[0];
+  expect(match.href).toContain('/quality/analyst/accept');
+  expect(searchFlows('跨轮读取')[0].item.id).toBe('denied');
+});

@@ -15,6 +15,16 @@ AlembicAgent 的独立架构图谱。当前产品基线为 `48cf440`（@alembic/
 
 维护本子项目请读 [Atlas 自身架构与逐文件职责](docs/architecture.md)和[提交边界与维护方法](docs/maintenance.md)。
 
+## 业务推演
+
+从首页或相关专题进入「业务推演」。9 组、33 种情境分别展示条件、首次分歧、实际交接、结果字段与可核实的依据。紫色一列是当前情境，青色一列用于对照。未发生的操作不能作为实际步骤选择。
+
+- 同一文件请求的拒绝与回执后取消可从 <code>#/flows/round/denied/receipt?against=cancelled&proof=messages</code> 开始，再翻到下一轮输入。
+- 工具历史为空时，比较 <code>#/flows/retry/unknown/decide?against=zero&proof=code</code>，核对启动次数是否已知。
+- 质量门通过后仍有超时的路径见 <code>#/flows/quality/producer/g2?against=analyst&proof=test</code>。对应的产品用例在本轮只查阅，未重跑。
+
+[本轮台账](planning/2026-12-13-flows.md)与[推演回执](evidence/iterations/v10-flows-validation.json)记录选题、受控实验、证据等级和未验证边界。全部交互只读。
+
 ## 谁读到了 42
 
 从[业务主线](maps/13-end-to-end/complete-sequence.md)开始。切换成功、拒绝、执行中取消、部分读取、预检取消和模型超时，跟踪当前情境真正发生的交接。再从[六个观察结果](maps/13-end-to-end/receipt-and-recovery.md)查看具体实现和断言。

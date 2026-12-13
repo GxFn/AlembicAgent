@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "baseline": "fd7d178f9a95f34b4ddedd820167bde7e4ba3b92",
+  "meaning": "仅绑定本轮推演行段的输入文件，不提升整份源码的审阅等级。",
+  "files": {
+    "src/agent/service/AgentService.ts": "sha256:b83bf04f8b5303c2c79a73d4d866be95c0f21253df5f752a5645f72fd50af4f9",
+    "src/agent/runtime/AgentRuntime.ts": "sha256:d988b55619a8a48c4440ffadbb13559ae9ce14b2e8927f775f64b717248116e9",
+    "src/agent/runtime/toolPipeline/accessGates.ts": "sha256:b6eb50263b2ede49be142a8129a88a7ec82629fd33f11afb768e9a277f997ba0",
+    "src/tools/runtime/handlers/code.ts": "sha256:ac69e258692f7054f8187c87f37f8b05c3dda91da88a8ee25af5bee9203b7996",
+    "src/agent/runtime/MessageAdapter.ts": "sha256:578666839f0583f9316c14d484a0db14947e43e8e201a27ed84878091456dc0a",
+    "src/agent/runtime/AgentRuntimeTypes.ts": "sha256:98247676a012e9ccd46811d1dd72ce9308f23c16e15f0a81c90120efe8a493fc",
+    "src/tools/runtime/adapter/ToolRouterAdapter.ts": "sha256:7ec6fc8cd30d060b28df3cbf6e0b75913f1195555492b8dd19ae2af826bd5ea2",
+    "src/tools/runtime/router.ts": "sha256:94d7c3dfa84b67ce1a252aea2011cd3bbabb3018da36578f8ccabd06f26d2a9c",
+    "src/tools/kernel/result.ts": "sha256:22793598fdd2ece6f2503dc105766526931c3215e8e4cc349abd8a7f391af93d",
+    "src/tools/runtime/handlers/terminal.ts": "sha256:329d61a400ce3a728a79eb0fc62f1517852d5bc75ad73c9ba0645917488e2b1e",
+    "src/tools/kernel/registry.ts": "sha256:7b463e45091b2d1515b8e120822691e2284ab795e51afbf3b2f769518f981f60",
+    "src/agent/coordination/AgentRunCoordinator.ts": "sha256:8babdc558c31aea72fb03597ce7fe37ea6a95b371f487d2e9ef057f9b0b5b307",
+    "src/agent/service/AgentRunContracts.ts": "sha256:027ebb63ea1c904daa800ffd84390463b37036429f9b63d102a6016db91397d1",
+    "src/agent/strategies/pipeline/attempt.ts": "sha256:20e3692a08b8c35321cebab94ffea529b325f0a3ea412bbb320f4a9c1301c8fe",
+    "src/agent/strategies/PipelineStrategy.ts": "sha256:d3b4baea26cd6718ceade04a7cd477225dba3daefa38839d84ee341c1d77dc9a",
+    "src/agent/strategies/pipeline/contracts.ts": "sha256:ff7e39c544debd11e0f12609e6668990368e89a6dce2d9f55fae0f6c6786e2b8",
+    "src/agent/utils/toolOutcomes.ts": "sha256:d4f3e3f33302d714e66a8c45f603cf942337c26d89755ffdcedfcec817fead30",
+    "src/tools/runtime/handlers/knowledge/submissionResult.ts": "sha256:ccf67070c5dd2a4e3a7fc2c6536849cceddc7fb8fec8d2864f72a79a4d2c7454",
+    "src/agent/production/StrictProductionStages.ts": "sha256:b0890ffc74cfce12b7222c896530a1d61e4a89a4cc59f04bf0fee856922ab6f5",
+    "alembic-agent-architecture-atlas/test/flow-pilot.test.ts": "sha256:6302e87ffc33729ccd74e08f270356a527e88bb9d11eb66525fed93390ae4db6",
+    "alembic-agent-architecture-atlas/test/pilot.test.ts": "sha256:dd2210ba43f1da4f041bb7813d11fc4977724aa552795ee6c9dc2677a7af82c1",
+    "alembic-agent-architecture-atlas/test/reader-contracts.test.ts": "sha256:3813f3802c3e375d5ed97921608a2aa9bb56229649a5c5eda1dff29548c90fd5",
+    "test/pipeline-strategy-strict-timeout-terminal.test.ts": "sha256:7ef43a6d7cbe329b1fdcb69a5112e84785c19c51d001ba19020b872e6fb945e3"
+  }
+}

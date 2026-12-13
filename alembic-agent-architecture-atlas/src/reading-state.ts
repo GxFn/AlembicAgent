@@ -4,7 +4,9 @@ export function paramsOf(hash = location.hash) {
   return new URLSearchParams(i < 0 ? '' : hash.slice(i + 1));
 }
 const local = (s: string) =>
-  /^#\/(?:doc\/[a-z0-9-]+|files(?:\/[^?#]*)?|scenarios|home|health)(?:\?[^#]*)?$/iu.test(s);
+  /^#\/(?:doc\/[a-z0-9-]+|flows(?:\/[a-z0-9-]+){0,3}|files(?:\/[^?#]*)?|scenarios|home|health)(?:\?[^#]*)?$/iu.test(
+    s,
+  );
 export function returnRoute(hash: string) {
   const back = paramsOf(hash).get('back');
   return back && local(back) && !paramsOf(back).has('back') ? back : undefined;
@@ -61,12 +63,16 @@ export function enableReadingHistory() {
       if (!a) {
         return;
       }
-      if (a.hasAttribute('data-return')) {
+      if (
+        a.hasAttribute('data-return') ||
+        a.hasAttribute('data-proof-tab') ||
+        a.hasAttribute('data-phase')
+      ) {
         return;
       }
       if (
         a.closest(
-          '.journey,.dep-explorer,.check-route,.case-study,#source-dialog,.topic-proof,.handoff,.story-links',
+          '.journey,.dep-explorer,.check-route,.case-study,#source-dialog,.topic-proof,.handoff,.story-links,.flow-evidence,.flow-related',
         )
       ) {
         a.href = readingDestination(a.hash);

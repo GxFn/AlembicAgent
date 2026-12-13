@@ -1,0 +1,876 @@
+/* 推演复用 Atlas 字号、主题和专注模式。只把当前两条路径放在一个坐标系。 */
+.flow-page {
+  --fp-hair: color-mix(in srgb, var(--border) 82%, transparent);
+  --fp-muted: color-mix(in srgb, var(--muted) 95%, var(--foreground));
+  --fp-b: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --fp-picked: color-mix(in srgb, var(--primary) 13%, var(--surface));
+  padding: 22px 0 72px;
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.6;
+  outline: none;
+}
+.flow-page :is(a, button, select) {
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+}
+.flow-page :is(a, button, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.flow-page :is(button, select) {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 6px 11px;
+  border-radius: 8px;
+  min-height: 34px;
+}
+.flow-page button:hover,
+.flow-page a:hover {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.flow-page
+  :is(
+    .fp-picks a[aria-pressed="true"],
+    .fp-groups a[aria-current],
+    .fp-tabs a[aria-selected="true"]
+  ) {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 34%, var(--border));
+  background: var(--fp-picked);
+}
+.fp-groups,
+.fp-controls,
+.fp-tools,
+.fp-mobile,
+.fp-title,
+.fp-map-head,
+.fp-map-head nav,
+.fp-rule,
+.fp-origin,
+.fp-tabs,
+.fp-compare,
+.fp-picks,
+.flow-related,
+.fp-situation,
+.fp-divergence {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fp-groups,
+.fp-map,
+.fp-fields,
+.flow-evidence,
+.fp-outcome {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+.fp-groups {
+  padding: 4px;
+  gap: 2px;
+}
+.fp-groups a {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--fp-muted);
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+.fp-groups small,
+.fp-stop small,
+.fp-map-head :where(nav) span,
+.fp-trail,
+.fp-origin small,
+.fp-fields h2 small {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.fp-groups small {
+  font-family: var(--mono);
+  opacity: 0.88;
+}
+.fp-mobile {
+  display: none;
+}
+.fp-title {
+  justify-content: space-between;
+  gap: 12px;
+  margin: 20px 0 5px;
+}
+.fp-trail,
+.fp-situation strong {
+  color: var(--primary);
+  font-weight: 560;
+}
+.flow-page h1 {
+  font-size: clamp(23px, 2.35vw, 34px);
+  line-height: 1.32;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  color: var(--heading);
+  margin: 4px 0 0;
+  text-wrap: pretty;
+}
+.fp-premise {
+  margin: 8px 0 18px;
+  color: var(--fp-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.fp-tools {
+  flex: none;
+}
+.fp-tools button,
+.fp-compare button,
+.fp-map-head nav a,
+.fp-map-head :where(nav) span,
+.fp-jump,
+.fp-origin a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+}
+.fp-tools button,
+.fp-compare button,
+.fp-compare label,
+.fp-compare select,
+.fp-picks a {
+  font-size: 13px;
+}
+.fp-controls,
+.fp-rule,
+.fp-origin,
+.fp-map-head,
+.flow-related {
+  justify-content: space-between;
+}
+.fp-controls,
+.fp-picks,
+.fp-divergence,
+.flow-related {
+  flex-wrap: wrap;
+}
+.fp-controls {
+  margin: 0 0 13px;
+}
+.fp-picks a {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 13px;
+}
+.fp-compare label {
+  color: var(--fp-muted);
+}
+.fp-compare select {
+  color: var(--foreground);
+  margin-left: 6px;
+  min-width: 120px;
+  padding-right: 18px;
+}
+.fp-compare button {
+  color: var(--primary);
+}
+.fp-outcome {
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+.fp-verdicts,
+.fp-messages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fp-verdicts > div {
+  padding: 12px 18px;
+}
+.fp-verdicts > div + div,
+.fp-messages > div + div {
+  border-left: 1px solid var(--border);
+}
+.fp-situation {
+  gap: 10px;
+}
+.fp-situation small {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--primary);
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--primary-soft);
+}
+.fp-situation strong,
+.fp-verdicts b {
+  font-size: 14px;
+  font-weight: 580;
+}
+.fp-verdicts > div + div :is(small, strong),
+.fp-messages > div + div :where(h3) {
+  color: var(--accent);
+}
+.fp-verdicts > div + div small {
+  background: var(--fp-b);
+}
+.fp-verdicts p {
+  font-size: 13px;
+  margin: 3px 0;
+  color: var(--fp-muted);
+}
+.fp-divergence {
+  padding: 9px 18px;
+  gap: 4px 9px;
+  color: var(--fp-muted);
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.fp-divergence :is(svg, strong) {
+  color: var(--accent);
+}
+.fp-divergence button {
+  color: var(--primary);
+  border: 0;
+  background: none;
+  min-height: 22px;
+  padding: 0 4px;
+}
+.fp-map {
+  overflow: hidden;
+}
+.fp-map-head {
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(105deg, var(--fp-picked), transparent 60%);
+}
+.fp-map-head b {
+  font-weight: 580;
+}
+.fp-map-head small {
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.fp-map-head nav {
+  font-size: 12px;
+  color: var(--fp-muted);
+  gap: 5px;
+}
+.fp-map-head nav a,
+.fp-map-head :where(nav) span {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  border-radius: 6px;
+}
+.fp-map-head :where(nav) span:not([aria-disabled]) {
+  background: none;
+  border-color: transparent;
+}
+.flow-page [aria-disabled="true"] {
+  opacity: 0.45;
+}
+.fp-track {
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+  background:
+    radial-gradient(var(--grid) 0.85px, transparent 1px) 0 0 / 17px 17px,
+    var(--background);
+}
+.fp-stop {
+  min-width: 0;
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 10px 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.fp-stop small {
+  font-size: 11.5px;
+  color: var(--fp-muted);
+}
+.fp-stop strong,
+.fp-stop > span {
+  font-size: 13px;
+  font-weight: 540;
+  line-height: 1.45;
+}
+.fp-stop > span {
+  border-top: 1px dashed var(--border);
+  padding-top: 5px;
+  color: var(--accent);
+}
+.fp-stop.same {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+}
+.fp-stop.fork small {
+  color: var(--primary);
+}
+.fp-stop.fork::before {
+  position: absolute;
+  content: "≠";
+  right: -4px;
+  top: -9px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--background);
+  font-size: 13px;
+  text-align: center;
+}
+.fp-stop[aria-current="step"] {
+  border-color: var(--primary);
+  background: var(--fp-picked);
+  box-shadow: 0 0 0 2px var(--primary-soft);
+}
+.fp-stop[aria-current="step"] strong {
+  color: var(--primary);
+}
+.fp-stop.absent {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--surface) 40%, transparent);
+}
+.fp-stop.absent strong {
+  color: var(--muted);
+  font-weight: 400;
+}
+.fp-stop.joins::after {
+  content: "›";
+  position: absolute;
+  top: 50%;
+  right: -11px;
+  transform: translateY(-50%);
+  font-size: 16px;
+  color: var(--muted);
+}
+.fp-rule {
+  padding: 11px 16px;
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+  color: var(--fp-muted);
+}
+.fp-rule b,
+.fp-rule .fp-jump,
+.fp-origin a {
+  color: var(--primary);
+  flex: none;
+}
+.fp-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 15px;
+}
+.fp-fields,
+.flow-evidence {
+  min-width: 0;
+  align-self: start;
+  overflow: hidden;
+}
+.fp-fields {
+  padding: 15px 18px;
+}
+.fp-fields h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 1.6;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.fp-fields h2 small {
+  color: var(--accent);
+  font-weight: 500;
+}
+.fp-fields table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  font-size: 13px;
+  line-height: 1.56;
+}
+.fp-fields :is(th, td) {
+  text-align: left;
+  padding: 8px 8px 8px 2px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-block: 1px solid var(--fp-hair);
+  font-weight: 450;
+}
+.fp-fields :is(th, thead) {
+  color: var(--fp-muted);
+}
+.fp-fields thead th:nth-child(2) {
+  color: var(--primary);
+  font-weight: 600;
+}
+.fp-fields thead th:last-child,
+.fp-fields td b {
+  color: var(--accent);
+}
+.fp-fields td b {
+  font-weight: 600;
+}
+.fp-fields tr.different td:nth-child(2) {
+  font-weight: 550;
+}
+.fp-fields p,
+.fp-messages p,
+.fp-scope {
+  color: var(--fp-muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.fp-fields p {
+  margin: 13px 0 0;
+}
+.flow-evidence {
+  scroll-margin-top: calc(var(--topbar-height) + 12px);
+}
+.fp-tabs {
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+  gap: 5px;
+}
+.fp-tabs a {
+  color: var(--fp-muted);
+  padding: 5px 9px;
+  font-size: 13px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+}
+.fp-messages > div {
+  padding: 13px 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fp-messages h3 {
+  margin: 0 0 4px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.fp-messages strong {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.fp-messages p {
+  margin: 6px 0 12px;
+}
+.fp-messages dl {
+  margin: 0;
+  border-top: 1px solid var(--border);
+  padding: 10px 0 0;
+  font-size: 13px;
+}
+.fp-messages dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.fp-messages dd {
+  margin: 1px 0 8px;
+}
+.fp-scope {
+  padding: 12px 16px;
+}
+.fp-scope b {
+  color: var(--accent);
+}
+.fp-source {
+  padding: 9px 16px;
+  background: var(--surface-subtle);
+  border-block: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.fp-source > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.fp-source span {
+  flex: none;
+  color: var(--accent);
+}
+.fp-source code {
+  display: block;
+  color: var(--fp-muted);
+  font: 12px / 1.65 var(--mono);
+  margin-top: 3px;
+}
+.fp-code {
+  max-height: 380px;
+  overflow: auto;
+  margin: 0;
+  background: var(--background);
+  font: 12.5px / 1.75 var(--mono);
+  padding: 10px 0;
+}
+.fp-code > span {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.fp-code code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  padding: 0 12px 0 0;
+  color: var(--foreground);
+}
+.fp-code small {
+  font: inherit;
+  color: var(--muted);
+  text-align: right;
+  padding-right: 13px;
+  user-select: none;
+}
+.fp-code b {
+  color: var(--primary);
+  font-weight: 570;
+}
+.fp-code em {
+  color: var(--accent);
+  font-style: normal;
+}
+.fp-code i {
+  color: var(--muted);
+  font-style: normal;
+}
+.fp-origin {
+  border-top: 1px solid var(--border);
+  padding: 12px 16px;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--fp-muted);
+}
+.fp-origin a {
+  font-size: 13px;
+}
+.flow-related {
+  justify-content: flex-start;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 20px 0;
+}
+.flow-related a {
+  color: var(--primary);
+}
+@media (max-width: 1100px) {
+  .fp-groups a {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .fp-track {
+    gap: 9px;
+    padding: 12px;
+  }
+  .fp-stop {
+    padding: 9px 6px;
+  }
+  .fp-stop.joins::after {
+    right: -8px;
+  }
+  .fp-panels {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  }
+  .fp-tabs {
+    gap: 0;
+    padding: 7px;
+  }
+  .fp-tabs a {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .fp-title h1 {
+    font-size: 25px;
+  }
+  .fp-compare {
+    margin-left: auto;
+  }
+}
+@media (max-width: 980px) {
+  .fp-track {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .fp-track:has(:nth-child(6)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fp-map .fp-track:has(:nth-child(8)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .fp-stop.joins::after {
+    display: none;
+  }
+  .fp-stop {
+    padding: 8px 11px;
+  }
+  .fp-groups a {
+    flex-direction: column;
+    gap: 0;
+  }
+  .fp-title {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .fp-picks a {
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+  .fp-tools button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .fp-mobile {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--primary);
+  }
+  .fp-mobile select {
+    color: var(--foreground);
+    max-width: 56%;
+    padding: 8px 10px;
+  }
+  .fp-groups {
+    display: none;
+  }
+  .flow-page {
+    padding-top: 13px;
+    font-size: 13px;
+  }
+  .fp-title {
+    margin-top: 16px;
+  }
+  .fp-title h1 {
+    font-size: 24px;
+  }
+  .fp-title > div:first-child {
+    width: 100%;
+  }
+  .fp-premise {
+    font-size: 13px;
+    margin: 6px 0 14px;
+  }
+  .fp-controls {
+    gap: 9px;
+  }
+  .fp-picks {
+    gap: 5px;
+    width: 100%;
+  }
+  .fp-picks a {
+    padding: 7px 8px;
+  }
+  .fp-compare {
+    margin: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .fp-compare label {
+    flex: 1;
+    display: flex;
+    align-items: center;
+  }
+  .fp-compare select {
+    flex: 1;
+    min-width: 0;
+  }
+  .fp-verdicts > div {
+    padding: 10px;
+    min-width: 0;
+  }
+  .fp-verdicts p,
+  .fp-verdicts b,
+  .fp-situation strong {
+    font-size: 12.5px;
+  }
+  .fp-situation {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .fp-situation small {
+    padding: 0 4px;
+  }
+  .fp-verdicts b {
+    display: block;
+    margin-top: 4px;
+  }
+  .fp-divergence {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .fp-divergence span {
+    flex-basis: 100%;
+  }
+  .fp-map-head {
+    padding: 10px;
+    flex-wrap: wrap;
+  }
+  .fp-map-head small {
+    display: none;
+  }
+  .fp-map-head b {
+    font-size: 13px;
+  }
+  .fp-map-head nav {
+    gap: 3px;
+  }
+  .fp-map-head nav a,
+  .fp-map-head :where(nav) span {
+    font-size: 12px;
+    min-height: 30px;
+    min-width: 27px;
+    padding: 4px;
+  }
+  .fp-map .fp-track,
+  .fp-map .fp-track:has(:nth-child(6)),
+  .fp-map .fp-track:has(:nth-child(8)) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px;
+    gap: 6px;
+  }
+  .fp-track .fp-stop {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    align-items: center;
+    gap: 5px;
+    padding: 9px 6px;
+    scroll-margin-block: 110px;
+  }
+  .fp-stop small {
+    font-size: 11px;
+  }
+  .fp-stop strong,
+  .fp-stop > span {
+    font-size: 12px;
+  }
+  .fp-stop > span {
+    border: 0;
+    padding: 0;
+  }
+  .fp-stop.fork::before {
+    right: -3px;
+    top: -6px;
+    width: 16px;
+    height: 16px;
+    font-size: 11px;
+  }
+  .fp-rule {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 10px 12px;
+  }
+  .fp-panels {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .fp-panels > section {
+    width: 100%;
+  }
+  .flow-evidence {
+    order: -1;
+  }
+  .fp-fields {
+    padding: 12px;
+  }
+  .fp-fields table {
+    font-size: 12px;
+  }
+  .fp-messages > div {
+    padding: 10px;
+  }
+  .fp-messages strong {
+    font-size: 14px;
+  }
+  .fp-messages p,
+  .fp-scope {
+    font-size: 13px;
+  }
+  .fp-tabs {
+    justify-content: space-between;
+  }
+  .fp-tabs a {
+    padding: 6px 4px;
+  }
+  .fp-code {
+    font-size: 12px;
+  }
+  .fp-origin {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .flow-related {
+    gap: 8px;
+  }
+}
+
+.fp-turns {
+  display: flex;
+  gap: 4px;
+  padding: 10px 13px 0;
+  color: var(--muted);
+  align-items: center;
+}
+.fp-turns a,
+.fp-turns span {
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 5px 9px;
+  border-radius: 6px;
+  flex: 1;
+  text-align: center;
+  background: var(--surface-subtle);
+}
+.fp-turns a[aria-current="step"] {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.fp-messages > div + div h3 {
+  color: var(--accent);
+}
+.fp-messages dd.fp-delta {
+  font: 12px / 1.65 var(--mono);
+  color: var(--primary);
+}
+.fp-map-head nav span:not([aria-disabled]) {
+  background: none;
+  border-color: transparent;
+}
+@media (max-width: 760px) {
+  .fp-turns {
+    padding: 9px 8px 0;
+  }
+  .fp-turns a,
+  .fp-turns span {
+    font-size: 11.5px;
+    padding: 5px 2px;
+  }
+}

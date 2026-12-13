@@ -21,6 +21,9 @@ const rootFiles = [
 const readerFiles = [
   'src/main.ts',
   'src/guide.ts',
+  'src/flows.ts',
+  'src/flow-view.ts',
+  'src/flows.css',
   'src/visuals.ts',
   'src/home.ts',
   'src/journey.ts',

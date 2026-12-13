@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-12T16:46:50.846Z",
+  "checkedAt": "2026-12-13T13:29:19.620Z",
   "status": "pass",
   "command": "npm run test:pilot",
-  "baselineCommit": "b1232465b3cdef28b056615dcccea4e0dd90351a",
+  "baselineCommit": "fd7d178f9a95f34b4ddedd820167bde7e4ba3b92",
   "sourcePatterns": [
     "src/**/*.ts",
     "package.json",
@@ -26,7 +26,7 @@
     "scripts/render-state.mjs",
     "metadata.schema.json"
   ],
-  "harnessFingerprint": "sha256:644d0da5ce9bf55241e8c9d1812bba69ea19b4f7decd596c6fd38fe76164f533",
+  "harnessFingerprint": "sha256:b403eb8c934f866f1db73de55d4c6809dec57d6520aba9aa1e354947250ce713",
   "inputStableDuringRun": true,
   "executionEnvironment": {
     "node": "v26.13.1",

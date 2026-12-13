@@ -15,6 +15,7 @@ export default defineConfig({
   test: {
     include: [
       'test/pilot.test.ts',
+      'test/flow-pilot.test.ts',
       'test/reader.test.ts',
       'test/dependency-explorer.test.ts',
       'test/reader-contracts.test.ts',

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeRepository, atlasRoot, gitInfo, loadAtlas, repositoryRoot } from './atlas-lib.mjs';
 import { buildBrowserAssets } from './browser-data.mjs';
+import { buildFlowAsset } from './flow-proof.mjs';
 import { sourceLocations } from './source-locations.mjs';
 
 const i = process.argv.indexOf('--root');
@@ -20,7 +21,10 @@ if (process.argv.includes('--stdout')) {
   fs.mkdirSync(path.join(atlasRoot, 'evidence/live'), { recursive: true });
   fs.writeFileSync(path.join(atlasRoot, 'evidence/live/catalog.json'), JSON.stringify(catalog));
   if (root === repositoryRoot) {
-    const { bootstrap, assets } = buildBrowserAssets(catalog);
+    // 推演的证据片段只按页面请求。首页目录只增加一个带摘要的资产引用。
+    const flows = buildFlowAsset();
+    const { bootstrap, assets } = buildBrowserAssets({ ...catalog, flowAsset: flows.ref });
+    assets.set(flows.ref.url, flows.text);
     const destination = path.join(atlasRoot, 'evidence/live/public');
     fs.mkdirSync(path.join(destination, 'atlas-data'), { recursive: true });
     for (const [relative, content] of assets) {
@@ -32,7 +36,7 @@ if (process.argv.includes('--stdout')) {
     );
     for (const name of fs.readdirSync(path.join(destination, 'atlas-data'))) {
       if (
-        /^(current|snapshot)-[a-f0-9]{64}\.json$/u.test(name) &&
+        /^(current|snapshot|flows)-[a-f0-9]{64}\.json$/u.test(name) &&
         !assets.has(`atlas-data/${name}`)
       ) {
         fs.unlinkSync(path.join(destination, 'atlas-data', name));

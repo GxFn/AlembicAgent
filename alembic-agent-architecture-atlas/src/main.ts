@@ -217,12 +217,14 @@ function navGroups() {
     })
     .join('');
 }
-type FindScope = 'docs' | 'cases' | 'saved';
+type FindScope = 'docs' | 'cases' | 'flows' | 'saved';
 let findScope: FindScope = 'docs';
 function openSearch(type: FindScope) {
   const field = required(document.querySelector<HTMLInputElement>('#search-input'));
   findScope = type;
   field.value = '';
+  field.placeholder =
+    type === 'flows' ? '搜索问题、情境、字段或证据编号' : '搜索专题、文件、符号或证据编号';
   search();
   const modal = required(document.querySelector<HTMLDialogElement>('#search-dialog'));
   if (!modal.open) {
@@ -254,7 +256,8 @@ function iconButton(id: string, name: Parameters<typeof icon>[0], label: string)
 function shell() {
   const view = parseRoute(location.hash);
   const rootView = view.kind === 'home' && !new URL(location.href).searchParams.has('verify');
-  document.body.classList.toggle('home', rootView);
+  document.body.classList.toggle('home', rootView || view.kind === 'flows');
+  document.body.classList.toggle('flow-mode', view.kind === 'flows');
   document.documentElement.dataset.theme =
     pref('theme') ?? (matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark');
   document.body.classList.toggle(
@@ -265,21 +268,22 @@ function shell() {
   const primary = [
     ['#/home', '图谱首页'],
     ['#/doc/reading-index', '专题目录'],
+    ...(!snapshot ? [['#/flows', '业务推演']] : []),
     ['#/files', '文件索引'],
   ];
   const snapshotPicker = `<label class="snapshot-switch" ${catalog.history.length || snapshot ? '' : 'hidden'}>阅读版本<select id="snapshot"><option value="">当前版本</option>${catalog.history.map((s) => `<option value="${h(s.id)}" ${snapshot?.id === s.id ? 'selected' : ''}>${h(s.id)}</option>`).join('')}</select></label>`;
   app.innerHTML = `<a class="skip-link" href="#main-content">跳到正文</a><header class="topbar"><div class="topbar-inner">
  ${iconButton('menu-toggle', 'menu', '打开图谱导航')}
  <a class="brand" href="#/home" aria-label="AlembicAgent 图谱首页">${atlasMark}AlembicAgent</a>
- <nav class="primary-nav" aria-label="主导航">${primary.map(([url, name]) => `<a href="${url}" ${(location.hash || '#/home').split('?')[0] === url ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
+ <nav class="primary-nav" aria-label="主导航">${primary.map(([url, name]) => `<a href="${url}" ${(location.hash || '#/home').split('?')[0] === url || (url === '#/flows' && view.kind === 'flows') ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
  <div class="utilities"><button id="search-open" aria-label="搜索图谱" aria-haspopup="dialog">${icon('search', 16)}<span>搜索图谱</span><kbd>⌘ K</kbd></button>
  ${iconButton('favorites', 'bookmark', '我的收藏')}${iconButton('theme', 'moon', '切换主题')}</div></div></header>
  <div class="workspace"><div id="nav-scrim" hidden></div><aside id="sidebar" class="sidebar" aria-label="图谱导航">
  <div class="sidebar-heading">图谱导航${iconButton('nav-close', 'close', '关闭导航')}</div>
- <nav>${navGroups()}<div class="side-more">${!snapshot ? `<a href="#/doc/13-complete-sequence">${icon('route', 16)} 业务旅程</a><a href="#/scenarios">${icon('branch', 16)} 情境对照</a>` : ''}<a href="#/files">${icon('files', 16)} 文件索引</a>${snapshot ? '<a href="#/scenarios">从故障出发</a>' : ''}<a href="#/health">${icon('activity', 16)} 证据台账</a>${snapshotPicker}</div></nav>
+ <nav>${navGroups()}<div class="side-more">${!snapshot ? `<a href="#/doc/13-complete-sequence">${icon('route', 16)} 业务旅程</a><a href="#/flows">${icon('layers', 16)} 业务推演</a><a href="#/scenarios">${icon('branch', 16)} 情境对照</a>` : ''}<a href="#/files">${icon('files', 16)} 文件索引</a>${snapshot ? '<a href="#/scenarios">从故障出发</a>' : ''}<a href="#/health">${icon('activity', 16)} 证据台账</a>${snapshotPicker}</div></nav>
  </aside><main id="main-content" class="main-content" tabindex="-1"></main><aside class="context-panel" id="evidence" aria-label="本页目录与证据"></aside></div>
  <dialog id="search-dialog" aria-label="查找图谱"><div class="search-wrap">${icon('search')}<input id="search-input" type="search" aria-label="检索图谱" placeholder="搜索专题、文件、符号或证据编号" autocomplete="off"><button id="search-close" aria-label="关闭搜索">Esc</button></div>
- <div class="finder-tabs"><button data-scope="docs">当前图谱</button><button data-scope="cases">情境对照</button><button data-scope="saved">我的收藏</button></div>
+ <div class="finder-tabs"><button data-scope="docs">当前图谱</button>${snapshot ? '' : '<button data-scope="flows">业务推演</button>'}<button data-scope="cases">情境对照</button><button data-scope="saved">我的收藏</button></div>
  <div id="search-results" class="search-results" aria-live="polite"></div><div class="search-footer"><span>↑ ↓　选择</span><span>↵　打开</span><span>Esc　关闭</span></div></dialog>
  <dialog id="source-dialog"><div class="dialog-top"><strong>来源定位</strong>${iconButton('source-close', 'close', '关闭来源')}</div><div id="source-details"></div></dialog>
  <div id="notice" role="status"></div>${iconButton('back-top', 'left', '回到页首')}`;
@@ -329,7 +333,7 @@ function shell() {
   const source = required(document.querySelector<HTMLDialogElement>('#source-dialog'));
   const input = required(document.querySelector<HTMLInputElement>('#search-input'));
   required(document.querySelector<HTMLButtonElement>('#search-open')).onclick = () =>
-    openSearch('docs');
+    openSearch(parseRoute(location.hash).kind === 'flows' ? 'flows' : 'docs');
   required(document.querySelector<HTMLButtonElement>('#favorites')).onclick = () =>
     openSearch('saved');
   required(document.querySelector<HTMLButtonElement>('#search-close')).onclick = () =>
@@ -436,6 +440,36 @@ function search() {
   }
   const options = casesForVersion();
   const noMatches = '<p class="empty">没有匹配结果，试试问题中的一个词。</p>';
+  if (findScope === 'flows' && !snapshot) {
+    host.textContent = '正在读取情境…';
+    void import('./flows')
+      .then(({ searchFlows }) => {
+        if (
+          findScope !== 'flows' ||
+          !host.isConnected ||
+          required(document.querySelector<HTMLInputElement>('#search-input')).value !== query
+        ) {
+          return;
+        }
+        const hits = searchFlows(terms);
+        host.innerHTML =
+          hits
+            .map(
+              ({ group, item, href }) =>
+                `<a href="${h(href)}"><span class="result-number">${group.topic}</span><span><strong>${h(group.title)} · ${h(item.name)}</strong><small>${h(group.question)}　${h(item.result)}</small></span></a>`,
+            )
+            .join('') || noMatches;
+        for (const link of host.querySelectorAll('a')) {
+          link.addEventListener('click', () =>
+            required(document.querySelector<HTMLDialogElement>('#search-dialog')).close(),
+          );
+        }
+      })
+      .catch(() => {
+        host.textContent = '未能载入推演，请重新打开搜索。';
+      });
+    return;
+  }
   if (findScope === 'cases') {
     host.innerHTML =
       options
@@ -915,6 +949,39 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
   // 阅读辅助面板在 Markdown 的锚点装配完成后挂载，不改变原始图源和历史关系。
   if (!snapshot) {
     mountConnections(prose, doc, catalog, showSource);
+    const matches: Record<string, [string, string][]> = {
+      '02': [
+        ['children', '谁能继续派发'],
+        ['retry', '历史为空能重试吗'],
+      ],
+      '03': [
+        ['retry', '哪次尝试可以重跑'],
+        ['recovery', '超时能否恢复'],
+      ],
+      '04': [['limit', '九项提议为何只留下八项']],
+      '05': [
+        ['queue', '排队前与排队后'],
+        ['round', '拒绝后能收到什么'],
+      ],
+      '06': [
+        ['terminal', '检查通过就会执行吗'],
+        ['round', '对照一次真实读取'],
+      ],
+      '08': [['knowledge', '工具成功后新增几项']],
+      '10': [['quality', '门通过仍会失败吗']],
+      '13': [
+        ['round', '对照读取、拒绝和取消'],
+        ['knowledge', '核对知识去向'],
+      ],
+    };
+    const links = matches[doc.metadata.topic];
+    if (links && catalog.flowAsset) {
+      const title = prose.querySelector('h1');
+      title?.insertAdjacentHTML(
+        'afterend',
+        `<nav class="flow-entry" aria-label="业务推演"><strong>${icon('branch', 15)} 业务推演</strong>${links.map(([id, label]) => `<a href="#/flows/${id}">${label} ↗</a>`).join('')}</nav>`,
+      );
+    }
   }
   if (returnRoute(location.hash)) {
     prose.insertAdjacentHTML('afterbegin', returnButton());
@@ -1426,6 +1493,32 @@ function render() {
     return;
   }
   const route = parseRoute(location.hash);
+  if (route.kind === 'flows') {
+    if (snapshot || !catalog.flowAsset) {
+      main.innerHTML =
+        '<p class="empty">当前版本未附带推演证据。<a href="#/doc/13-complete-sequence">查看原时序</a></p>';
+      return;
+    }
+    const key = location.hash;
+    main.innerHTML = '<p class="empty">正在读取业务推演…</p>';
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    void import('./flow-view')
+      .then(({ mountFlow }) => {
+        if (main.isConnected && location.hash === key) {
+          mountFlow(main, catalog, {
+            search: () => openSearch('flows'),
+            toast,
+            copyFallback: (url) => showAsset('复制推演链接', url),
+          });
+        }
+      })
+      .catch((e: unknown) => {
+        if (main.isConnected) {
+          main.innerHTML = `<p class="error-panel">业务推演未加载。${h(e instanceof Error ? e.message : '请重新打开')} <a href="#/doc/13-complete-sequence">阅读原时序</a></p>`;
+        }
+      });
+    return;
+  }
   if (route.kind === 'home') {
     home(main);
   } else if (route.kind === 'doc') {
@@ -1498,7 +1591,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.key === '/' || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) {
     event.preventDefault();
-    openSearch('docs');
+    openSearch(parseRoute(location.hash).kind === 'flows' ? 'flows' : 'docs');
     document.querySelector<HTMLInputElement>('#search-input')?.focus();
   }
 });

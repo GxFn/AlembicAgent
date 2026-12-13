@@ -125,6 +125,7 @@ export interface Inventory {
   fingerprint: string;
 }
 export interface Catalog {
+  flowAsset?: AssetRef;
   sourceLocations?: Record<string, [number, number][]>;
   relations?: Relations;
   health?: Health;
@@ -153,7 +154,7 @@ export const escapeHtml = (text: unknown): string =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
   );
 export function parseRoute(hash: string): {
-  kind: 'home' | 'doc' | 'files' | 'health' | 'scenarios' | 'missing';
+  kind: 'home' | 'doc' | 'files' | 'health' | 'scenarios' | 'flows' | 'missing';
   id: string;
   section?: string;
   edge?: string;
@@ -163,7 +164,13 @@ export function parseRoute(hash: string): {
   if (!kind || kind === 'home') {
     return { kind: 'home', id: '' };
   }
-  if (kind !== 'doc' && kind !== 'files' && kind !== 'health' && kind !== 'scenarios') {
+  if (
+    kind !== 'doc' &&
+    kind !== 'files' &&
+    kind !== 'health' &&
+    kind !== 'scenarios' &&
+    kind !== 'flows'
+  ) {
     return { kind: 'missing', id: '' };
   }
   try {

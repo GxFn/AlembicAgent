@@ -1,0 +1,1363 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-12-13",
+  "atlasBase": "fd7d178f9a95f34b4ddedd820167bde7e4ba3b92",
+  "product": "sha256:b01b290942319f78ede77e8a3edaa9306570fb1677ae6555e3f677db0632453f",
+  "meaning": "主动选择主情境。每个页面对照其当时的另一列，核对共同前缀、首处分歧、停止位、两侧字段、三种证据行段。全排列只做模型检查，未声称每一对都在浏览器点击过。",
+  "checks": {
+    "atlasCheck": 0,
+    "executionVerify": 0,
+    "node": 95,
+    "vitest": 104,
+    "atlasFlowFixtures": 24,
+    "priorProductGroups": 112,
+    "productTestsRerun": false,
+    "fileBoundary": 0,
+    "reportBundle": 0,
+    "diffCheck": 0,
+    "pilot": 0,
+    "scope": "执行 Atlas 自身检查和受控夹具。产品原有三项严格门测试只复核源码与断言。"
+  },
+  "browser": {
+    "client": "Codex 内置浏览器",
+    "themes": [
+      "dark",
+      "light"
+    ],
+    "viewports": [
+      [
+        1440,
+        900
+      ],
+      [
+        390,
+        844
+      ]
+    ],
+    "groups": 9,
+    "cases": 33,
+    "selections": 132,
+    "proofViews": 396,
+    "steps": 164,
+    "fieldRows": 1040,
+    "modelPairs": 100,
+    "routeFormat": "对照 / 首处分歧 / 所选步骤 / 原图编号",
+    "observations": [
+      {
+        "group": "round",
+        "id": "denied",
+        "againstAndDivergence": [
+          "cancelled/permit/permit/E-SLICE-05"
+        ],
+        "steps": [
+          "start",
+          "proposal",
+          "permit",
+          "receipt",
+          "after",
+          "second",
+          "end"
+        ],
+        "edges": [
+          "E-SLICE-01",
+          "E-SLICE-03",
+          "E-SLICE-05",
+          "E-T13-R1-03",
+          "E-SLICE-15",
+          "E-SLICE-15",
+          "E-T13-R2-02"
+        ],
+        "terminal": "end",
+        "test": "denied"
+      },
+      {
+        "group": "round",
+        "id": "cancelled",
+        "againstAndDivergence": [
+          "denied/permit/permit/E-SLICE-05"
+        ],
+        "steps": [
+          "start",
+          "proposal",
+          "permit",
+          "read",
+          "receipt",
+          "after",
+          "end"
+        ],
+        "edges": [
+          "E-SLICE-01",
+          "E-SLICE-03",
+          "E-SLICE-05",
+          "E-SLICE-10",
+          "E-SLICE-14",
+          "E-STATE-04",
+          "E-STATE-04"
+        ],
+        "terminal": "end",
+        "test": "cancelled"
+      },
+      {
+        "group": "round",
+        "id": "success",
+        "againstAndDivergence": [
+          "denied/permit/permit/E-SLICE-05"
+        ],
+        "steps": [
+          "start",
+          "proposal",
+          "permit",
+          "read",
+          "receipt",
+          "after",
+          "second",
+          "end"
+        ],
+        "edges": [
+          "E-SLICE-01",
+          "E-SLICE-03",
+          "E-SLICE-05",
+          "E-SLICE-10",
+          "E-SLICE-14",
+          "E-SLICE-15",
+          "E-SLICE-16",
+          "E-SLICE-18"
+        ],
+        "terminal": "end",
+        "test": "success"
+      },
+      {
+        "group": "round",
+        "id": "partial",
+        "againstAndDivergence": [
+          "denied/proposal/proposal/E-SLICE-03"
+        ],
+        "steps": [
+          "start",
+          "proposal",
+          "permit",
+          "read",
+          "receipt",
+          "after",
+          "second",
+          "end"
+        ],
+        "edges": [
+          "E-SLICE-01",
+          "E-SLICE-03",
+          "E-SLICE-05",
+          "E-SLICE-11",
+          "E-READ-04",
+          "E-SLICE-15",
+          "E-READ-04",
+          "E-READ-04"
+        ],
+        "terminal": "end",
+        "test": "batch"
+      },
+      {
+        "group": "round",
+        "id": "before",
+        "againstAndDivergence": [
+          "denied/start/start/E-READ-05"
+        ],
+        "steps": [
+          "start",
+          "end"
+        ],
+        "edges": [
+          "E-READ-05",
+          "E-READ-05"
+        ],
+        "terminal": "end",
+        "test": "before"
+      },
+      {
+        "group": "round",
+        "id": "timeout",
+        "againstAndDivergence": [
+          "denied/proposal/proposal/E-READ-06"
+        ],
+        "steps": [
+          "start",
+          "proposal",
+          "end"
+        ],
+        "edges": [
+          "E-SLICE-01",
+          "E-READ-06",
+          "E-READ-06"
+        ],
+        "terminal": "end",
+        "test": "timeout"
+      },
+      {
+        "group": "limit",
+        "id": "nine",
+        "againstAndDivergence": [
+          "eight/receive/receive/E-REPLAY-01"
+        ],
+        "steps": [
+          "receive",
+          "cap",
+          "history",
+          "dispatch",
+          "next"
+        ],
+        "edges": [
+          "E-REPLAY-01",
+          "E-REPLAY-01",
+          "E-REPLAY-02",
+          "E-ADMIT-07",
+          "E-SLICE-16"
+        ],
+        "terminal": "next",
+        "test": "nine"
+      },
+      {
+        "group": "limit",
+        "id": "eight",
+        "againstAndDivergence": [
+          "nine/receive/receive/E-REPLAY-01"
+        ],
+        "steps": [
+          "receive",
+          "cap",
+          "history",
+          "dispatch",
+          "next"
+        ],
+        "edges": [
+          "E-REPLAY-01",
+          "E-REPLAY-01",
+          "E-REPLAY-02",
+          "E-ADMIT-07",
+          "E-SLICE-16"
+        ],
+        "terminal": "next",
+        "test": "eight"
+      },
+      {
+        "group": "queue",
+        "id": "revoked",
+        "againstAndDivergence": [
+          "early/preflight/preflight/E-ADMIT-01"
+        ],
+        "steps": [
+          "adapter",
+          "preflight",
+          "schedule",
+          "check",
+          "return"
+        ],
+        "edges": [
+          "E-SLICE-06",
+          "E-ADMIT-01",
+          "E-ADMIT-03",
+          "E-ADMIT-06",
+          "E-SLICE-12"
+        ],
+        "terminal": "return",
+        "test": "queue"
+      },
+      {
+        "group": "queue",
+        "id": "early",
+        "againstAndDivergence": [
+          "revoked/preflight/preflight/E-ADMIT-01"
+        ],
+        "steps": [
+          "adapter",
+          "preflight",
+          "return"
+        ],
+        "edges": [
+          "E-SLICE-06",
+          "E-ADMIT-01",
+          "E-SLICE-12"
+        ],
+        "terminal": "return",
+        "test": "queue"
+      },
+      {
+        "group": "queue",
+        "id": "allowed",
+        "againstAndDivergence": [
+          "revoked/check/check/E-ADMIT-06"
+        ],
+        "steps": [
+          "adapter",
+          "preflight",
+          "schedule",
+          "check",
+          "handler",
+          "return"
+        ],
+        "edges": [
+          "E-SLICE-06",
+          "E-ADMIT-01",
+          "E-ADMIT-03",
+          "E-ADMIT-06",
+          "E-ADMIT-07",
+          "E-SLICE-12"
+        ],
+        "terminal": "return",
+        "test": "queue"
+      },
+      {
+        "group": "queue",
+        "id": "cancelled",
+        "againstAndDivergence": [
+          "revoked/schedule/schedule/E-ADMIT-04"
+        ],
+        "steps": [
+          "adapter",
+          "preflight",
+          "schedule",
+          "return"
+        ],
+        "edges": [
+          "E-SLICE-06",
+          "E-ADMIT-01",
+          "E-ADMIT-04",
+          "E-SLICE-12"
+        ],
+        "terminal": "return",
+        "test": "queue"
+      },
+      {
+        "group": "terminal",
+        "id": "missing",
+        "againstAndDivergence": [
+          "stub/sandbox/sandbox/E-T06-C1-04"
+        ],
+        "steps": [
+          "cwd",
+          "safety",
+          "allow",
+          "sandbox",
+          "end"
+        ],
+        "edges": [
+          "E-T06-C1-01",
+          "E-T06-C1-01",
+          "E-T06-C1-02",
+          "E-T06-C1-04",
+          "E-T06-C1-04"
+        ],
+        "terminal": "end",
+        "test": "terminalCase"
+      },
+      {
+        "group": "terminal",
+        "id": "stub",
+        "againstAndDivergence": [
+          "missing/sandbox/sandbox/E-T06-C1-04"
+        ],
+        "steps": [
+          "cwd",
+          "safety",
+          "allow",
+          "sandbox",
+          "exec",
+          "end"
+        ],
+        "edges": [
+          "E-T06-C1-01",
+          "E-T06-C1-01",
+          "E-T06-C1-02",
+          "E-T06-C1-04",
+          "E-T06-C1-03",
+          "E-T06-C1-04"
+        ],
+        "terminal": "end",
+        "test": "terminalCase"
+      },
+      {
+        "group": "terminal",
+        "id": "subdir",
+        "againstAndDivergence": [
+          "missing/cwd/cwd/E-T06-C1-01"
+        ],
+        "steps": [
+          "cwd",
+          "safety",
+          "allow",
+          "end"
+        ],
+        "edges": [
+          "E-T06-C1-01",
+          "E-T06-C1-01",
+          "E-T06-C1-02",
+          "E-T06-C1-02"
+        ],
+        "terminal": "end",
+        "test": "terminalCase"
+      },
+      {
+        "group": "children",
+        "id": "child",
+        "againstAndDivergence": [
+          "callback/run/run/E-T02-C2-03"
+        ],
+        "steps": [
+          "plan",
+          "run",
+          "consume",
+          "dispatch",
+          "parent"
+        ],
+        "edges": [
+          "E-T02-C2-02",
+          "E-T02-C2-03",
+          "E-T02-A-06",
+          "E-T02-C2-03",
+          "E-T02-A-06"
+        ],
+        "terminal": "parent",
+        "test": "children"
+      },
+      {
+        "group": "children",
+        "id": "callback",
+        "againstAndDivergence": [
+          "child/run/run/E-T02-C2-03"
+        ],
+        "steps": [
+          "plan",
+          "run",
+          "consume",
+          "dispatch",
+          "parent"
+        ],
+        "edges": [
+          "E-T02-C2-02",
+          "E-T02-C2-03",
+          "E-T02-A-06",
+          "E-T02-C2-03",
+          "E-T02-A-06"
+        ],
+        "terminal": "parent",
+        "test": "children"
+      },
+      {
+        "group": "children",
+        "id": "all",
+        "againstAndDivergence": [
+          "child/run/run/E-T02-C2-03"
+        ],
+        "steps": [
+          "plan",
+          "run",
+          "consume",
+          "dispatch",
+          "parent"
+        ],
+        "edges": [
+          "E-T02-C2-02",
+          "E-T02-C2-03",
+          "E-T02-A-06",
+          "E-T02-C2-03",
+          "E-T02-A-06"
+        ],
+        "terminal": "parent",
+        "test": "children"
+      },
+      {
+        "group": "retry",
+        "id": "unknown",
+        "againstAndDivergence": [
+          "zero/proof/proof/E-FAST-04"
+        ],
+        "steps": [
+          "first",
+          "proof",
+          "decide",
+          "outcome"
+        ],
+        "edges": [
+          "E-FAST-01",
+          "E-FAST-04",
+          "E-FAST-04",
+          "E-V4P-18"
+        ],
+        "terminal": "outcome",
+        "test": "retryCase"
+      },
+      {
+        "group": "retry",
+        "id": "zero",
+        "againstAndDivergence": [
+          "unknown/proof/proof/E-FAST-04"
+        ],
+        "steps": [
+          "first",
+          "proof",
+          "decide",
+          "second",
+          "outcome"
+        ],
+        "edges": [
+          "E-FAST-01",
+          "E-FAST-04",
+          "E-FAST-04",
+          "E-FAST-06",
+          "E-V4P-18"
+        ],
+        "terminal": "outcome",
+        "test": "retryCase"
+      },
+      {
+        "group": "retry",
+        "id": "completed",
+        "againstAndDivergence": [
+          "unknown/proof/proof/E-FAST-04"
+        ],
+        "steps": [
+          "first",
+          "proof",
+          "decide",
+          "outcome"
+        ],
+        "edges": [
+          "E-FAST-01",
+          "E-FAST-04",
+          "E-FAST-04",
+          "E-V4P-18"
+        ],
+        "terminal": "outcome",
+        "test": "retryCase"
+      },
+      {
+        "group": "retry",
+        "id": "readback",
+        "againstAndDivergence": [
+          "unknown/proof/proof/E-FAST-04"
+        ],
+        "steps": [
+          "first",
+          "proof",
+          "decide",
+          "outcome"
+        ],
+        "edges": [
+          "E-FAST-01",
+          "E-FAST-04",
+          "E-FAST-04",
+          "E-V4P-18"
+        ],
+        "terminal": "outcome",
+        "test": "retryCase"
+      },
+      {
+        "group": "recovery",
+        "id": "done",
+        "againstAndDivergence": [
+          "empty/production/production/E-REC-03"
+        ],
+        "steps": [
+          "history",
+          "analysis",
+          "production",
+          "project",
+          "status"
+        ],
+        "edges": [
+          "E-REC-01",
+          "E-REC-02",
+          "E-REC-03",
+          "E-REC-04",
+          "E-REC-05"
+        ],
+        "terminal": "status",
+        "test": "recoveryCase"
+      },
+      {
+        "group": "recovery",
+        "id": "empty",
+        "againstAndDivergence": [
+          "done/production/production/E-REC-03"
+        ],
+        "steps": [
+          "history",
+          "analysis",
+          "production",
+          "project",
+          "status"
+        ],
+        "edges": [
+          "E-REC-01",
+          "E-REC-02",
+          "E-REC-03",
+          "E-REC-04",
+          "E-REC-05"
+        ],
+        "terminal": "status",
+        "test": "recoveryCase"
+      },
+      {
+        "group": "recovery",
+        "id": "still",
+        "againstAndDivergence": [
+          "done/production/production/E-REC-03"
+        ],
+        "steps": [
+          "history",
+          "analysis",
+          "production",
+          "project",
+          "status"
+        ],
+        "edges": [
+          "E-REC-01",
+          "E-REC-02",
+          "E-REC-03",
+          "E-REC-04",
+          "E-REC-05"
+        ],
+        "terminal": "status",
+        "test": "recoveryCase"
+      },
+      {
+        "group": "knowledge",
+        "id": "created",
+        "againstAndDivergence": [
+          "duplicate/kind/kind/E-KSTOP-03"
+        ],
+        "steps": [
+          "ok",
+          "kind",
+          "payload",
+          "count",
+          "next"
+        ],
+        "edges": [
+          "E-KFLOW-20",
+          "E-KSTOP-03",
+          "E-KSTOP-03",
+          "E-T09-C1-04",
+          "E-KSTOP-03"
+        ],
+        "terminal": "next",
+        "test": "persistence"
+      },
+      {
+        "group": "knowledge",
+        "id": "duplicate",
+        "againstAndDivergence": [
+          "created/kind/kind/E-KSTOP-06"
+        ],
+        "steps": [
+          "ok",
+          "kind",
+          "payload",
+          "count",
+          "next"
+        ],
+        "edges": [
+          "E-KFLOW-20",
+          "E-KSTOP-06",
+          "E-KSTOP-06",
+          "E-T09-C1-04",
+          "E-KSTOP-06"
+        ],
+        "terminal": "next",
+        "test": "persistence"
+      },
+      {
+        "group": "knowledge",
+        "id": "proposal",
+        "againstAndDivergence": [
+          "created/kind/kind/E-KSTOP-06"
+        ],
+        "steps": [
+          "ok",
+          "kind",
+          "payload",
+          "count",
+          "next"
+        ],
+        "edges": [
+          "E-KFLOW-20",
+          "E-KSTOP-06",
+          "E-KSTOP-06",
+          "E-T09-C1-04",
+          "E-KSTOP-06"
+        ],
+        "terminal": "next",
+        "test": "persistence"
+      },
+      {
+        "group": "knowledge",
+        "id": "unknown",
+        "againstAndDivergence": [
+          "created/kind/kind/E-KSTOP-05"
+        ],
+        "steps": [
+          "ok",
+          "kind",
+          "payload",
+          "count",
+          "next"
+        ],
+        "edges": [
+          "E-KFLOW-20",
+          "E-KSTOP-05",
+          "E-KSTOP-05",
+          "E-T09-C1-04",
+          "E-KSTOP-05"
+        ],
+        "terminal": "next",
+        "test": "persistence"
+      },
+      {
+        "group": "knowledge",
+        "id": "active",
+        "againstAndDivergence": [
+          "created/count/count/E-T09-C1-04"
+        ],
+        "steps": [
+          "ok",
+          "kind",
+          "payload",
+          "count",
+          "next"
+        ],
+        "edges": [
+          "E-KFLOW-20",
+          "E-KSTOP-03",
+          "E-KSTOP-03",
+          "E-T09-C1-04",
+          "E-KSTOP-03"
+        ],
+        "terminal": "next",
+        "test": "persistence"
+      },
+      {
+        "group": "quality",
+        "id": "producer",
+        "againstAndDivergence": [
+          "analyst/analyze/analyze/E-V4P-03"
+        ],
+        "steps": [
+          "analyze",
+          "g1",
+          "accept",
+          "produce",
+          "g2",
+          "exit"
+        ],
+        "edges": [
+          "E-V4P-03",
+          "E-V4P-14",
+          "E-V4P-19",
+          "E-V4P-13",
+          "E-V4P-14",
+          "E-V4P-18"
+        ],
+        "terminal": "exit",
+        "test": "strictProd"
+      },
+      {
+        "group": "quality",
+        "id": "analyst",
+        "againstAndDivergence": [
+          "producer/analyze/analyze/E-V4P-03"
+        ],
+        "steps": [
+          "analyze",
+          "g1",
+          "accept",
+          "exit"
+        ],
+        "edges": [
+          "E-V4P-03",
+          "E-V4P-14",
+          "E-V4P-19",
+          "E-V4P-18"
+        ],
+        "terminal": "exit",
+        "test": "strictAnalyst"
+      },
+      {
+        "group": "quality",
+        "id": "degrade",
+        "againstAndDivergence": [
+          "producer/analyze/analyze/E-V4P-03"
+        ],
+        "steps": [
+          "analyze",
+          "g1",
+          "accept",
+          "exit"
+        ],
+        "edges": [
+          "E-V4P-03",
+          "E-V4P-14",
+          "E-V4P-15",
+          "E-V4P-18"
+        ],
+        "terminal": "exit",
+        "test": "strictDegrade"
+      }
+    ],
+    "swap": [
+      [
+        "#/flows/round/denied/receipt?against=cancelled&proof=test",
+        "round",
+        "denied",
+        "cancelled",
+        "receipt",
+        "permit",
+        "test",
+        "denied"
+      ],
+      [
+        "#/flows/round/cancelled/receipt?against=denied&proof=test",
+        "round",
+        "cancelled",
+        "denied",
+        "receipt",
+        "permit",
+        "test",
+        "cancelled"
+      ],
+      [
+        "#/flows/round/cancelled/receipt?against=denied&proof=test",
+        "round",
+        "cancelled",
+        "denied",
+        "receipt",
+        "permit",
+        "test",
+        "cancelled"
+      ],
+      [
+        "#/flows/round/denied/receipt?against=cancelled&proof=test",
+        "round",
+        "denied",
+        "cancelled",
+        "receipt",
+        "permit",
+        "test",
+        "denied"
+      ]
+    ],
+    "search": [
+      [
+        "历史为空",
+        "02\n阶段重试 · 启动未知\n工具历史为空，超时的阶段就能立刻再跑吗？　没有 A2，保留 A1 超时，流水线 failed。",
+        "#/flows/retry/unknown"
+      ],
+      [
+        "启动未知",
+        "02\n阶段重试 · 启动未知\n工具历史为空，超时的阶段就能立刻再跑吗？　没有 A2，保留 A1 超时，流水线 failed。",
+        "#/flows/retry/unknown"
+      ],
+      [
+        "toolCallId",
+        "13\n跨轮读取 · 读取被拒\n被拒绝还有第二轮，读到 42 后为何反而停了？　零次读盘，M2 收到拒绝。服务成功。",
+        "#/flows/round/denied/second?against=cancelled&proof=messages"
+      ],
+      [
+        "pipeline_timeout_terminal",
+        "10\n严格质量门 · 分析超时\n质量门给出 pass，流水线为什么还会失败？　在 G1 记录超时终止，没有启动生产。",
+        "#/flows/quality/analyst/accept?against=producer&proof=messages"
+      ],
+      [
+        "E-FAST-04",
+        "02\n阶段重试 · 启动未知\n工具历史为空，超时的阶段就能立刻再跑吗？　没有 A2，保留 A1 超时，流水线 failed。",
+        "#/flows/retry/unknown/proof?against=zero&proof=code"
+      ]
+    ],
+    "mobile": {
+      "key": "E-T13-R1-03",
+      "before": [
+        "round",
+        "denied",
+        "cancelled",
+        "receipt",
+        "permit",
+        "test",
+        "denied"
+      ],
+      "doc": [
+        "#/doc/13-receipt-and-recovery?edge=E-T13-R1-03",
+        "E-T13-R1-03",
+        78
+      ],
+      "after": [
+        "round",
+        "denied",
+        "cancelled",
+        "receipt",
+        "permit",
+        "test",
+        "denied"
+      ],
+      "position": 403,
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    "offline": {
+      "key": "E-SLICE-15",
+      "before": [
+        "round",
+        "denied",
+        "cancelled",
+        "second",
+        "permit",
+        "code",
+        "pair"
+      ],
+      "doc": [
+        "#/doc/13-complete-sequence?edge=E-SLICE-15",
+        "E-SLICE-15",
+        84
+      ],
+      "after": [
+        "round",
+        "denied",
+        "cancelled",
+        "second",
+        "permit",
+        "code",
+        "pair"
+      ],
+      "position": 304,
+      "viewport": [
+        1280,
+        720
+      ]
+    },
+    "origins": [
+      {
+        "group": "round",
+        "eid": "E-SLICE-05",
+        "hit": [
+          "E-SLICE-05",
+          83.9140625,
+          "#/doc/13-complete-sequence?edge=E-SLICE-05"
+        ],
+        "selection": [
+          "round",
+          "denied",
+          "cancelled",
+          "permit",
+          "permit",
+          "test",
+          "denied"
+        ],
+        "focus": 304
+      },
+      {
+        "group": "limit",
+        "eid": "E-REPLAY-01",
+        "hit": [
+          "E-REPLAY-01",
+          83.90625,
+          "#/doc/04-ai-protocols-calls?edge=E-REPLAY-01"
+        ],
+        "selection": [
+          "limit",
+          "nine",
+          "eight",
+          "receive",
+          "receive",
+          "test",
+          "nine"
+        ],
+        "focus": 313
+      },
+      {
+        "group": "queue",
+        "eid": "E-ADMIT-01",
+        "hit": [
+          "E-ADMIT-01",
+          83.90625,
+          "#/doc/05-tool-contracts-calls?edge=E-ADMIT-01"
+        ],
+        "selection": [
+          "queue",
+          "revoked",
+          "early",
+          "preflight",
+          "preflight",
+          "test",
+          "queue"
+        ],
+        "focus": 313
+      },
+      {
+        "group": "terminal",
+        "eid": "E-T06-C1-04",
+        "hit": [
+          "E-T06-C1-04",
+          83.78125,
+          "#/doc/06-tool-execution-calls?edge=E-T06-C1-04"
+        ],
+        "selection": [
+          "terminal",
+          "missing",
+          "stub",
+          "sandbox",
+          "sandbox",
+          "test",
+          "terminalCase"
+        ],
+        "focus": 313
+      },
+      {
+        "group": "children",
+        "eid": "E-T02-C2-03",
+        "hit": [
+          "E-T02-C2-03",
+          298.859375,
+          "#/doc/02-service-orchestration-calls?edge=E-T02-C2-03"
+        ],
+        "selection": [
+          "children",
+          "child",
+          "callback",
+          "run",
+          "run",
+          "test",
+          "children"
+        ],
+        "focus": 313
+      },
+      {
+        "group": "retry",
+        "eid": "E-FAST-04",
+        "hit": [
+          "E-FAST-04",
+          83.96875,
+          "#/doc/02-stage-failures-and-prompts?edge=E-FAST-04"
+        ],
+        "selection": [
+          "retry",
+          "unknown",
+          "zero",
+          "proof",
+          "proof",
+          "test",
+          "retryCase"
+        ],
+        "focus": 313
+      },
+      {
+        "group": "recovery",
+        "eid": "E-REC-03",
+        "hit": [
+          "E-REC-03",
+          84.0078125,
+          "#/doc/03-state-and-recovery?edge=E-REC-03"
+        ],
+        "selection": [
+          "recovery",
+          "done",
+          "empty",
+          "production",
+          "production",
+          "test",
+          "recoveryCase"
+        ],
+        "focus": 313
+      },
+      {
+        "group": "knowledge",
+        "eid": "E-KSTOP-03",
+        "hit": [
+          "E-KSTOP-03",
+          84.2421875,
+          "#/doc/08-failure-and-receipts?edge=E-KSTOP-03"
+        ],
+        "selection": [
+          "knowledge",
+          "created",
+          "duplicate",
+          "kind",
+          "kind",
+          "test",
+          "persistence"
+        ],
+        "focus": 313
+      },
+      {
+        "group": "quality",
+        "eid": "E-V4P-03",
+        "hit": [
+          "E-V4P-03",
+          84.1328125,
+          "#/doc/02-stage-failures-and-prompts?edge=E-V4P-03"
+        ],
+        "selection": [
+          "quality",
+          "producer",
+          "analyst",
+          "analyze",
+          "analyze",
+          "test",
+          "strictProd"
+        ],
+        "focus": 313
+      }
+    ],
+    "originReturns": 9,
+    "executionScope": "164 次真实步骤选择来自开发站点。132 次情境选择与三类证据复核来自正式静态预览。另验解压副本。"
+  },
+  "fixtures": [
+    {
+      "id": "success",
+      "proposed": 1,
+      "dispatches": 1,
+      "reads": 1,
+      "records": 1,
+      "envelopes": 1,
+      "turns": 2,
+      "paired": [
+        "T1"
+      ],
+      "service": "success"
+    },
+    {
+      "id": "denied",
+      "proposed": 1,
+      "dispatches": 0,
+      "reads": 0,
+      "records": 1,
+      "envelopes": 0,
+      "turns": 2,
+      "paired": [
+        "T1"
+      ],
+      "service": "success"
+    },
+    {
+      "id": "cancelled",
+      "proposed": 1,
+      "dispatches": 1,
+      "reads": 1,
+      "records": 1,
+      "envelopes": 1,
+      "turns": 1,
+      "paired": [],
+      "service": "aborted"
+    },
+    {
+      "id": "eight",
+      "proposed": 8,
+      "dispatches": 8,
+      "reads": 8,
+      "records": 8,
+      "envelopes": 8,
+      "turns": 2,
+      "paired": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T6",
+        "T7",
+        "T8"
+      ],
+      "service": "success"
+    },
+    {
+      "id": "nine",
+      "proposed": 9,
+      "dispatches": 8,
+      "reads": 8,
+      "records": 8,
+      "envelopes": 8,
+      "turns": 2,
+      "paired": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T6",
+        "T7",
+        "T8"
+      ],
+      "service": "success"
+    },
+    {
+      "id": "queue-allowed",
+      "allocations": 1,
+      "invocations": 1,
+      "status": "success"
+    },
+    {
+      "id": "queue-revoked",
+      "allocations": 1,
+      "invocations": 0,
+      "status": "blocked"
+    },
+    {
+      "id": "queue-cancelled",
+      "allocations": 1,
+      "invocations": 0,
+      "status": "aborted"
+    },
+    {
+      "id": "queue-early",
+      "allocations": 0,
+      "invocations": 0,
+      "status": "blocked"
+    },
+    {
+      "id": "children-all",
+      "started": [
+        "A",
+        "B"
+      ],
+      "consumed": [
+        "success",
+        "success"
+      ],
+      "exit": "return"
+    },
+    {
+      "id": "children-child",
+      "started": [
+        "A",
+        "B"
+      ],
+      "consumed": [
+        "error",
+        "success"
+      ],
+      "exit": "return"
+    },
+    {
+      "id": "children-callback",
+      "started": [
+        "A"
+      ],
+      "consumed": [
+        "success"
+      ],
+      "exit": "throw"
+    },
+    {
+      "id": "retry-zero",
+      "attempts": 2,
+      "outcome": "completed",
+      "partial": {
+        "startedToolCalls": 0,
+        "completedToolCalls": 0,
+        "requiresReadback": false
+      }
+    },
+    {
+      "id": "retry-unknown",
+      "attempts": 1,
+      "outcome": "failed",
+      "partial": {
+        "startedToolCalls": null,
+        "completedToolCalls": 0,
+        "requiresReadback": false
+      }
+    },
+    {
+      "id": "retry-completed",
+      "attempts": 1,
+      "outcome": "failed",
+      "partial": {
+        "startedToolCalls": 0,
+        "completedToolCalls": 1,
+        "requiresReadback": false
+      }
+    },
+    {
+      "id": "retry-readback",
+      "attempts": 1,
+      "outcome": "failed",
+      "partial": {
+        "startedToolCalls": 0,
+        "completedToolCalls": 0,
+        "requiresReadback": true
+      }
+    },
+    {
+      "id": "save-created-pending",
+      "kind": "created",
+      "status": "created",
+      "counted": true
+    },
+    {
+      "id": "save-duplicates-pending",
+      "kind": "duplicates",
+      "status": "duplicate_blocked",
+      "counted": false
+    },
+    {
+      "id": "save-merged-pending",
+      "kind": "merged",
+      "status": "merged_into_proposal",
+      "counted": false
+    },
+    {
+      "id": "save-unknown-pending",
+      "kind": null,
+      "status": "processed",
+      "counted": false
+    },
+    {
+      "id": "save-created-active",
+      "kind": "created",
+      "status": "created",
+      "counted": false
+    },
+    {
+      "id": "terminal-stub",
+      "ok": true,
+      "port": 1,
+      "status": null
+    },
+    {
+      "id": "terminal-subdir",
+      "ok": false,
+      "port": 0,
+      "status": null
+    },
+    {
+      "id": "terminal-missing",
+      "ok": false,
+      "port": 0,
+      "status": "blocked"
+    }
+  ],
+  "archive": {
+    "name": "AlembicAgent-Atlas.zip",
+    "byteCount": 4005465,
+    "assets": 108,
+    "sha256": "sha256:33f28693faffc1cea8fe5e68b8791ca77924790d14f643c9028481017ef16165"
+  },
+  "clipCount": 78,
+  "captures": {
+    "final-round-1440.jpg": "sha256:2646b47933800106c866f3fc57d1883b9a00ffb9fb3a51a1f8a7004c6389a473",
+    "final-round-1280.jpg": "sha256:1b43273a79ae81225bf35fc1c8f60d808bde3acb04682f4d9289b2c2a56d735f",
+    "final-round-865.jpg": "sha256:2aba7036dc19af35e0b731c51d6f4906be1905ea1d67f10408be00573fef6ccf",
+    "final-round-390.jpg": "sha256:15d0b941b5a36849e80c08345a0c2a77ae79ecaa53203414606815c3411c9ecb",
+    "mobile-return-original.jpg": "sha256:fb1fac59fda0f8b88420745cc3965f211902c2718fc00867b30b8035337577ab",
+    "mobile-return-back.jpg": "sha256:4829fd091bdc0945c4a30f55400474c16cf33ea7ee46b0059a7c377d3698a99f",
+    "offline-return-back.jpg": "sha256:486400f6432dd42e700d7e47ca4d890d6c0f9dcffef7293e781d3bd5cc3961aa",
+    "retry-search.jpg": "sha256:fd14b5037b64b65c48f50ef79d5ee462bcb42f3f45ab76b93647006a25333f69"
+  },
+  "versions": {
+    "src/flows.ts": "sha256:119318d673cf2bdc389214731fe9f2d2306ebb5fb677c09c001fac4d7b1ec789",
+    "src/flows.css": "sha256:dfb4152fe769d810dd8e6d8e28d6c470ca3150a649192f9673f40edcccb05a9a",
+    "src/flow-view.ts": "sha256:57cb8b84c4212c4f2819da8c1a6106d2d8a349bc4a4ac5e365b7f29cfdf2af88",
+    "scripts/flow-proof.mjs": "sha256:4aea6fa0e14620cd4674c6d686c869f0d5b22f3df66a5f65cc962b4018f1a2cf",
+    "test/flow-pilot.test.ts": "sha256:6302e87ffc33729ccd74e08f270356a527e88bb9d11eb66525fed93390ae4db6",
+    "test/reader.test.ts": "sha256:d8c609e1f29b8028b08a42ce381e71e34c1e44640dba3ae76aba23e705c5408b",
+    "src/main.ts": "sha256:53502284607a72a61575c93fe37a80fea7170169c180758bafa425eb3cfd2a25",
+    "src/reading-state.ts": "sha256:d742cd0c937fdfe21ab955b9f9e17942857305bec868904e14a9d1e8674fe863"
+  }
+}
