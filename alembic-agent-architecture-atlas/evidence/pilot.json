@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-12T15:29:33.803Z",
+  "checkedAt": "2026-12-12T16:46:50.846Z",
   "status": "pass",
   "command": "npm run test:pilot",
-  "baselineCommit": "f9f65a2a03e869b77ce17399e813f91a31d014de",
+  "baselineCommit": "b1232465b3cdef28b056615dcccea4e0dd90351a",
   "sourcePatterns": [
     "src/**/*.ts",
     "package.json",
     "tsconfig.json"
   ],
   "sourceFingerprint": "sha256:5b233027299835958e20b6b7ef9f2ab51bb547161ac89ff22a96e83bd57a1daf",
-  "testFingerprint": "sha256:4b2a9b4e7d77723b68ced68b295157e2541a645a798faa132e5e92d580192e9e",
+  "testFingerprint": "sha256:dd2210ba43f1da4f041bb7813d11fc4977724aa552795ee6c9dc2677a7af82c1",
   "harnessPatterns": [
     "test/pilot.test.ts",
     "vitest.config.ts",
@@ -26,7 +26,7 @@
     "scripts/render-state.mjs",
     "metadata.schema.json"
   ],
-  "harnessFingerprint": "sha256:a66ed167a323c63968632918d67dbfb48a45c1ea1a9bf448a49a3d04a0c151de",
+  "harnessFingerprint": "sha256:644d0da5ce9bf55241e8c9d1812bba69ea19b4f7decd596c6fd38fe76164f533",
   "inputStableDuringRun": true,
   "executionEnvironment": {
     "node": "v26.13.1",
@@ -80,7 +80,7 @@
       ],
       "toolReceipts": 1,
       "routerDispatches": 0,
-      "assertion": "不在阶段白名单的 terminal 在管线短路；工具拒绝与整次 Service 状态分别记录。"
+      "assertion": "terminal 在管线被拒绝，未分派。第二轮工具消息按 pilot-denied 配对，服务仍可成功。"
     },
     {
       "id": "cancel-before",

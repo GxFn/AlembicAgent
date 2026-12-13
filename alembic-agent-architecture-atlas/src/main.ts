@@ -31,6 +31,28 @@ import {
 import { sectionIdentities } from './sections';
 import { atlasMark, icon } from './visuals';
 import './styles.css';
+import './journey.css';
+import {
+  chain,
+  journeyId,
+  locationText,
+  mountConnections,
+  restoreJourney,
+  returnButton,
+  type Scenario,
+  scenes,
+  storyHref,
+} from './journey';
+import {
+  enableReadingHistory,
+  paramsOf,
+  readingDestination,
+  resumeReading,
+  returnRoute,
+  update,
+} from './reading-state';
+
+enableReadingHistory();
 const loader = new AtlasAssetLoader(rawBootstrap as Bootstrap);
 const navigation = new LatestSelection();
 let catalog: Catalog;
@@ -160,14 +182,16 @@ function navGroups() {
   ];
   const nav = (id: string, title: string) =>
     `<a class="navigation-item" href="${docRoute(id)}" ${active.id === id ? 'aria-current="page"' : ''}>${h(title)}</a>`;
-  const groups = [{ id: '00', slug: 'guide', title: '入门与索引' }, ...topics()];
+  const groups = [{ id: '00', slug: 'guide', title: '初读路线' }, ...topics()];
   return groups
     .map((t) => {
       const members = docs
         .filter((d) => d.metadata.topic === t.id)
         .sort((a, b) => order.indexOf(a.metadata.viewType) - order.indexOf(b.metadata.viewType));
       const guide = t.id === '00';
-      const inside = members.some((d) => d.id === active.id);
+      const inside =
+        members.some((d) => d.id === active.id) ||
+        (guide && learningRoute.some(([id]) => id === active.id));
       const links = guide
         ? [
             ...learningRoute
@@ -252,7 +276,7 @@ function shell() {
  ${iconButton('favorites', 'bookmark', '我的收藏')}${iconButton('theme', 'moon', '切换主题')}</div></div></header>
  <div class="workspace"><div id="nav-scrim" hidden></div><aside id="sidebar" class="sidebar" aria-label="图谱导航">
  <div class="sidebar-heading">图谱导航${iconButton('nav-close', 'close', '关闭导航')}</div>
- <nav>${navGroups()}<div class="side-more"><a href="#/files">${icon('files', 16)} 文件与依赖</a><a href="#/scenarios">${icon('route', 16)} 从故障出发</a><a href="#/health">${icon('activity', 16)} 来源与维护</a>${snapshotPicker}</div></nav>
+ <nav>${navGroups()}<div class="side-more">${!snapshot ? `<a href="#/doc/13-complete-sequence">${icon('route', 16)} 业务旅程</a><a href="#/scenarios">${icon('branch', 16)} 情境对照</a>` : ''}<a href="#/files">${icon('files', 16)} 文件索引</a>${snapshot ? '<a href="#/scenarios">从故障出发</a>' : ''}<a href="#/health">${icon('activity', 16)} 证据台账</a>${snapshotPicker}</div></nav>
  </aside><main id="main-content" class="main-content" tabindex="-1"></main><aside class="context-panel" id="evidence" aria-label="本页目录与证据"></aside></div>
  <dialog id="search-dialog" aria-label="查找图谱"><div class="search-wrap">${icon('search')}<input id="search-input" type="search" aria-label="检索图谱" placeholder="搜索专题、文件、符号或证据编号" autocomplete="off"><button id="search-close" aria-label="关闭搜索">Esc</button></div>
  <div class="finder-tabs"><button data-scope="docs">当前图谱</button><button data-scope="cases">情境对照</button><button data-scope="saved">我的收藏</button></div>
@@ -562,7 +586,13 @@ function locateRoute() {
     if (target.parentElement instanceof HTMLDetailsElement) {
       target.parentElement.open = true;
     }
+    if (route.edge && !target.querySelector('[data-return]')) {
+      target.querySelector('td')?.insertAdjacentHTML('beforeend', returnButton());
+    }
     target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    if (route.edge) {
+      target.querySelector<HTMLElement>('.edge-ref')?.focus({ preventScroll: true });
+    }
     if (route.edge && activeDocument) {
       target.classList.add('evidence-selected');
       sideEvidence(activeDocument, route.edge);
@@ -606,6 +636,14 @@ function pageEvidence(doc: AtlasDocument, edgeId?: string) {
 function scenariosPage(main: HTMLElement) {
   const relations = selectedRelations();
   main.innerHTML = `<div class="breadcrumb"><a href="#/home">架构图谱</a><span>/</span> 故障阅读路线</div><h1>从症状走到责任与证据。</h1><p class="page-intro">入口只索引正文；副作用、重试前提和恢复责任以所选版本的原文为准。</p>${relations ? `<label class="scenario-filter">筛选症状或诊断码<input id="scenario-query" type="search" placeholder="例如 timeout、HOST、readiness、T3"></label><div id="scenario-list" class="scenario-list"></div>` : '<div class="empty">这个历史版本没有故障索引；请使用该版本原有专题，不会显示当前场景。</div>'}`;
+  if (!snapshot) {
+    main.querySelector('h1')?.insertAdjacentHTML(
+      'afterend',
+      `<nav class="story-links"><b>对照一次文件问答</b>${Object.keys(scenes)
+        .map((v) => `<a href="${storyHref(v as Scenario)}">${scenes[v as Scenario].name} ↗</a>`)
+        .join('')}<a href="#/doc/08-failure-and-receipts?outcome=1">查知识去向 ↗</a></nav>`,
+    );
+  }
   sideEvidence();
   if (!relations) {
     return;
@@ -724,7 +762,7 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
   const comparisonsHere = casesForVersion().filter((c) => c.doc === doc.id);
   const prose = required(main.querySelector<HTMLElement>('.prose'));
   if (learningRoute.some(([id]) => doc.id === id)) {
-    prose.insertAdjacentHTML('beforeend', readingPath(documents(), doc.id));
+    prose.insertAdjacentHTML('afterbegin', readingPath(documents(), doc.id));
   }
   main.querySelectorAll<HTMLAnchorElement>('.prose a').forEach((link) => {
     const href = link.getAttribute('href') ?? '';
@@ -847,17 +885,40 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
           toast('图形尚未就绪');
           return;
         }
+        if (
+          graph.classList.contains('dep-explorer') &&
+          paramsOf().has('back') &&
+          returnRoute(location.hash)?.split('?')[0] === location.hash.split('?')[0] &&
+          paramsOf(returnRoute(location.hash)).get('rel') === id
+        ) {
+          location.hash = returnRoute(location.hash) ?? '';
+          return;
+        }
+        if (graph.classList.contains('diagram-host')) {
+          history.replaceState(
+            {},
+            '',
+            update(location.hash, { edge: undefined, section: undefined, trace: id }),
+          );
+        }
         graph.dispatchEvent(new CustomEvent('atlas-focus', { detail: id }));
         graph.scrollIntoView({ behavior: 'smooth', block: 'start' });
         sideEvidence(doc, id);
       });
       const kind = document.createElement('small');
       kind.className = 'relation-kind';
-      kind.textContent = relationLabel(edgeKinds.get(id));
+      kind.textContent = id.startsWith('E-READ-') ? '情境断言' : relationLabel(edgeKinds.get(id));
       row.cells[0].replaceChildren(button, kind);
     }
   });
   groupReferences(prose);
+  // 阅读辅助面板在 Markdown 的锚点装配完成后挂载，不改变原始图源和历史关系。
+  if (!snapshot) {
+    mountConnections(prose, doc, catalog, showSource);
+  }
+  if (returnRoute(location.hash)) {
+    prose.insertAdjacentHTML('afterbegin', returnButton());
+  }
   const placeholders = main.querySelectorAll<HTMLElement>('.diagram-placeholder');
   const rendered = [...placeholders].map((host, index) => {
     host.className = 'diagram-host';
@@ -881,6 +942,41 @@ function docPage(main: HTMLElement, doc: AtlasDocument) {
         button.disabled = false;
       });
       locateRoute();
+      const current = parseRoute(location.hash);
+      if (!current.edge && !current.section && !paramsOf().has('rel') && !paramsOf().has('view')) {
+        const restored = resumeReading();
+        const params = paramsOf();
+        const trace = params.get('trace');
+        const graph =
+          trace &&
+          Array.from(main.querySelectorAll<HTMLElement>('.diagram-host')).find((n) =>
+            n.dataset.edges?.split(' ').includes(trace),
+          );
+        if (graph) {
+          graph.dispatchEvent(new CustomEvent('atlas-focus', { detail: trace }));
+          if (
+            !restored ||
+            graph.getBoundingClientRect().top < 64 ||
+            graph.getBoundingClientRect().top > innerHeight - 120
+          ) {
+            graph.scrollIntoView({ block: 'start' });
+          }
+        } else if (params.has('condition')) {
+          const card = Array.from(main.querySelectorAll<HTMLElement>('[data-condition]')).find(
+            (el) => el.dataset.condition === params.get('condition'),
+          );
+          if (
+            card &&
+            (!restored ||
+              card.getBoundingClientRect().bottom < 80 ||
+              card.getBoundingClientRect().top > innerHeight - 120)
+          ) {
+            card.scrollIntoView({ block: 'center' });
+          }
+        } else {
+          restoreJourney();
+        }
+      }
     }
   });
 }
@@ -1000,7 +1096,11 @@ function selectGraph(label: string) {
       row.classList.add('evidence-selected');
       if (activeDocument) {
         sideEvidence(activeDocument, id);
-        history.replaceState({}, '', docRoute(activeDocument.id, undefined, id));
+        history.replaceState(
+          {},
+          '',
+          update(location.hash, { edge: id, section: undefined, trace: undefined }),
+        );
       }
       reveal(row);
       row.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1079,12 +1179,43 @@ function showSource(ref: string) {
   const dialog = required(document.querySelector<HTMLDialogElement>('#source-dialog'));
   required(document.querySelector('#source-details')).innerHTML =
     `<div class="source-heading"><span class="eyebrow">REPOSITORY RELATIVE REFERENCE</span><h2>${h(file.split('/').at(-1))}</h2><code class="full-path">${h(file)}</code>${name ? `<p class="symbol-name">${h(name)}</p>` : ''}<button class="button primary" id="copy-source">复制路径与锚点</button> <a class="button" id="open-deps" href="#/files/${encodeURIComponent(file)}">查看直接依赖</a></div><div class="source-metrics">${badge(entry?.kind ?? 'Atlas fixture')}${badge(reading ? `${reading.reading} · ${readingFreshness(entry, reading)}` : '未记录语义阅读')}${entry ? `<span>${entry.lines} 行 · ${importing.length} 条被依赖边</span>` : ''}</div><p>${h(reading?.role ?? '此引用在正文证据表中解释，定位不能代替行为覆盖。')}</p><p class="muted">${h(reading?.basis ?? '样板的执行状态由独立回执绑定。')}</p>${entry ? `<code class="digest">${h(entry.sha256)}</code>` : ''}${reading?.flow ? `<h3>行为链</h3><p>${h(reading.flow)}</p>` : ''}${reading?.risks?.length ? `<h3>失败与边界</h3><ul>${reading.risks.map((r) => `<li>${h(r)}</li>`).join('')}</ul>` : ''}${review ? `<p>${anchor(review, '阅读本次复核依据 →')}</p>` : ''}${reading?.tests?.length ? `<details><summary>已定位测试 ${reading.tests.length}（不等于执行通过）</summary>${reading.tests.map((r) => `<p><button class="source-ref" data-reading-test="${h(r)}">${h(r)}</button></p>`).join('')}</details>` : ''}${scenarios.length ? `<h3>相关故障入口</h3>${scenarios.map((s) => `<p><a href="${docRoute(s.docId, s.anchor)}">${h(s.title)}</a></p>`).join('')}` : ''}<h3>引用它的图谱页面 · 正文提及优先</h3><ul>${related.map((d) => `<li>${anchor(d)}</li>`).join('') || '<li>此库存文件尚未被专题引用。</li>'}</ul><p class="muted">这里提供可复制定位；没有配置代码托管地址或编辑器协议。</p>`;
+  const pos = snapshot ? '' : locationText(catalog, ref);
+  const note = document.createElement('p');
+  note.className = 'source-locus';
+  note.textContent = pos
+    ? `${symbol.startsWith('case:') ? '用例范围' : '声明范围'} · ${pos}`
+    : symbol.startsWith('L')
+      ? `导入位置 · ${symbol}`
+      : '此定位未记录单独的行段';
+  const box = required(dialog.querySelector('.source-heading'));
+  box.querySelector('#copy-source')?.before(note);
+  if (symbol.startsWith('case:')) {
+    const proof = selectedRelations()
+      ?.claims.flatMap((c) => c.assertions)
+      .find((a) => a.ref === ref);
+    const pilot = selectedPilot()?.scenarios.find((x) => x.fullName?.endsWith(` ${name}`));
+    const linked = proof?.executions.filter(
+      (r) => r.inputFreshness === 'matched' && r.runStatus === 'pass' && r.status === 'passed',
+    ).length;
+    const badge = document.createElement('p');
+    badge.className = 'source-scope';
+    badge.textContent = pilot
+      ? `${!snapshot && catalog.pilotFreshness === 'matched' && pilot.status === 'pass' ? '受控用例已通过' : '所选版本的受控记录'} · ${pilot.assertion}`
+      : linked
+        ? `已绑定 ${linked} 条通过记录。用例定位不能替代对具体分支的判断。`
+        : '仅定位到此用例，未绑定本版通过记录。';
+    note.after(badge);
+  }
+  const deps = box.querySelector<HTMLElement>('#open-deps');
+  if (!entry && deps) {
+    deps.hidden = true;
+  }
   document.querySelectorAll<HTMLElement>('[data-reading-test]').forEach((n) => {
     n.addEventListener('click', () => showSource(n.dataset.readingTest ?? ''));
   });
   required(document.querySelector('#copy-source')).addEventListener('click', () => {
     void navigator.clipboard
-      .writeText(ref)
+      .writeText(pos ? `${ref} · ${pos}` : ref)
       .then(() => toast('已复制来源定位'))
       .catch(() => {
         const el = required(document.querySelector('#source-details .full-path'));
@@ -1110,7 +1241,11 @@ function explorerOptions(root: string, doc?: AtlasDocument) {
     root,
     doc,
     source: showSource,
-    evidence: selectGraph,
+    evidence: (id: string) => {
+      if (doc) {
+        location.hash = readingDestination(docRoute(doc.id, undefined, id));
+      }
+    },
   };
 }
 function filePage(main: HTMLElement, requested: string) {
@@ -1139,6 +1274,10 @@ function filePage(main: HTMLElement, requested: string) {
   btn.onclick = () => {
     btn.setAttribute('aria-pressed', String(document.body.classList.toggle('focus-mode')));
   };
+  if (!snapshot) {
+    main.querySelector('.page-intro')?.insertAdjacentHTML('afterend', chain('files', documents()));
+  }
+  main.querySelector('.dep-directory')?.insertAdjacentHTML('afterbegin', returnButton());
   void scope.dependency(
     required(main.querySelector<HTMLElement>('#dependency-graph')),
     explorerOptions(file.path),
@@ -1290,7 +1429,9 @@ function render() {
   if (route.kind === 'home') {
     home(main);
   } else if (route.kind === 'doc') {
-    const doc = documents().find((d) => d.id === route.id);
+    const doc = documents().find(
+      (d) => d.id === (route.id === 'story' && !snapshot ? journeyId : route.id),
+    );
     if (doc) {
       docPage(main, doc);
     } else {
@@ -1318,8 +1459,11 @@ function render() {
     }
   });
   if (!route.section && !route.edge) {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  } else {
+    if (!resumeReading()) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  } else if (route.kind !== 'doc') {
+    // 文档里的图完成布局后再定位一次，避免异步插图把刚要点击的测试行挤出屏幕。
     locateRoute();
   }
 }

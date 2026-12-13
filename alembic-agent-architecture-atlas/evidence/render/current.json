@@ -1,7 +1,7 @@
 {
   "renderer": "mermaid",
   "rendererVersion": "12.2.0",
-  "checkedAt": "2026-12-12T15:28:01.367Z",
+  "checkedAt": "2026-12-12T16:35:36.647Z",
   "results": [
     {
       "id": "00-core-objects#1",
@@ -709,6 +709,13 @@
       "status": "pass",
       "width": 382.421875,
       "height": 590.796875
+    },
+    {
+      "id": "13-receipt-and-recovery#3",
+      "digest": "sha256:981fa0ba04769dd3b6543c1bcbe89e4e64530bf072c6ad33cb84657f7d8790a8",
+      "status": "pass",
+      "width": 524.0234375,
+      "height": 575.9921875
     }
   ]
 }

@@ -1,0 +1,1781 @@
+{
+  "schemaVersion": 1,
+  "reviewDate": "2026-12-12",
+  "atlasBase": "b1232465b3cdef28b056615dcccea4e0dd90351a",
+  "productCommit": "48cf4408e67246ca6d2eb519d9ba00538879f330",
+  "inputFingerprint": "sha256:b01b290942319f78ede77e8a3edaa9306570fb1677ae6555e3f677db0632453f",
+  "sourceDigests": {
+    "src/journey.ts": "sha256:28c63887e7b169e95d41017d5e417be33e7ae61db662ec30f3b83ed0e37dacf0",
+    "src/journey.css": "sha256:1e79cd8863f1b6528e77a27af888f648ecd1e474923aff63ac6c82b983a622fc",
+    "src/reading-state.ts": "sha256:c124639fe5f50d1cc20e75052979327464031bcc88c7b744218ddc1d2fb5baaf",
+    "src/main.ts": "sha256:1077e7175dbf147af82a90550d7bc8dd8ce90099f5268b1728ceaab4008f0e34",
+    "src/home.ts": "sha256:611d15a6694bf8b1bcd0aece30e88d6a1d28b301abf33c917b406c123487a074",
+    "src/guide.ts": "sha256:30ce17bfbe05f3f716c93580e9a5f0e9f76497ca320a79f5c750a0267fe69651",
+    "src/dependencies.ts": "sha256:a836282fd6287e104e9a6ab3b9fe7c5b8314470e85382f693f28adb6bddb0324",
+    "src/dependency-explorer.ts": "sha256:d443569bed4f9bacd3348fb38f2978ac64accd0d01366bb8c7ae9eaa4f0c5ff9",
+    "src/dependencies.css": "sha256:a05c5e47ef543ca6f0f86d841ca89157c265e83551169bf1ffc218ef6dbc0d7a",
+    "src/diagrams.ts": "sha256:81d38abebc42cec795de8b1e27878521cf2b4e5b83ed5f243b4f28dffd1e8bff",
+    "scripts/collect.mjs": "sha256:1c16e11a566e2518dba40f5694fb4019a9717fb6a86a38f79e7a1626777f93de",
+    "scripts/source-locations.mjs": "sha256:e211213b679183dda8b9ee29c7783ad5cf7bf061caab71220d2689c7e05821ae",
+    "test/pilot.test.ts": "sha256:dd2210ba43f1da4f041bb7813d11fc4977724aa552795ee6c9dc2677a7af82c1",
+    "maps/13-end-to-end/complete-sequence.md": "sha256:bba4960fa0cf34db8400b02930f1958bd35dcdc924a21bd67902141b4057bdd1",
+    "maps/13-end-to-end/receipt-and-recovery.md": "sha256:ff6da8417cc32a51a4b4b6daa806e258c91e52bd2522e582de5dbac4f2a5ada1"
+  },
+  "diagrams": 102,
+  "pilot": {
+    "checkedAt": "2026-12-12T16:46:50.846Z",
+    "sourceFingerprint": "sha256:5b233027299835958e20b6b7ef9f2ab51bb547161ac89ff22a96e83bd57a1daf",
+    "testFingerprint": "sha256:dd2210ba43f1da4f041bb7813d11fc4977724aa552795ee6c9dc2677a7af82c1"
+  },
+  "evidence": 598,
+  "priorRowsPreserved": 592,
+  "priorSourcesPreserved": 101,
+  "topicFileEdges": 110,
+  "browser": "Codex in-app browser",
+  "description": "四种 CSS 视口与两个主题下，实际访问十个页面并记录业务主线的第二个状态。画面还经过人工阅读。文件图样本无节点截断、斜线或标签越界。图的交叉数基于实际正交线段，不含共享端点。",
+  "samples": [
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "home",
+      "route": "#/home",
+      "capture": "sha256:345f1eb0ab71629486c8f91e868b281839bb94ab0520d972cd8d4d17c0ef3aa5",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "story",
+      "route": "#/doc/13-complete-sequence",
+      "capture": "sha256:2ba8282798ee6d95bd4b135649b00e4c54f6858fc7fd5f7df5b81183cb51789c",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "selected",
+      "route": "#/doc/13-complete-sequence?scene=success&step=second",
+      "capture": "sha256:d91e898b75b5ae4a1532184f5ba78610e06625bf394bcc1e6fb8fab1763298b8",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "tools",
+      "route": "#/doc/06-tool-execution-imports",
+      "capture": "sha256:973b03864ccf58b45aa2decc7d18ccad70a3f3e06d5f4a90a5a8379dc3ed0c85",
+      "layout": "all",
+      "files": 8,
+      "relations": 8,
+      "px": 14.85,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "ports",
+      "route": "#/doc/13-end-to-end-imports",
+      "capture": "sha256:465831c4d60c2102beb4281c010988ab27884e779bb815f1cd72725801038074",
+      "layout": "all",
+      "files": 11,
+      "relations": 10,
+      "px": 13.65,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "service",
+      "route": "#/files",
+      "capture": "sha256:407c7d92d478c77ef5ee1264b80d06bdab6752feaf12ff009a70373dd900a715",
+      "layout": "overview",
+      "files": 8,
+      "relations": 7,
+      "px": 15.6,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "gate",
+      "route": "#/doc/05-tool-contracts-imports",
+      "capture": "sha256:3ec5e032820f415cbff93a5100dcb3791a0163939b0d1b0c311e473aea9047c9",
+      "layout": "all",
+      "files": 8,
+      "relations": 9,
+      "px": 13.65,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "knowledge",
+      "route": "#/doc/08-failure-and-receipts?outcome=1",
+      "capture": "sha256:3877f55675d2ecdc0d752f75dd1558c143d60f842cf44f96d1554eee3ba2cec5",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "runtime",
+      "route": "#/doc/03-runtime-lifecycle-overview",
+      "capture": "sha256:e24a9ffbc91b12dd9c51429831c3ad24e36c55306efb1df63b8db3d062279f68",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "contracts",
+      "route": "#/doc/04-ai-protocols-calls",
+      "capture": "sha256:34f706a9fca6fc72d31dbf96d90a24962d393d0c114ffece84e38a647d3cd8bb",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "view": "assembly",
+      "route": "#/doc/02-service-orchestration-overview",
+      "capture": "sha256:a0189dd2a051cbfb72c7b281e147a2ec6cf617619a3115c780f6bd55160920a0",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "home",
+      "route": "#/home",
+      "capture": "sha256:f111a16f41e18612c0a20a52dad4027c458fd9506820cf484ade005e99dbbfc6",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "story",
+      "route": "#/doc/13-complete-sequence",
+      "capture": "sha256:324ff30932ad842060194051bfb2b1f6e04d5ce1417341cd4c373bd2f11a1ca1",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "selected",
+      "route": "#/doc/13-complete-sequence?scene=success&step=second",
+      "capture": "sha256:0e18322e333d29bfae718d4a1365de5a5d558e926bb9f60da051caf88b85e69c",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "tools",
+      "route": "#/doc/06-tool-execution-imports",
+      "capture": "sha256:9c76752345ada81b2570a630c4066bbb81727c1e7e9368f2cabbd999cd2016c4",
+      "layout": "all",
+      "files": 8,
+      "relations": 8,
+      "px": 14.85,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "ports",
+      "route": "#/doc/13-end-to-end-imports",
+      "capture": "sha256:67bbf41377ce6dcc134e67499d3a604badf64b19589d9236082e82be7fe85b29",
+      "layout": "all",
+      "files": 11,
+      "relations": 10,
+      "px": 13.65,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "service",
+      "route": "#/files",
+      "capture": "sha256:730a3bb1f60c0574309d3fc06ab89402343234206cc0572afafdb946b803dcea",
+      "layout": "overview",
+      "files": 8,
+      "relations": 7,
+      "px": 15.6,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "gate",
+      "route": "#/doc/05-tool-contracts-imports",
+      "capture": "sha256:ecd337d8ffad5cc3935edc2520715c561de532c5dd8f4497e531847f93aaa518",
+      "layout": "all",
+      "files": 8,
+      "relations": 9,
+      "px": 13.65,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "knowledge",
+      "route": "#/doc/08-failure-and-receipts?outcome=1",
+      "capture": "sha256:80ffcc1d7982f66a6552a976a91329a21014df4cb7ea1b7e59163357aea15dd4",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "runtime",
+      "route": "#/doc/03-runtime-lifecycle-overview",
+      "capture": "sha256:855ab0a3bfd100419e4cfbcefa2da1ed2ea9b4ba76d201f2cb35ed65e3c5ff3e",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "contracts",
+      "route": "#/doc/04-ai-protocols-calls",
+      "capture": "sha256:48662f9cb3b6bf4138b6ac18c67186c056e0483aa6cb6f92ab7e486070218e9e",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "view": "assembly",
+      "route": "#/doc/02-service-orchestration-overview",
+      "capture": "sha256:5e919bed134a4937cea9fde1de37e53ea3982cb173f05ba4c7838472ed3ad4e8",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "home",
+      "route": "#/home",
+      "capture": "sha256:adcb30fe70348719377b7f28713f6f446a534f7812f2b537b0bbee02f7c1ad49",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "story",
+      "route": "#/doc/13-complete-sequence",
+      "capture": "sha256:1202136eb8de7e66266c11f2b1fa336b72fb95ff1d2c4ed321d904589e2a81f9",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "selected",
+      "route": "#/doc/13-complete-sequence?scene=success&step=second",
+      "capture": "sha256:36929b786c596892f64fe60aa4c454d2156417f6cbed2fb519de47743d7d4c31",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "tools",
+      "route": "#/doc/06-tool-execution-imports",
+      "capture": "sha256:8e428565ab36eab0daf55a264db0ddfa2a156af1245db8977c14ae0b49a77f75",
+      "layout": "all",
+      "files": 8,
+      "relations": 8,
+      "px": 13.2,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "ports",
+      "route": "#/doc/13-end-to-end-imports",
+      "capture": "sha256:9426d0b5fd781a6e2d05d2f830ed662b0a7777e6a5ca6f46f6d33826292d801b",
+      "layout": "all",
+      "files": 11,
+      "relations": 10,
+      "px": 13.2,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "service",
+      "route": "#/files",
+      "capture": "sha256:38b576fd6207e16105ed856ce5bdefeddacd09016aacbf6aaf18e22ad26d8868",
+      "layout": "overview",
+      "files": 8,
+      "relations": 7,
+      "px": 13.95,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "gate",
+      "route": "#/doc/05-tool-contracts-imports",
+      "capture": "sha256:4a233af79b57bb7e724f704e301d83ac4762223174be3606e04eccd3cf88561c",
+      "layout": "all",
+      "files": 8,
+      "relations": 9,
+      "px": 14.1,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "knowledge",
+      "route": "#/doc/08-failure-and-receipts?outcome=1",
+      "capture": "sha256:afbca1f8f67ead347e0a93288eaf50bcb8dc9f6c245a4495170f0217d5ead4f6",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "runtime",
+      "route": "#/doc/03-runtime-lifecycle-overview",
+      "capture": "sha256:8b38fa79c1211a11500adcb0315002eb827cd73622561e8d73a2aaf70bfb8545",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "contracts",
+      "route": "#/doc/04-ai-protocols-calls",
+      "capture": "sha256:a82a8d3164e63d2f42394649495e173588f0be06d43c3e3a7c64e6975a9f3ca0",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "view": "assembly",
+      "route": "#/doc/02-service-orchestration-overview",
+      "capture": "sha256:fc62d94ff935418d5d8e164fa0ed5a42d93fb9c522a2edc300467745005db2eb",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "home",
+      "route": "#/home",
+      "capture": "sha256:75b69dc94aa49958ff4392d47b04ed31f605e3c14c3b4eb973053e79424659b5",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "story",
+      "route": "#/doc/13-complete-sequence",
+      "capture": "sha256:189c3089c018bb4e6a0a85a7ce0aed3fcfa82b9e84cce80b799c353bf5d93056",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "selected",
+      "route": "#/doc/13-complete-sequence?scene=success&step=second",
+      "capture": "sha256:f67e072334dfc6cda67edeb05a1d2414b2dff418d567e411a2e91785cf2f47c9",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "tools",
+      "route": "#/doc/06-tool-execution-imports",
+      "capture": "sha256:03c525994ccd6ae559ba2a2d96b791f3e7e2ae998d2e4db6f5cbea2540811f48",
+      "layout": "all",
+      "files": 8,
+      "relations": 8,
+      "px": 13.2,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "ports",
+      "route": "#/doc/13-end-to-end-imports",
+      "capture": "sha256:5e72a1d6abfa2fe173ff16787bf3cb1457430e285c76f2a3886fd1773ef9d61f",
+      "layout": "all",
+      "files": 11,
+      "relations": 10,
+      "px": 13.2,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "service",
+      "route": "#/files",
+      "capture": "sha256:130ef730395bea546f99543a20859bd8fc8826c8ddbab9da128e787f7ddfb525",
+      "layout": "overview",
+      "files": 8,
+      "relations": 7,
+      "px": 13.95,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "gate",
+      "route": "#/doc/05-tool-contracts-imports",
+      "capture": "sha256:f0fe297b2f81ff0cc93691b8bafbc6f9cbd0b3e28d5900c04a20c8a030116d49",
+      "layout": "all",
+      "files": 8,
+      "relations": 9,
+      "px": 14.1,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "knowledge",
+      "route": "#/doc/08-failure-and-receipts?outcome=1",
+      "capture": "sha256:beb4b24603ba08840b80517e43601b403987d467be475eaa70f70ebfb1427d25",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "runtime",
+      "route": "#/doc/03-runtime-lifecycle-overview",
+      "capture": "sha256:3a0a3f87189fe27201946035621727e3ba605560a484c89cfd56904b37b681db",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "contracts",
+      "route": "#/doc/04-ai-protocols-calls",
+      "capture": "sha256:47b6f2ed0f38017a8a30bdea68d6fc83027819c394918d3e2b936e9510ba0e4c",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "view": "assembly",
+      "route": "#/doc/02-service-orchestration-overview",
+      "capture": "sha256:9561616e4162bdcf629c768105e75b97fef115fbabe0a551af45d9790d1bd9cb",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "home",
+      "route": "#/home",
+      "capture": "sha256:93fcd7fdf1c2acc6c86c87344487d8c790266e34dfd74a2fd31663722d678997",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "story",
+      "route": "#/doc/13-complete-sequence",
+      "capture": "sha256:89b8b30f468932c3e967ee9bec04df5a8012c7b5c820cdaf3fc79f97cc8ee6bb",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "selected",
+      "route": "#/doc/13-complete-sequence?scene=success&step=second",
+      "capture": "sha256:07771f1e71e7c3178e60823fe03b618b61e81f2baeb6aac965f879e598218e63",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "tools",
+      "route": "#/doc/06-tool-execution-imports",
+      "capture": "sha256:c45e812755af2346a2f2e106f7f8de48dd3c9b55dd4b7ec8dce58adccd2aa821",
+      "layout": "all",
+      "files": 8,
+      "relations": 8,
+      "px": 16.2,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "ports",
+      "route": "#/doc/13-end-to-end-imports",
+      "capture": "sha256:5ea786607453d6af60e57346cc23cc46df4fce98486c460170cbf5a203d46b58",
+      "layout": "all",
+      "files": 11,
+      "relations": 10,
+      "px": 13.2,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "service",
+      "route": "#/files",
+      "capture": "sha256:815548907aa75e4c3b2f759ace4c6cebc34c6aecd6ce192a6645ac1e4dee7ad2",
+      "layout": "overview",
+      "files": 8,
+      "relations": 7,
+      "px": 15.9,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "gate",
+      "route": "#/doc/05-tool-contracts-imports",
+      "capture": "sha256:d9fe1cfa8744fbbccfbe60ee04f45292298b6efd51d441fbc8b1682643ddccf4",
+      "layout": "all",
+      "files": 8,
+      "relations": 9,
+      "px": 13.35,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "knowledge",
+      "route": "#/doc/08-failure-and-receipts?outcome=1",
+      "capture": "sha256:438241166f8c1231810361befbc4b246fbff62197d3bebbaf85b0fcc92f4c055",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "runtime",
+      "route": "#/doc/03-runtime-lifecycle-overview",
+      "capture": "sha256:48ab35c5f2a577d33fa4c9075468e26e95b344d3773a57f768265517112985a4",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "contracts",
+      "route": "#/doc/04-ai-protocols-calls",
+      "capture": "sha256:de1e8900ac3e81057156a954ce2e86640fd344b47d0aa5cc2c130a4cb5899462",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "view": "assembly",
+      "route": "#/doc/02-service-orchestration-overview",
+      "capture": "sha256:aec82a1fae46a2bbad70b6a14f8a3d3083139d802d14346740a3322030e36774",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "home",
+      "route": "#/home",
+      "capture": "sha256:306a4ee04427feaa91c2589caeeac7f5bdd36be35f4df5abc220460b95de56b3",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "story",
+      "route": "#/doc/13-complete-sequence",
+      "capture": "sha256:0721dbf2e5fb7ee8800f82fc620e6b47b5affea8187d196289824d7506ba06e9",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "selected",
+      "route": "#/doc/13-complete-sequence?scene=success&step=second",
+      "capture": "sha256:49c780cb1ce410167d928045807e89ee021d8b86aef9f0bfeb227e6836a9d020",
+      "layout": "sequence"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "tools",
+      "route": "#/doc/06-tool-execution-imports",
+      "capture": "sha256:6289605b96550d997938ac40e191ee25f4a6ff5ad20e32b0280788c26bc0f4df",
+      "layout": "all",
+      "files": 8,
+      "relations": 8,
+      "px": 16.2,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "ports",
+      "route": "#/doc/13-end-to-end-imports",
+      "capture": "sha256:663b1587154c3c9c40245a4b33ab1361845243deb9222575dd6fbcd25de8ea17",
+      "layout": "all",
+      "files": 11,
+      "relations": 10,
+      "px": 13.2,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "service",
+      "route": "#/files",
+      "capture": "sha256:ba935e8e85f1208cbcdc127c4adb022e098b1c530c7cb1d7f249778bdcac7005",
+      "layout": "overview",
+      "files": 8,
+      "relations": 7,
+      "px": 15.9,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "gate",
+      "route": "#/doc/05-tool-contracts-imports",
+      "capture": "sha256:889d53bc69304030fb328bf618da029f6f15c173feb4f3c06c4a8e5054a03e9d",
+      "layout": "all",
+      "files": 8,
+      "relations": 9,
+      "px": 13.35,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "knowledge",
+      "route": "#/doc/08-failure-and-receipts?outcome=1",
+      "capture": "sha256:3a53eb74f75de6750bd1d946bb075dac517954fa225830b4c15054e99ee31cae",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "runtime",
+      "route": "#/doc/03-runtime-lifecycle-overview",
+      "capture": "sha256:e648335a1cba9e55d1e1a819048f19115fdd21b1d06c0b4a2230d0ef309964fd",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "contracts",
+      "route": "#/doc/04-ai-protocols-calls",
+      "capture": "sha256:145011d522fbf227357b65b1ca7c8f8a1cfb677cf7ea08f4c3103bc476926848",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "view": "assembly",
+      "route": "#/doc/02-service-orchestration-overview",
+      "capture": "sha256:4df506cfee36522abe09ac568f5ead52efea325f78a3a6d0030e8a7aa6440559",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "home",
+      "route": "#/home",
+      "capture": "sha256:9f185b5aeee0de92a0ad1d34f189a8ea9ab68db39a0c700c33b4466a6b4b1cee",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "story",
+      "route": "#/doc/13-complete-sequence",
+      "capture": "sha256:21445655bd5d6f95a150ae63d962399cb12e00ec644a21bf53611af3278df884",
+      "layout": "list"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "selected",
+      "route": "#/doc/13-complete-sequence?scene=success&step=second",
+      "capture": "sha256:9604a9690c0d179f6cf8ad5cd9a1ddaa9e112aa94712f6b73e5dc1bd1005f7d5",
+      "layout": "list"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "tools",
+      "route": "#/doc/06-tool-execution-imports",
+      "capture": "sha256:9c6cae6df60ffb4543e01c4c35a3350a75dc82bf77587321c4347abbb132f0b0",
+      "layout": "all",
+      "files": 8,
+      "relations": 8,
+      "px": 13.39,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "ports",
+      "route": "#/doc/13-end-to-end-imports",
+      "capture": "sha256:397652dd340a5360ef65fdcf185a4066911c980b3351fc31486d4cb5edda940c",
+      "layout": "overview",
+      "files": 4,
+      "relations": 3,
+      "px": 13.26,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "service",
+      "route": "#/files",
+      "capture": "sha256:b7d93de76972d3f6e45f060a7350bfc5dac4dfc240b3b9eefc593e776213f292",
+      "layout": "overview",
+      "files": 5,
+      "relations": 4,
+      "px": 13.26,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "gate",
+      "route": "#/doc/05-tool-contracts-imports",
+      "capture": "sha256:098b03efe27f38d58cd3814900a6c8a58133e573f0d92c2d41d581c23d438b14",
+      "layout": "overview",
+      "files": 4,
+      "relations": 3,
+      "px": 13.26,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "knowledge",
+      "route": "#/doc/08-failure-and-receipts?outcome=1",
+      "capture": "sha256:ccb5257323697e29bfd5feea8558bd93f4b7262779ba4e2525b83e26dc02ec5b",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "runtime",
+      "route": "#/doc/03-runtime-lifecycle-overview",
+      "capture": "sha256:a2d39b865bed7953b87bdf2d09f1a5544c73e3d5359c8e54c72b78f711cf0f0b",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "contracts",
+      "route": "#/doc/04-ai-protocols-calls",
+      "capture": "sha256:3c37f2082539f84ad32c216e75b1f88631083a4e1883e0415d7c85573847ff7c",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "view": "assembly",
+      "route": "#/doc/02-service-orchestration-overview",
+      "capture": "sha256:3d11207aa82d897228e2da2c44d70fe9247ebdf6f77205770c177c7451120fa5",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "home",
+      "route": "#/home",
+      "capture": "sha256:f40dadb7a4b3102283ea3bb5ed9747d4d2971f39a37c2442c6402e18265d0e42",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "story",
+      "route": "#/doc/13-complete-sequence",
+      "capture": "sha256:cb47787d8412ee2127bde896510d5a99e94ad6b408170528fc020232325a1d0c",
+      "layout": "list"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "selected",
+      "route": "#/doc/13-complete-sequence?scene=success&step=second",
+      "capture": "sha256:9c0d532d14daf030cb1f06793d644406697d4b5511b4d476f585b9a954411750",
+      "layout": "list"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "tools",
+      "route": "#/doc/06-tool-execution-imports",
+      "capture": "sha256:2898da82c01ff507d555b96b5cff6f029275e742d30a00632f3a8e139f1047fd",
+      "layout": "all",
+      "files": 8,
+      "relations": 8,
+      "px": 13.39,
+      "crossings": 1
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "ports",
+      "route": "#/doc/13-end-to-end-imports",
+      "capture": "sha256:dab07d88822e3e636b2dff2902b5ab871cef6075d62de335e40f6bca71961184",
+      "layout": "overview",
+      "files": 4,
+      "relations": 3,
+      "px": 13.26,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "service",
+      "route": "#/files",
+      "capture": "sha256:b646f482392be35e4e73e9de498ceb470c2ddfc6a802d9445e78ef603c78b6d9",
+      "layout": "overview",
+      "files": 5,
+      "relations": 4,
+      "px": 13.26,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "gate",
+      "route": "#/doc/05-tool-contracts-imports",
+      "capture": "sha256:12bc134a5f7c7b99eeded47bbaa02b8d85b6d17f93a60bb1f1092fadda8a499f",
+      "layout": "overview",
+      "files": 4,
+      "relations": 3,
+      "px": 13.26,
+      "crossings": 0
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "knowledge",
+      "route": "#/doc/08-failure-and-receipts?outcome=1",
+      "capture": "sha256:c3db4848263990ee75de9974a495bce71335af40258007b68a246e08dbf3d565",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "runtime",
+      "route": "#/doc/03-runtime-lifecycle-overview",
+      "capture": "sha256:a57d0c07ed605ba7a31f0d1c9d931a4d0ffd0e7affef494f05971db09ec9ed34",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "contracts",
+      "route": "#/doc/04-ai-protocols-calls",
+      "capture": "sha256:c40eb6bc6e4c6e51b95e2deb2c2ce154cb93a734ae92b5be5d8f8bb7a4c0a1a5",
+      "layout": "article"
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "view": "assembly",
+      "route": "#/doc/02-service-orchestration-overview",
+      "capture": "sha256:24ec608a094d18b9da9b8925d9c86d7f924268ba4db78a24d0c8c9b1c0d0551f",
+      "layout": "article"
+    }
+  ],
+  "beforeScreenshots": {
+    "home-old-1280.jpg": "sha256:7c4cc31d1d13be315acbff496342d92ffa2a8a4fbf31078d91469a70295e44a1",
+    "home-old-1440.jpg": "sha256:c13e39ad31273ceb4965fcf6b532d161bb56b81e440454598ab547ad48d3e34e",
+    "home-old-390.jpg": "sha256:bb14debf8c11571fbf834c3bd938de1b1fcb08ee09f099e6d9895c383b1420d9",
+    "home-old-865.jpg": "sha256:2a5bc6f2d64b256f8a133ba06525b7dde48a444983bf2027f39bb422d1e8713f",
+    "ports-old-1280.jpg": "sha256:02ddf75b1186a59b90114c4bde85dbe111d460eaa8a8fbb44e19905bc78c9c55",
+    "ports-old-1440.jpg": "sha256:7127f1e6ed8c37bd77061524a62b7edc23a6a24aec37cef8f3821172ff203930",
+    "ports-old-390.jpg": "sha256:bdd34246f30f264e7768a455de2954bdd5581ff57a39226c1ede58c748371896",
+    "ports-old-865.jpg": "sha256:8c83370b83a2f63bef1d52cecfe0301ab0eddc2a91d4d07f4edf2e4b7efe6453",
+    "service-old-1280.jpg": "sha256:2b8c013ed5ccb14c9b982d7a56dbba989265f213f235cd20db2ae9b506ee6edb",
+    "service-old-1440.jpg": "sha256:0aef454406965ae819defce8d2c965bdddf6404c323827f189ced5db536f149b",
+    "service-old-390.jpg": "sha256:8bf12349a5ab45afc7222296a215220d2234b40fa41e7a22a0b72d32819fc067",
+    "service-old-865.jpg": "sha256:5cb7e743a0ac25e8ac16b3652cebeb66242d466a2fe458f875e719d0fc9e9fac",
+    "story-old-1280.jpg": "sha256:ba11899b63ee4b9e0bec3cdae408c8055dd7fa64d6220c7056d29c9891941180",
+    "story-old-1440.jpg": "sha256:a57d15decc96db5e9baacae789f9d3f6ee1b70098730f56a4d2b53e7871624d7",
+    "story-old-390.jpg": "sha256:2bc3a47b0e4ee2069954d95723526d44dae539508755eed9440ba2f065eee6df",
+    "story-old-865.jpg": "sha256:76b70bc504fcacbc45a20b6f9aff4d1a913f3f4e70f9ac3069322fe7ea31d6e9",
+    "tools-old-1280.jpg": "sha256:34bd5a8c7d2d73c7ff76533c345ef00549a5c4a0d35c593c49a5a1ddc20fd920",
+    "tools-old-1440.jpg": "sha256:1a9bfcb98b4cdd88f0a781a6804881e4f3bf017ba2c7456adebbbf59870631ef",
+    "tools-old-390.jpg": "sha256:3c6ff59cdb341c953442fcc4254fa1601cd2a9322f3915164ae39e9de5f640ad",
+    "tools-old-865.jpg": "sha256:a45facf351fdee9520e963b885ead58ca0e9f07dce10847de945b3e7dbe8b5d6"
+  },
+  "pilotJourneys": [
+    {
+      "proof": "#/doc/13-receipt-and-recovery?edge=E-READ-01",
+      "scene": "success",
+      "screen": 1265,
+      "selected": "second",
+      "steps": [
+        "input",
+        "build",
+        "built",
+        "execute",
+        "first",
+        "proposal",
+        "gate",
+        "authorize",
+        "read",
+        "payload",
+        "receipt",
+        "pair",
+        "second",
+        "answer",
+        "result",
+        "deliver"
+      ],
+      "summary": "成功信封 · 服务 success · 样板已验证",
+      "visible": true,
+      "testLines": [
+        215,
+        252
+      ]
+    },
+    {
+      "proof": "#/doc/13-receipt-and-recovery?edge=E-READ-02",
+      "scene": "denied",
+      "screen": 1265,
+      "selected": "refusal",
+      "steps": [
+        "input",
+        "build",
+        "built",
+        "execute",
+        "first",
+        "proposal",
+        "gate",
+        "refusal",
+        "pair",
+        "second",
+        "answer",
+        "result",
+        "deliver"
+      ],
+      "summary": "只有拒绝结果 · 服务 success · 样板已验证",
+      "visible": true,
+      "testLines": [
+        254,
+        291
+      ]
+    },
+    {
+      "proof": "#/doc/13-receipt-and-recovery?edge=E-READ-03",
+      "scene": "cancel-after",
+      "screen": 1265,
+      "selected": "cancel",
+      "steps": [
+        "input",
+        "build",
+        "built",
+        "execute",
+        "first",
+        "proposal",
+        "gate",
+        "authorize",
+        "read",
+        "payload",
+        "receipt",
+        "cancel",
+        "cut",
+        "deliver"
+      ],
+      "summary": "成功信封保留 · 服务 aborted · 样板已验证",
+      "visible": true,
+      "testLines": [
+        308,
+        325
+      ]
+    },
+    {
+      "proof": "#/doc/13-receipt-and-recovery?edge=E-READ-04",
+      "scene": "partial",
+      "screen": 1265,
+      "selected": "second",
+      "steps": [
+        "input",
+        "build",
+        "built",
+        "execute",
+        "first",
+        "proposal",
+        "gate",
+        "authorize",
+        "read",
+        "payload",
+        "receipt",
+        "pair",
+        "second",
+        "answer",
+        "result",
+        "deliver"
+      ],
+      "summary": "部分成功 · 服务 success · 样板已验证",
+      "visible": true,
+      "testLines": [
+        339,
+        361
+      ]
+    },
+    {
+      "proof": "#/doc/13-receipt-and-recovery?edge=E-READ-05",
+      "scene": "cancel-before",
+      "screen": 1265,
+      "selected": "preflight",
+      "steps": [
+        "input",
+        "preflight",
+        "deliver"
+      ],
+      "summary": "无工具记录 · 服务 aborted · 样板已验证",
+      "visible": true,
+      "testLines": [
+        293,
+        306
+      ]
+    },
+    {
+      "proof": "#/doc/13-receipt-and-recovery?edge=E-READ-06",
+      "scene": "timeout",
+      "screen": 1265,
+      "selected": "deadline",
+      "steps": [
+        "input",
+        "build",
+        "built",
+        "execute",
+        "first",
+        "deadline",
+        "cut",
+        "deliver"
+      ],
+      "summary": "无工具记录 · 服务 timeout · 样板已验证",
+      "visible": true,
+      "testLines": [
+        327,
+        337
+      ]
+    }
+  ],
+  "knowledgeComparisons": [
+    [
+      "#/doc/08-failure-and-receipts?outcome=0",
+      "文件内容已确认",
+      "#/doc/13-complete-sequence?edge=E-SLICE-16"
+    ],
+    [
+      "#/doc/08-failure-and-receipts?outcome=1",
+      "已确认创建候选",
+      "#/doc/08-failure-and-receipts?edge=E-KSTOP-03"
+    ],
+    [
+      "#/doc/08-failure-and-receipts?outcome=2",
+      "没有新增候选",
+      "#/doc/08-failure-and-receipts?edge=E-KSTOP-06"
+    ],
+    [
+      "#/doc/08-failure-and-receipts?outcome=3",
+      "只确认提案",
+      "#/doc/08-failure-and-receipts?edge=E-KSTOP-06"
+    ],
+    [
+      "#/doc/08-failure-and-receipts?outcome=4",
+      "先查已有写入",
+      "#/doc/08-failure-and-receipts?edge=E-KSTOP-05"
+    ]
+  ],
+  "zoomAndFocus": {
+    "steps": [
+      "选中静态关系",
+      "放大",
+      "只看该边",
+      "恢复其他关系",
+      "浅色",
+      "刷新",
+      "从证据表回图"
+    ],
+    "fields": [
+      "relation",
+      "zoomPercent",
+      "files",
+      "edges",
+      "mode",
+      "canvasTop"
+    ],
+    "observations": [
+      [
+        "E-T06-D2-03",
+        "108",
+        "8",
+        "8",
+        "all",
+        185
+      ],
+      [
+        "E-T06-D2-03",
+        "130",
+        "8",
+        "8",
+        "all",
+        450
+      ],
+      [
+        "E-T06-D2-03",
+        "108",
+        "2",
+        "1",
+        "all",
+        316
+      ],
+      [
+        "E-T06-D2-03",
+        "130",
+        "8",
+        "8",
+        "all",
+        162
+      ],
+      [
+        "E-T06-D2-03",
+        "130",
+        "8",
+        "8",
+        "all",
+        450
+      ],
+      [
+        "E-T06-D2-03",
+        "130",
+        "8",
+        "8",
+        "all",
+        37
+      ],
+      [
+        "E-T06-D2-03",
+        "130",
+        "8",
+        "8",
+        "all",
+        162
+      ]
+    ]
+  },
+  "tests": {
+    "node": 95,
+    "vitest": 75,
+    "pilot": 6,
+    "previousScopedGroups": 112,
+    "previousScopedPassed": 1524,
+    "scopedRerun": false,
+    "staticFallback": {
+      "condition": "独立构建副本省略文件探索器分块，检查第 06 专题",
+      "before": {
+        "svg": 0,
+        "rows": 8
+      },
+      "after": {
+        "svg": 1,
+        "rows": 8
+      }
+    }
+  },
+  "loads": {
+    "before": [
+      {
+        "hash": "#/home",
+        "first": 2711,
+        "ready": 2711,
+        "js": 149821,
+        "large": [],
+        "data": 13933157,
+        "errors": 0
+      },
+      {
+        "hash": "#/doc/13-complete-sequence",
+        "first": 372,
+        "ready": 585,
+        "js": 907210,
+        "large": [
+          [
+            "mermaid.core-DJrYjmKg.js",
+            85028,
+            336
+          ]
+        ],
+        "data": 13933157,
+        "errors": 0
+      },
+      {
+        "hash": "#/doc/06-tool-execution-imports",
+        "first": 303,
+        "ready": 696,
+        "js": 2052070,
+        "large": [
+          [
+            "cytoscape.esm-BaNnhyvu.js",
+            434575,
+            325
+          ],
+          [
+            "elk.bundled-5C1isjev.js",
+            1430670,
+            398
+          ]
+        ],
+        "data": 13933157,
+        "errors": 0
+      },
+      {
+        "hash": "#/files",
+        "first": 416,
+        "ready": 895,
+        "js": 2052070,
+        "large": [
+          [
+            "cytoscape.esm-BaNnhyvu.js",
+            434575,
+            443
+          ],
+          [
+            "elk.bundled-5C1isjev.js",
+            1430670,
+            524
+          ]
+        ],
+        "data": 13933157,
+        "errors": 0
+      }
+    ],
+    "after": [
+      {
+        "hash": "#/home",
+        "first": 399,
+        "ready": 399,
+        "js": 173248,
+        "large": [],
+        "data": 14107790,
+        "errors": 0
+      },
+      {
+        "hash": "#/doc/13-complete-sequence",
+        "first": 292,
+        "ready": 608,
+        "js": 930637,
+        "large": [
+          [
+            "mermaid.core-Czwf6qrU.js",
+            85028,
+            277
+          ]
+        ],
+        "data": 14107790,
+        "errors": 0
+      },
+      {
+        "hash": "#/doc/06-tool-execution-imports",
+        "first": 282,
+        "ready": 709,
+        "js": 2079092,
+        "large": [
+          [
+            "cytoscape.esm-BaNnhyvu.js",
+            434575,
+            305
+          ],
+          [
+            "elk.bundled-5C1isjev.js",
+            1430670,
+            383
+          ]
+        ],
+        "data": 14107790,
+        "errors": 0
+      },
+      {
+        "hash": "#/files",
+        "first": 224,
+        "ready": 497,
+        "js": 2079092,
+        "large": [
+          [
+            "cytoscape.esm-BaNnhyvu.js",
+            434575,
+            240
+          ],
+          [
+            "elk.bundled-5C1isjev.js",
+            1430670,
+            288
+          ]
+        ],
+        "data": 14107790,
+        "errors": 0
+      }
+    ],
+    "meaning": "同机本地构建样本，first 为出现正文标题的毫秒数，ready 为首页主视觉、第一张图或文件画布可用时刻。js 和 data 是已请求资源的解码字节数，large 含图形模块文件名、解码字节和请求开始时间。单次观察有缓存和机器负载差异，不据此计算提速。"
+  },
+  "boundaries": [
+    "脚本模型和临时文件，不含真实网络模型或生产宿主",
+    "知识写入去向使用独立用例，不声称本次文件问答执行了写入",
+    "未覆盖实体触屏或全部图谱历史版本"
+  ],
+  "additionalPageChecks": [
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "dark",
+      "pages": [
+        "00-project-overview",
+        "00-core-objects",
+        "00-design-principles",
+        "01-public-api-and-hosts",
+        "03-state-and-recovery",
+        "04-ai-protocols-overview",
+        "05-tool-contracts-calls",
+        "05-tool-contracts-overview",
+        "06-tool-execution-overview",
+        "08-evidence-knowledge-overview",
+        "13-end-to-end-overview",
+        "13-receipt-and-recovery"
+      ],
+      "errors": 0,
+      "horizontalOverflow": 0
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "dark",
+      "pages": [
+        "00-project-overview",
+        "00-core-objects",
+        "00-design-principles",
+        "01-public-api-and-hosts",
+        "03-state-and-recovery",
+        "04-ai-protocols-overview",
+        "05-tool-contracts-calls",
+        "05-tool-contracts-overview",
+        "06-tool-execution-overview",
+        "08-evidence-knowledge-overview",
+        "13-end-to-end-overview",
+        "13-receipt-and-recovery"
+      ],
+      "errors": 0,
+      "horizontalOverflow": 0
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "dark",
+      "pages": [
+        "00-project-overview",
+        "00-core-objects",
+        "00-design-principles",
+        "01-public-api-and-hosts",
+        "03-state-and-recovery",
+        "04-ai-protocols-overview",
+        "05-tool-contracts-calls",
+        "05-tool-contracts-overview",
+        "06-tool-execution-overview",
+        "08-evidence-knowledge-overview",
+        "13-end-to-end-overview",
+        "13-receipt-and-recovery"
+      ],
+      "errors": 0,
+      "horizontalOverflow": 0
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "dark",
+      "pages": [
+        "00-project-overview",
+        "00-core-objects",
+        "00-design-principles",
+        "01-public-api-and-hosts",
+        "03-state-and-recovery",
+        "04-ai-protocols-overview",
+        "05-tool-contracts-calls",
+        "05-tool-contracts-overview",
+        "06-tool-execution-overview",
+        "08-evidence-knowledge-overview",
+        "13-end-to-end-overview",
+        "13-receipt-and-recovery"
+      ],
+      "errors": 0,
+      "horizontalOverflow": 0
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ],
+      "theme": "light",
+      "pages": [
+        "00-project-overview",
+        "00-core-objects",
+        "00-design-principles",
+        "01-public-api-and-hosts",
+        "03-state-and-recovery",
+        "04-ai-protocols-overview",
+        "05-tool-contracts-calls",
+        "05-tool-contracts-overview",
+        "06-tool-execution-overview",
+        "08-evidence-knowledge-overview",
+        "13-end-to-end-overview",
+        "13-receipt-and-recovery"
+      ],
+      "errors": 0,
+      "horizontalOverflow": 0
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "theme": "light",
+      "pages": [
+        "00-project-overview",
+        "00-core-objects",
+        "00-design-principles",
+        "01-public-api-and-hosts",
+        "03-state-and-recovery",
+        "04-ai-protocols-overview",
+        "05-tool-contracts-calls",
+        "05-tool-contracts-overview",
+        "06-tool-execution-overview",
+        "08-evidence-knowledge-overview",
+        "13-end-to-end-overview",
+        "13-receipt-and-recovery"
+      ],
+      "errors": 0,
+      "horizontalOverflow": 0
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "theme": "light",
+      "pages": [
+        "00-project-overview",
+        "00-core-objects",
+        "00-design-principles",
+        "01-public-api-and-hosts",
+        "03-state-and-recovery",
+        "04-ai-protocols-overview",
+        "05-tool-contracts-calls",
+        "05-tool-contracts-overview",
+        "06-tool-execution-overview",
+        "08-evidence-knowledge-overview",
+        "13-end-to-end-overview",
+        "13-receipt-and-recovery"
+      ],
+      "errors": 0,
+      "horizontalOverflow": 0
+    },
+    {
+      "viewport": [
+        865,
+        900
+      ],
+      "theme": "light",
+      "pages": [
+        "00-project-overview",
+        "00-core-objects",
+        "00-design-principles",
+        "01-public-api-and-hosts",
+        "03-state-and-recovery",
+        "04-ai-protocols-overview",
+        "05-tool-contracts-calls",
+        "05-tool-contracts-overview",
+        "06-tool-execution-overview",
+        "08-evidence-knowledge-overview",
+        "13-end-to-end-overview",
+        "13-receipt-and-recovery"
+      ],
+      "errors": 0,
+      "horizontalOverflow": 0
+    }
+  ],
+  "staticPackage": {
+    "filename": "AlembicAgent-Atlas.zip",
+    "localOnly": true,
+    "base": "dist",
+    "verifiedBuildFiles": 104,
+    "sha256": "sha256:e2eb78a97837c27ac49d1612cc215733f0ba2df5093836451e39cf67835f8a6e"
+  },
+  "navigation": [
+    "从首页进入读取成功，核对 E-READ-01 和精确测试名，用浏览器后退恢复 M2",
+    "手机进入拒绝，核对 E-READ-02 和用例，返回拒绝步骤",
+    "回执后取消，核对 E-READ-03，返回后仍选中取消",
+    "处理器路径、code.ts 的全局图、构建器类型锚点往返",
+    "旧编号 E-SLICE-16 打开证据行，返回第三张静态时序的第 5 步，刷新保持",
+    "左右键切换，普通滚轮滚动正文"
+  ],
+  "diagramControls": {
+    "staticGraphSource": "同版 Mermaid 正典",
+    "dropModuleTest": "临时构建副本，不删除交付分块",
+    "crossingLimit": "不声称消除原有两处穿越。复验了聚焦、隔离与恢复。"
+  }
+}

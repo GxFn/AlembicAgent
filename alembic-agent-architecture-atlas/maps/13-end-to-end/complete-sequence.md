@@ -15,6 +15,7 @@ sourcePaths:
   - src/agent/runtime/AgentRuntime.ts
   - src/agent/runtime/MessageAdapter.ts
   - src/agent/runtime/ToolExecutionPipeline.ts
+  - src/agent/runtime/toolPipeline/accessGates.ts
   - src/agent/runtime/toolPipeline/engine.ts
   - src/agent/runtime/toolPipeline/runtimeBridge.ts
   - src/agent/runtime/toolReceipt.ts
@@ -31,7 +32,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:42e7c5412a67b3db5b8ea8e8a8bb0c5f260bc7d0f7b0ae271deff9f482fe0d9a
+sourceFingerprint: sha256:e06eafa4d525544153c4a394f6d92e8ae09cafa3c737dcccf20557f49620254c
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -41,9 +42,22 @@ generatedBy: mixed
 
 # 一个文件里的 42，怎样出现在第二轮对话里？
 
-样板里只有一个文件，`sample.ts`。用户要求“读取 sample.ts 并确认工具结果。”第一轮模型只提出读取请求，第二轮的输入里才有 `export const answer = 42;`。
+第一轮模型提出读取 `sample.ts`。管线和路由检查权限，文件处理器读出 `answer = 42`。只有第二轮请求带上这条工具消息，模型才收到 42。
 
-文件真实存在于临时项目中。模型按测试脚本先后返回两条消息，最后一句是“已核对工具回执。”判断数据是否送达，要查下一次请求，而不能靠这句预设的回复。
+这是临时文件和脚本模型组成的受控样板。六种情境各自执行。最终回复“已核对工具回执。”由脚本预先给出，查验时应看实际送入模型的消息。
+
+## 先分清调用编号和回执
+
+宿主先提供模型、工具目录和路由端口，服务收到请求后才调用构建器。构建器交回实例，服务再调用 `execute`。文件由 `code.read` 读取，不经终端。下方三张时序图依次详解读取成功的路径，箭头表示运行时交接。
+
+| 短代号 | 在源码或样板中对应什么 | 如何核对 |
+| --- | --- | --- |
+| M1、M2 | 同一次运行的第一、第二次 `chatWithTools` | 直接检查第二次请求的消息参数。模型回复不证明输入内容。 |
+| T1 | 文件请求的 `fc.id` 为 `pilot-read`，回传时作为 `toolCallId` | 在 M2 中找到同一个标识和文件内容。拒绝用例另用 `pilot-denied`，图中记作 T2。 |
+| R1 | 适配器为这次分派生成的 `envelope.callId` | 核对工具状态和内容。它与 T1 分开分配，不能用来配对模型消息。 |
+| 运行范围 | 服务结果的 `runId` 对应 Agent 实例，工具资源另有 `resourceScope.runId` | 同一请求中的两个标识用途不同。回收资源并不会抹去已确认的结果。 |
+
+从[服务装配](../02-service-orchestration/call-flow.md#evidence-E-T02-C2-01)到[运行循环](../03-runtime-lifecycle/call-flow.md#evidence-E-T03-C2-02)，再看[模型调用点](../04-ai-protocols/call-flow.md#evidence-E-T04-C1-02)和[处理器实际读取](../05-tool-contracts/call-flow.md#evidence-E-ADMIT-07)。真实模型协议的检查有独立用例，本次脚本没有访问提供方网络。
 
 ## 01　模型提出读取
 
@@ -164,7 +178,7 @@ sequenceDiagram
 | E-SLICE-14 | `src/agent/runtime/toolPipeline/engine.ts#executeToolPipeline` · `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` · `src/agent/runtime/toolReceipt.ts#createToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 管道交回已确认的结果。之后即使发生中断，运行时仍可保留这条记录。 |
 | E-SLICE-15 | `src/agent/runtime/toolReceipt.ts#projectToolReceipt` · `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` · `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.appendToolResult` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 运行时按显示预算整理内容，以原调用编号追加一条工具消息。 |
 | E-SLICE-16 | `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.toMessages` · `src/agent/runtime/AgentRuntime.ts#AgentRuntime.callLLM` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 第二轮请求携带 pilot-read 对应的工具消息。这是文件内容真正送回模型的时点。 |
-| E-SLICE-17 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processTextResponse` → `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 脚本模型根据收到的观察返回文本。模型的回答不会改变文件工具的执行状态。 |
+| E-SLICE-17 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processTextResponse` → `src/agent/strategies/SingleStrategy.ts#SingleStrategy.execute` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 脚本模型返回预设文本。模型的回答不会改变文件工具的执行状态。 |
 | E-SLICE-18 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.execute` → `src/agent/service/AgentService.ts#inferRunStatus` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service`。样板核对调用次数、回执和第二轮内容。内部顺序见实现。 | 服务分别交付回复、运行状态、工具历史、用量与诊断。核对运行状态后仍需检查实际读到了什么。 |
 
 工具读取成功、第二轮收到内容、模型给出正确解释是三个不同问题。这个测试直接验证前两个问题。
@@ -177,10 +191,16 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | 只读现有文件 | success | success | 第二次请求含文件原文 |
 | 多读一个缺失文件 | partial | success | 同时收到原文和缺失提示 |
+| 提议未获准的 terminal | 只有拒绝结果，无路由信封 | success | 未创建执行上下文。第二轮按 T2 收到含 terminal 的拒绝消息，没有文件内容。 |
+| 预检时已取消 | 无 | aborted | 未调用构建器、模型或路由。 |
 | 第一条回执后取消 | success | aborted | 读到了文件，第二轮没有发出 |
 | 第一轮模型等待超时 | 无 | timeout | 尚未调用工具 |
 
 [查看六个样板的执行记录](../../evidence/pilot.json) · [核对回执和异常路径](receipt-and-recovery.md)
+
+拒绝样板只开放 code。`src/agent/runtime/toolPipeline/accessGates.ts#allowlistGate` 在管线内挡住终端提议。测试同时核对分派次数为零及第二轮实际收到拒绝。
+
+取消样板在工具记录写入运行历史后，由 `onToolCall` 请求中断。测试确认回执保留且只有一次模型调用，不推断处理器在读取途中被抢占。排队期间取消是[另一组路由测试](../05-tool-contracts/call-flow.md#evidence-E-ADMIT-04)。
 
 ## 下一步
 

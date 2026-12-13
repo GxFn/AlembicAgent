@@ -1,0 +1,502 @@
+/* 同一条时序在宽屏用八条生命线，在窄屏逐项列出交接双方。 */
+.journey,
+.check-route,
+.topic-proof,
+.handoff,
+.story-links,
+.home-paths {
+  --trace: var(--accent);
+  --trace-soft: color-mix(in srgb, var(--trace) 9%, var(--surface));
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--foreground);
+}
+.journey {
+  container-type: inline-size;
+  overflow: hidden;
+  margin: 20px 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  scroll-margin-top: calc(var(--topbar-height) + 10px);
+}
+.journey button,
+.handoff button {
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+  background: none;
+}
+.journey button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.journey :is(button, a):focus-visible,
+.handoff :is(button, a):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.j-tabs,
+.handoff-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 15px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.j-tabs button,
+.handoff-options button {
+  padding: 6px 11px;
+  min-height: 34px;
+  font-size: 13px;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+.j-tabs button[aria-pressed="true"],
+.handoff-options button[aria-pressed="true"],
+.j-tabs button:hover,
+.handoff-options button:hover {
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 36%, transparent);
+}
+.j-outcome {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 14px 18px;
+  flex-wrap: wrap;
+}
+.j-outcome strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 620;
+  color: var(--heading);
+}
+.j-outcome span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.j-outcome small {
+  color: var(--accent);
+  font-size: 12px;
+}
+.j-steps {
+  --time-col: 184px;
+  border-block: 1px solid var(--border);
+  background:
+    radial-gradient(circle, var(--grid) 0.85px, transparent 1px) 2px 2px / 18px 18px,
+    var(--background);
+}
+.j-head,
+.j-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: var(--time-col) minmax(0, 1fr);
+  align-items: center;
+}
+.j-head {
+  font-weight: 540;
+  padding: 10px 0;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.j-head > span {
+  padding-left: 18px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+.j-actors {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.j-actors span {
+  --tone: #a092f2;
+  margin: 0 3px;
+  text-align: center;
+  padding: 5px 1px;
+  font-size: 13px;
+  color: var(--heading);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--tone) 15%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tone) 65%, var(--border));
+}
+.j-actors span:nth-child(-n + 3) {
+  --tone: #6597dc;
+}
+.j-actors span:nth-child(5) {
+  --tone: #36aac6;
+}
+.j-actors span:is(:nth-child(6), :nth-child(7)) {
+  --tone: #2eaf89;
+}
+.j-actors span:last-child {
+  --tone: #c79451;
+}
+.j-body {
+  position: relative;
+  max-height: clamp(234px, 38svh, 464px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.journey .j-row {
+  padding: 0;
+  min-height: 34px;
+  color: var(--muted);
+  --ink: color-mix(in srgb, var(--muted) 72%, var(--background));
+}
+.j-row.traced {
+  --ink: var(--trace);
+  color: var(--foreground);
+}
+.j-row[aria-current="step"] {
+  --ink: var(--primary);
+  color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 3px 0 var(--primary);
+  font-weight: 600;
+}
+.j-row:hover {
+  background: var(--trace-soft);
+}
+.j-task {
+  padding: 6px 6px 6px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.j-task small {
+  font: 11px var(--mono);
+  color: var(--ink);
+}
+.j-task em {
+  font: 600 12px var(--mono);
+  color: var(--ink);
+  margin-left: auto;
+}
+.j-lanes {
+  position: relative;
+  align-self: stretch;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 0.5px),
+      var(--border) calc(50% - 0.5px),
+      var(--border) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    )
+    0 0 / 12.5% 100%;
+}
+.j-line {
+  position: absolute;
+  height: 2px;
+  left: calc((var(--start) + 0.5) * 12.5%);
+  width: calc(var(--span) * 12.5%);
+  top: calc(50% - 1px);
+  background: var(--ink);
+}
+.j-line::before,
+.j-line::after {
+  content: "";
+  position: absolute;
+  display: block;
+  background: var(--ink);
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.j-line::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  left: 0;
+}
+.j-line::after {
+  width: 9px;
+  height: 10px;
+  left: 100%;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.j-line.backward::after {
+  left: 0;
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+.j-line.backward::before {
+  left: 100%;
+}
+.j-loop {
+  position: absolute;
+  top: 50%;
+  left: calc((var(--col) + 0.5) * 12.5%);
+  color: var(--ink);
+  font: 21px system-ui;
+  transform: translate(-50%, -50%);
+}
+.j-pair {
+  display: none;
+}
+.j-inspect {
+  padding: 14px 18px 12px;
+}
+.j-current,
+.j-nav,
+.j-actions,
+.story-links,
+.check-route,
+.topic-proof,
+.home-paths {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.j-current b {
+  color: var(--primary);
+  font-weight: 620;
+  font-size: 15px;
+}
+.j-current > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.j-nav {
+  margin-left: auto;
+  font-size: 12px;
+  gap: 9px;
+  color: var(--muted);
+}
+.j-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.j-nav button:hover:not(:disabled) {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.article .j-inspect p,
+.article .j-key p,
+.article .handoff p {
+  font-size: 14px;
+  line-height: 1.75;
+  margin: 7px 0 9px;
+}
+.journey .j-actions :is(a, button),
+.check-route a,
+.topic-proof a,
+.story-links a,
+.handoff a,
+.home-paths a,
+.back-reading {
+  color: var(--primary);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  padding: 3px 0;
+}
+.journey .j-actions button:first-child {
+  font: 12px var(--mono);
+}
+.journey .j-actions :is(a, button):hover,
+.check-route a:hover,
+.topic-proof a:hover,
+.story-links a:hover,
+.handoff a:hover,
+.home-paths a:hover,
+.back-reading:hover {
+  text-decoration: underline;
+}
+.j-key {
+  border-top: 1px solid var(--border);
+  padding: 10px 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.j-key summary {
+  cursor: pointer;
+}
+.app-path,
+.article .reading-path {
+  margin: 2px 0 18px;
+}
+.article .reading-path a {
+  padding: 7px 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.article .reading-path small {
+  display: none;
+}
+.home-paths {
+  margin-top: 18px;
+  gap: 8px 24px;
+}
+.home-paths a {
+  color: var(--muted);
+}
+.home-paths a:first-child {
+  color: var(--accent);
+}
+.check-route,
+.topic-proof,
+.story-links {
+  padding: 12px 0;
+  line-height: 1.5;
+  border-block: 1px solid var(--border);
+  margin: 18px 0;
+  font-size: 13px;
+}
+.check-route b,
+.topic-proof b,
+.story-links b {
+  font-weight: 550;
+  color: var(--muted);
+}
+.back-reading {
+  margin: 8px 0 12px;
+  color: var(--accent);
+  font-weight: 550;
+}
+td .back-reading {
+  display: block;
+  margin: 10px 0 0;
+}
+.source-locus {
+  font: 13px / 1.7 var(--mono);
+  color: var(--accent);
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.source-scope {
+  font-size: 13px;
+  color: var(--muted);
+}
+.handoff {
+  margin: 18px 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.handoff-result {
+  padding: 14px 18px;
+}
+.handoff-result strong {
+  font-size: 16px;
+  color: var(--heading);
+}
+@container (max-width: 720px) {
+  .j-steps {
+    --time-col: 1fr;
+  }
+  .j-row,
+  .j-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .j-head::after {
+    content: "交接双方";
+    font-size: 12px;
+    padding-right: 12px;
+  }
+  .j-lanes,
+  .j-actors {
+    display: none;
+  }
+  .j-pair {
+    display: block;
+    font-size: 12px;
+    padding-right: 12px;
+  }
+  .journey .j-row {
+    min-height: 41px;
+  }
+  .j-task {
+    padding-left: 10px;
+    gap: 5px;
+  }
+  .j-body {
+    max-height: 220px;
+  }
+  .j-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 9px;
+    gap: 5px;
+  }
+  .j-tabs button {
+    padding: 5px 1px;
+    text-align: center;
+    min-height: 36px;
+  }
+  .j-inspect,
+  .j-outcome {
+    padding: 12px;
+  }
+  .j-actions {
+    gap: 4px 12px;
+  }
+  .j-current {
+    gap: 6px 12px;
+  }
+  .j-nav {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .j-nav button {
+    min-width: 40px;
+    height: 36px;
+  }
+  .article .reading-path {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin: 0 0 14px;
+  }
+  .article .reading-path a {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .j-outcome {
+    gap: 5px;
+  }
+}
+
+.case-study,
+.handoff {
+  scroll-margin-top: calc(var(--topbar-height) + 12px);
+}
+@media (max-width: 660px) {
+  .home-paths {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+}
+
+.j-head {
+  padding-right: var(--j-gutter, 0px);
+}
+.j-row[aria-current="step"]:hover {
+  background: var(--primary-soft);
+}
+.dep-follow span {
+  font-size: 12px;
+  color: var(--muted);
+}

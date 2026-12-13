@@ -186,7 +186,7 @@ afterAll(() => {
   }
 });
 
-function secondTurnToolText(options: unknown): string {
+function secondTurnToolText(options: unknown, expectedId = 'pilot-read'): string {
   if (
     !options ||
     typeof options !== 'object' ||
@@ -202,7 +202,7 @@ function secondTurnToolText(options: unknown): string {
         'role' in m &&
         m.role === 'tool' &&
         'toolCallId' in m &&
-        m.toolCallId === 'pilot-read',
+        m.toolCallId === expectedId,
     ),
   );
   if (!message || typeof message.content !== 'string') {
@@ -276,12 +276,17 @@ describe('一次请求到工具回执：真实组合样板', () => {
       error: expect.stringContaining('terminal'),
     });
     expect(result.toolCalls[0].envelope).toBeUndefined();
+    // 被拒绝的提案也要与原调用配对。单看服务成功和预设回复，无法证明第二轮收到了拒绝。
+    expect(chatWithTools).toHaveBeenCalledTimes(2);
+    const rejection = secondTurnToolText(chatWithTools.mock.calls[1][1], 'pilot-denied');
+    expect(rejection).toContain('terminal');
+    expect(rejection).not.toContain('answer = 42');
     expect(result.status).toBe('success');
     record(
       'denied',
       result,
       0,
-      '不在阶段白名单的 terminal 在管线短路；工具拒绝与整次 Service 状态分别记录。',
+      'terminal 在管线被拒绝，未分派。第二轮工具消息按 pilot-denied 配对，服务仍可成功。',
     );
   });
 
@@ -293,6 +298,7 @@ describe('一次请求到工具回执：真实组合样板', () => {
     h.input.execution = { abortSignal: controller.signal };
     const result = await h.service.run(h.input);
     expect(result.status).toBe('aborted');
+    expect(result.toolCalls).toHaveLength(0);
     expect(h.build).not.toHaveBeenCalled();
     expect(chatWithTools).not.toHaveBeenCalled();
     expect(h.dispatch).not.toHaveBeenCalled();

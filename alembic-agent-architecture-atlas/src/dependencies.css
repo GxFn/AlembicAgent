@@ -656,3 +656,42 @@ body:not(.home) .article .dep-detail h3 {
   height: clamp(270px, 40svh, 340px);
   min-height: 0;
 }
+
+.dep-explorer .dep-hint {
+  font-size: 11.5px;
+}
+.dep-hint::after {
+  content: " · Ctrl / ⌘ + 滚轮缩放";
+}
+.dep-explorer .dep-groups button[aria-pressed="false"] i {
+  background: transparent;
+}
+@container (max-width: 805px) {
+  .dep-ops {
+    gap: 4px;
+  }
+  .dep-ops button {
+    width: 28px;
+  }
+  .dep-find {
+    min-width: 132px;
+    flex-basis: 148px;
+  }
+}
+@container (max-width: 677px) {
+  .dep-find {
+    flex-basis: 100%;
+  }
+  .dep-hint::after {
+    content: none;
+  }
+}
+@container (max-width: 475px) {
+  .dep-ops button {
+    width: 34px;
+    height: 36px;
+  }
+  .dep-modes button {
+    min-height: 35px;
+  }
+}

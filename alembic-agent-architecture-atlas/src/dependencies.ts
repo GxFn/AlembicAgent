@@ -353,6 +353,7 @@ export interface ViewInput {
   shown?: string[];
   narrow?: boolean;
   binding?: string;
+  solo?: string;
 }
 export function chooseView(index: DepIndex, options: ViewInput) {
   const {
@@ -427,11 +428,18 @@ export function chooseView(index: DepIndex, options: ViewInput) {
         expanded.includes(e.to),
     );
   }
+  // 只聚焦已经可见的有向文件对，禁止通过 URL 注入新的端点或越过筛选。
+  const isolated = options.solo && selected.find((e) => e.key === options.solo);
+  if (isolated) {
+    selected = [isolated];
+  }
   // 全图按真实边投影。过滤到其他独立组件时，不让入口以无关孤点的身份留在图中。
   const paths = selected.flatMap((e) => [e.from, e.to]);
   const nodes = [
     ...new Set(
-      mode === 'all' && pairs && paths.length && !paths.includes(pivot) ? paths : [pivot, ...paths],
+      isolated || (mode === 'all' && pairs && paths.length && !paths.includes(pivot))
+        ? paths
+        : [pivot, ...paths],
     ),
   ];
   return {

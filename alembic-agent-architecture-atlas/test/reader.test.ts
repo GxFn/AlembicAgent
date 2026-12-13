@@ -356,3 +356,69 @@ describe('阅读证据的语义', () => {
     expect(kinds['13-complete-sequence/E-SLICE-15']).toBe('data-flow');
   });
 });
+
+describe('从条件走到本次实际发生的交接', () => {
+  it('六个分支均能定位实现，拒绝不进处理器，回执后取消不把内容送到下一轮', async () => {
+    const { story, scenes } = await import('../src/journey');
+    expect(Object.keys(scenes)).toHaveLength(6);
+    const keys = (id: keyof typeof scenes) => story(id).map((s) => s.key);
+    expect(keys('success')).toContain('second');
+    expect(keys('denied')).not.toContain('read');
+    expect(keys('denied')).toContain('refusal');
+    expect(keys('denied')).toContain('second');
+    expect(keys('cancel-after')).toContain('receipt');
+    expect(keys('cancel-after')).not.toContain('second');
+    expect(keys('cancel-before')).not.toContain('build');
+    expect(keys('timeout')).not.toContain('proposal');
+    expect(keys('partial')).toContain('read');
+    for (const key of Object.keys(scenes) as (keyof typeof scenes)[]) {
+      const rows = story(key);
+      expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
+      expect(rows.at(-1)?.to).toBe(7);
+    }
+  });
+  it('深链接只接受可达步骤，切换条件不沿用另一条分支的结果', async () => {
+    const { readScene } = await import('../src/journey');
+    expect(readScene('scene=cancel-after&step=second')).toMatchObject({
+      id: 'cancel-after',
+      step: 'cancel',
+    });
+    expect(readScene('scene=constructor&step=unknown')).toMatchObject({
+      id: 'success',
+      step: 'second',
+    });
+    expect(readScene('scene=denied&step=refusal')).toMatchObject({ id: 'denied', step: 'refusal' });
+  });
+  it('返回路径限于阅读器，保留证据、情境和选中步骤，清理跨站及递归地址', async () => {
+    const { returnRoute, withReturn } = await import('../src/reading-state');
+    const origin = '#/doc/13-complete-sequence?scene=cancel-after&step=cancel';
+    const next = withReturn('#/doc/03-runtime-lifecycle-calls?edge=E-T03-C2-02', origin);
+    expect(returnRoute(next)).toBe(origin);
+    expect(returnRoute(withReturn('#/files', next))).toBe(
+      '#/doc/03-runtime-lifecycle-calls?edge=E-T03-C2-02',
+    );
+    expect(returnRoute('#/files?back=https%3A%2F%2Fexample.org')).toBeUndefined();
+  });
+});
+
+it('每一条教学交接通向实际证据，六个终点按本场景的精确测试绑定', async () => {
+  const { story, scenes, proofFor } = await import('../src/journey');
+  const { readFileSync } = await import('node:fs');
+  // @ts-expect-error 图谱维护命令不向产品提供类型入口。
+  const { atlasRoot, walk, documentParts, evidenceRows } = await import('../scripts/atlas-lib.mjs');
+  const records = walk(atlasRoot, 'maps')
+    .filter((name: string) => name.endsWith('.md'))
+    .flatMap((name: string) =>
+      evidenceRows(documentParts(readFileSync(name, 'utf8')).body),
+    ) as AtlasDocument['rows'];
+  for (const id of Object.keys(scenes) as (keyof typeof scenes)[]) {
+    for (const step of story(id)) {
+      const evidence = proofFor(id, step);
+      const row = records.find((r) => r.id === evidence);
+      expect(row, evidence).toBeDefined();
+      if (step.direct) {
+        expect(row?.test).toContain(`case:${id}%3A`);
+      }
+    }
+  }
+});

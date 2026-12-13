@@ -1,6 +1,7 @@
 import { docRoute } from '../scripts/relations.mjs';
 import { type Comparison, pageName, route } from './guide';
 import { type AtlasDocument, type Catalog, escapeHtml as h, required } from './model';
+import { paramsOf, replaceReading } from './reading-state';
 import { icon, layerIllustration, topicIcons } from './visuals';
 
 // 交互和表格共用同一份 Markdown。条件变化不会改变工具、模型或测试的运行状态。
@@ -21,7 +22,15 @@ export function showDecision(host: HTMLElement, item: Comparison, table: HTMLTab
     <div class="case-links"><small>继续查证</small><a class="verify-link" href="${docRoute(choice.document, undefined, choice.edge)}">查看实现与断言 · ${h(choice.edge)} ${icon('northeast', 14)}</a></div>`;
   };
   host.querySelectorAll('input').forEach((input, i) => {
-    input.onchange = () => decide(i);
+    input.onchange = () => {
+      decide(i);
+      replaceReading({
+        condition: item.id,
+        choice: String(i),
+        edge: undefined,
+        section: undefined,
+      });
+    };
   });
   const wrapper = document.createElement('div');
   wrapper.className = 'table-scroll';
@@ -37,7 +46,11 @@ export function showDecision(host: HTMLElement, item: Comparison, table: HTMLTab
       ? `${icon('list', 16)} 全部对照`
       : `${icon('branch', 16)} 逐个查看`;
   };
-  decide(0);
+  const chosen = Number(paramsOf().get('choice'));
+  const idx = paramsOf().get('condition') === item.id && item.choices[chosen] ? chosen : 0;
+  required(host.querySelector<HTMLInputElement>(`input[value="${idx}"]`)).checked = true;
+  decide(idx);
+  host.dataset.condition = item.id;
 }
 
 export function readingPath(docs: AtlasDocument[], active?: string) {
@@ -75,7 +88,7 @@ export function overview(
   main.innerHTML = `<section class="hero"><div class="hero-copy">
     <div class="hero-edition"><span class="edition-line"></span>ARCHITECTURE ATLAS<span id="edition-version">${h(version)}</span></div>
     <h1>架构与代码图谱</h1>
-    <p id="project-intro">AlembicAgent 让模型调用工具。跟着一次文件问答，看谁准许读取，结果怎样回到模型，中断后还留下什么。</p>
+    <p id="project-intro">谁准许读取文件，谁真正读出了 42？跟着两轮问答，核对模型何时收到内容，取消后还留下什么。</p>
     <div class="hero-stats">
       <a href="#/doc/reading-index"><strong>${chapters.length}</strong> 专题</a>
       <a href="#/doc/reading-index"><strong>${docs.length}</strong> 文档</a>
@@ -88,6 +101,7 @@ export function overview(
     </div></div>
    <div class="hero-art">${layerIllustration(ids)}</div></section>
    ${readingPath(docs)}
+   ${ids.has('13-complete-sequence') ? `<nav class="home-paths" aria-label="按问题阅读"><a href="#/doc/13-complete-sequence?scene=success&step=second">${icon('route', 16)} 业务旅程 · 追踪 42</a><a href="#/scenarios">${icon('branch', 16)} 情境对照</a><a href="#/files">${icon('files', 16)} 文件索引</a><a href="#/health">${icon('activity', 16)} 证据台账</a></nav>` : ''}
    <section class="topic-section" aria-labelledby="browse-heading"><div class="browse-header">
      <h2 id="browse-heading">浏览专题</h2><div class="category-tabs" role="group" aria-label="主题筛选">
      ${sections.map((name, i) => `<button data-filter="${i}" aria-pressed="${!i}">${name}</button>`).join('')}</div>

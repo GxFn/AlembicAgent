@@ -1,6 +1,6 @@
 # AlembicAgent Architecture Atlas
 
-AlembicAgent 的独立架构图谱。当前产品基线为 `48cf440`（@alembic/agent 0.3.0），涵盖 **13 个专题、66 篇地图与指南、101 张图、290 份产品源码**。图中有 592 条带编号的关系，可以从图回查实现、测试和未验证的边界。
+AlembicAgent 的独立架构图谱。当前产品基线为 `48cf440`（@alembic/agent 0.3.0），涵盖 **13 个专题、66 篇地图与指南、102 张图、290 份产品源码**。图中有 598 条带编号的关系，可以从图回查实现、测试和未验证的边界。
 
 ## 第一次阅读
 
@@ -14,6 +14,14 @@ AlembicAgent 的独立架构图谱。当前产品基线为 `48cf440`（@alembic/
 继续阅读[知识生产过程](maps/13-end-to-end/knowledge-production.md)、[全部专题](maps/README.md)、[逐文件索引](maps/file-index.md)或[宿主接入](maps/01-overall-architecture/public-api-and-hosts.md)。[本轮阅读体验改版](planning/2026-12-12-reader.md)记录问题、修改与验收边界。上轮重审的变更、依据和限制见[交付说明](planning/2026-12-12-handoff.md)与[逐页台账](planning/2026-12-12-ledger.md)。
 
 维护本子项目请读 [Atlas 自身架构与逐文件职责](docs/architecture.md)和[提交边界与维护方法](docs/maintenance.md)。
+
+## 谁读到了 42
+
+从[业务主线](maps/13-end-to-end/complete-sequence.md)开始。切换成功、拒绝、执行中取消、部分读取、预检取消和模型超时，跟踪当前情境真正发生的交接。再从[六个观察结果](maps/13-end-to-end/receipt-and-recovery.md)查看具体实现和断言。
+
+在阅读器里，`#/doc/13-complete-sequence?scene=success&step=second` 定位到第二次模型请求。按左右方向键换步，点选证据后用「返回原处」或浏览器后退恢复。`#/doc/06-tool-execution-imports?rel=E-T06-D2-03` 打开独立的终端检查对照，文件读取不需要启动终端。图中可选择「只看这条边」及「恢复其他关系」。
+
+[本轮台账](planning/2026-12-12-journey.md)区分原有功能、新增验证、首读负载与适用范围。[四档视口和交互记录](evidence/iterations/v9-journey-validation.json)与 Mermaid 渲染回执分别留存。
 
 ## 从文件追到执行
 

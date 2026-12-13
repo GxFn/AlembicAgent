@@ -65,6 +65,7 @@ export interface RenderReceipt {
   }[];
 }
 export interface PilotReceipt {
+  baselineCommit?: string;
   status: string;
   checkedAt: string;
   sourceFingerprint: string;
@@ -77,6 +78,9 @@ export interface PilotReceipt {
     id: string;
     status: string;
     serviceStatus: string;
+    fullName?: string;
+    routerDispatches?: number;
+    toolReceipts?: number;
     toolStatuses: string[];
     assertion: string;
   }[];
@@ -121,6 +125,7 @@ export interface Inventory {
   fingerprint: string;
 }
 export interface Catalog {
+  sourceLocations?: Record<string, [number, number][]>;
   relations?: Relations;
   health?: Health;
   publicApi?: unknown;

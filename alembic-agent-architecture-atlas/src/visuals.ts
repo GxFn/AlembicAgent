@@ -1,6 +1,7 @@
 // 与 Wakeflow 阅读器共用图标和图层视觉。保留独立源码，运行时不读取其他仓库。
 /** Local line icons, shared by the masthead, navigator and chart tools. */
 const icons = {
+  restore: 'M3 5v6h6M3.5 11A9 9 0 1 1 6 19',
   menu: 'M3 6h18M3 12h18M3 18h18',
   close: 'm6 6 12 12M18 6 6 18',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',

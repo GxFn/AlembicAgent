@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeRepository, atlasRoot, gitInfo, loadAtlas, repositoryRoot } from './atlas-lib.mjs';
 import { buildBrowserAssets } from './browser-data.mjs';
+import { sourceLocations } from './source-locations.mjs';
 
 const i = process.argv.indexOf('--root');
 const root = i >= 0 ? path.resolve(process.argv[i + 1]) : repositoryRoot;
@@ -10,6 +11,9 @@ const catalog =
   root === repositoryRoot
     ? loadAtlas(root)
     : { schemaVersion: 1, git: gitInfo(root), inventory: analyzeRepository(root), documents: [] };
+if (root === repositoryRoot) {
+  catalog.sourceLocations = sourceLocations(catalog, root);
+}
 if (process.argv.includes('--stdout')) {
   process.stdout.write(`${JSON.stringify(catalog)}\n`);
 } else {

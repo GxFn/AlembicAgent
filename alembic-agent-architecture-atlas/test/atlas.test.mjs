@@ -382,3 +382,25 @@ test('动态导入仅记录显式解构成员，保留别名，不从 Promise �
     ],
   );
 });
+
+test('源码位置保留私有方法、同名类方法与完整用例范围，歧义不伪造唯一锚点', async () => {
+  const { locateSymbols } = await import('../scripts/source-locations.mjs');
+  const code = [
+    'class A { #f() {',
+    ' return 1;',
+    '} }',
+    'class B { f(){} }',
+    "it('x',()=>{",
+    ' expect(true).toBe(true);',
+    '});',
+    "it('x',()=>{})",
+  ].join('\n');
+  const ranges = locateSymbols(code, 'sample.test.ts');
+  assert.deepEqual(ranges.get('A.f'), [[1, 3]]);
+  assert.deepEqual(ranges.get('B.f'), [[4, 4]]);
+  assert.deepEqual(ranges.get('case:x'), [
+    [5, 7],
+    [8, 8],
+  ]);
+  assert.equal(ranges.has('notFound'), false);
+});

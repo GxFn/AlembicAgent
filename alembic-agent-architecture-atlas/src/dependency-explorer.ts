@@ -14,6 +14,7 @@ import {
   type Mode,
   memberNames,
   type Pair,
+  pairKey,
   topicEntry,
   topicPairs,
 } from './dependencies';
@@ -31,6 +32,7 @@ import {
   type Reading,
   required,
 } from './model';
+import { paramsOf, replaceReading, resumeReading } from './reading-state';
 import { type IconName, icon } from './visuals';
 import './dependencies.css';
 
@@ -130,16 +132,26 @@ function graphStyles(): cytoscape.StylesheetJson {
       selector: 'node.chosen',
       style: {
         'border-width': 3.2,
-        'border-color': dark ? '#81efcf' : '#00816e',
+        'border-color': hot,
         'overlay-opacity': 0.09,
-        'overlay-color': dark ? '#71efd4' : '#278778',
+        'overlay-color': hot,
         'overlay-padding': 5,
         opacity: 1,
         'z-index': 5,
       },
     },
     {
-      selector: 'edge.route,edge.chosen,edge.hovered',
+      selector: 'edge.route',
+      style: {
+        'line-color': dark ? '#65dfc4' : '#137d74',
+        'target-arrow-color': dark ? '#65dfc4' : '#137d74',
+        width: 2.8,
+        opacity: 1,
+        'z-index': 6,
+      },
+    },
+    {
+      selector: 'edge.chosen,edge.hovered',
       style: { 'line-color': hot, 'target-arrow-color': hot, width: 2.7, opacity: 1, 'z-index': 6 },
     },
     {
@@ -237,7 +249,7 @@ function controlStrip(topic: boolean) {
   return `<header class="dep-header"><span>${icon('tree', 17)} 文件依赖</span><span class="dep-count" aria-live="polite"></span></header>
  <div class="dep-bar"><div class="dep-find"><label>${icon('search', 16)}<input type="search" autocomplete="off" aria-label="搜索依赖" placeholder="文件名、路径、符号或编号"></label><div class="dep-matches" hidden></div></div>
  <div class="dep-modes" role="group" aria-label="探索范围">${modes.map((m) => `<button data-mode="${m}" type="button" title="${{ overview: '入口及代表性依赖', all: topic ? '本专题全部精选文件' : '当前文件全部一跳及已展开关系', near: '当前节点的直接邻居', up: '直接引用当前文件的上游', down: '当前文件直接依赖的下游' }[m]}">${views[m]}</button>`).join('')}</div>
- <div class="dep-ops">${action('filters', 'layers', '筛选依赖') + action('less', 'minus', '缩小依赖图') + action('more', 'plus', '放大依赖图') + action('layout', 'sliders', '重新布局') + action('fit', 'target', '适配视图') + action('full', 'expand', '全屏')}</div></div>
+ <div class="dep-ops">${action('filters', 'layers', '筛选依赖') + action('less', 'minus', '缩小依赖图') + action('more', 'plus', '放大依赖图') + action('layout', 'sliders', '重新布局') + action('fit', 'target', '适配视图') + action('restore', 'restore', '恢复初始视图') + action('full', 'expand', '全屏')}</div></div>
  <div class="dep-filters" hidden>
  <label>声明 <select class="dep-flavor"><option value="all">全部声明</option><option value="value">值导入</option><option value="type">类型导入</option><option value="mixed">混合导入</option><option value="re-export">再导出</option></select></label>
  <label><input class="dep-type" type="checkbox" checked> 包含纯类型</label>
@@ -272,6 +284,7 @@ export async function launchExplorer(
   }
   let root = doc ? topicEntry(doc) : options.root;
   let autoView = topic;
+  let solo: string | undefined;
   let mode: Mode = topic ? 'all' : 'overview';
   let focus = root,
     selected: string | undefined,
@@ -290,6 +303,7 @@ export async function launchExplorer(
       shown,
       folded,
       anchor: focus,
+      solo,
       narrow: host.clientWidth < 540,
       types: types.checked,
       external: external.checked,
@@ -315,6 +329,54 @@ export async function launchExplorer(
     external = el<HTMLInputElement>('.dep-external'),
     flavor = el<HTMLSelectElement>('.dep-flavor'),
     kind = el<HTMLSelectElement>('.dep-kind');
+  const initial = paramsOf();
+  // 聚焦一条边只改变显示范围。展开时还给读者进入局部图之前的缩放和中心。
+  let prior = initial.has('solo') ? (initial.get('prior') ?? undefined) : undefined;
+  let restorePrior = false;
+  const camera = () => {
+    const { x1, x2, y1, y2 } = cy.extent();
+    return [
+      cy.zoom().toFixed(4),
+      String(Math.round((x1 + x2) / 2)),
+      String(Math.round((y1 + y2) / 2)),
+    ];
+  };
+  const allowed = pairs ? new Set(pairs.flatMap((e) => [e.from, e.to])) : undefined;
+  const pathOK = (p: string) =>
+    allowed ? allowed.has(p) : index.files.has(p) || (external.checked && index.incident.has(p));
+  const paths = (s: string) => (initial.get(s) ?? '').split('|').filter(pathOK);
+  const initialRoot = root;
+  let starting = true;
+  const view = initial.get('view');
+  const rel = initial.get('rel');
+  if (!initial.has('edge') && (view || rel || initial.has('node'))) {
+    external.checked = !topic && initial.has('external');
+    types.checked = !initial.has('values');
+    const kind = initial.get('binding');
+    if (kind && Array.from(flavor.options).some((o) => o.value === kind)) {
+      flavor.value = kind;
+    }
+    if (view && modes.includes(view as Mode)) {
+      mode = view as Mode;
+    }
+    focus = paths('pivot')[0] ?? root;
+    selected = paths('node')[0];
+    expanded = paths('expand');
+    shown = paths('show');
+    folded = (Object.keys(groups) as Group[]).filter((g) =>
+      initial.get('fold')?.split('|').includes(g),
+    );
+    selectedPair = rel
+      ? (pairs ?? [...index.pairs.values()]).find(
+          (e) => e.refs.some((r) => r.id === rel) || e.key === rel,
+        )
+      : undefined;
+    if (selectedPair && !view && topic && host.clientWidth < 540) {
+      selectPairScope(selectedPair);
+    }
+    solo = initial.has('solo') ? selectedPair?.key : undefined;
+    autoView = false;
+  }
   let scene = derive();
   const { default: cytoscape } = await import('cytoscape');
   if (!host.isConnected) {
@@ -327,12 +389,76 @@ export async function launchExplorer(
     style: graphStyles(),
     minZoom: 0.06,
     maxZoom: 3.6,
-    userZoomingEnabled: false,
+    // 指针滚轮交给正文。触控设备额外支持双指缩放。
+    userZoomingEnabled: matchMedia('(pointer:coarse)').matches,
     autounselectify: true,
     boxSelectionEnabled: false,
     selectionType: 'single',
     pixelRatio: 'auto',
   });
+  let pendingSave = 0;
+  function recordCanvas() {
+    if (closed || starting || host.dataset.ready !== 'true' || !host.isConnected) {
+      return;
+    }
+    const [z, cx, cyCenter] = camera();
+    const locationOfPair = selectedPair?.refs[0]?.id ?? selectedPair?.key;
+    replaceReading(
+      {
+        view: mode,
+        solo: solo ? '1' : undefined,
+        rel: locationOfPair,
+        node: selected,
+        pivot: focus === root ? undefined : focus,
+        expand: expanded.join('|'),
+        show: shown.join('|'),
+        fold: folded.join('|'),
+        external: external.checked ? '1' : undefined,
+        values: types.checked ? undefined : '1',
+        binding: flavor.value === 'all' ? undefined : flavor.value,
+        z,
+        cx,
+        cy: cyCenter,
+        prior: solo ? prior : undefined,
+        edge: undefined,
+        at: undefined,
+        section: undefined,
+      },
+      topic ? undefined : `#/files/${encodeURIComponent(root)}`,
+    );
+  }
+  // 不在每次平移时生成新的浏览历史。缩放、选择、局部展开都属于同一次阅读。
+  function scheduleView() {
+    if (starting || closed || host.dataset.ready !== 'true' || pendingSave) {
+      return;
+    }
+    pendingSave = requestAnimationFrame(() => {
+      pendingSave = 0;
+      recordCanvas();
+    });
+  }
+  function restoreCamera() {
+    const [z, x, y] =
+      restorePrior && prior
+        ? prior.split(',').map(Number)
+        : ['z', 'cx', 'cy'].map((k) => Number(initial.get(k)));
+    if (
+      !Number.isFinite(z) ||
+      z < cy.minZoom() ||
+      z > cy.maxZoom() ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y)
+    ) {
+      return;
+    }
+    const b = cy.elements().boundingBox({ includeLabels: false, includeOverlays: false });
+    const safeX = Math.min(b.x2, Math.max(b.x1, x)),
+      safeY = Math.min(b.y2, Math.max(b.y1, y));
+    cy.viewport({
+      zoom: z,
+      pan: { x: cy.width() / 2 - safeX * z, y: cy.height() / 2 - safeY * z },
+    });
+  }
   let lastHeight = canvas.clientHeight;
   const resize = new ResizeObserver(() => {
     if (!closed && host.isConnected) {
@@ -355,7 +481,10 @@ export async function launchExplorer(
   const themeWatch = new MutationObserver(() => {
     if (!closed) {
       cy.style(graphStyles());
-      void refresh();
+      cy.nodes().forEach((n) => {
+        const [, , dark, light] = groups[groupFor(n.id())];
+        n.data('fill', currentTheme() ? dark : light);
+      });
     }
   });
   themeWatch.observe(document.documentElement, {
@@ -368,6 +497,7 @@ export async function launchExplorer(
     closed = true;
     ticket++;
     abort.abort();
+    cancelAnimationFrame(pendingSave);
     themeWatch.disconnect();
     resize.disconnect();
     cy.destroy();
@@ -408,7 +538,9 @@ export async function launchExplorer(
     const seen = cy
       .edges()
       .filter((e) => ids.has(e.source().id()) && ids.has(e.target().id())).length;
-    line.textContent = `屏内 ${visible.length} 文件 · ${seen} 关系 · 拖动或适配`;
+    line.textContent = visible.length
+      ? `完整显示 ${visible.length} 文件 · ${seen} 关系 · 拖动或适配`
+      : '节点超出视口 · 拖动或适配';
   }
   function whenMoved() {
     if (!frame && !closed) {
@@ -473,6 +605,7 @@ export async function launchExplorer(
     host.dataset.files = String(scene.nodes.length);
     host.dataset.relations = String(scene.edges.length);
     host.dataset.mode = mode;
+    host.dataset.relation = selectedPair?.refs[0]?.id ?? '';
     const global =
       pairs ?? (index.incident.get(focus) ?? []).filter((e) => external.checked || !e.external);
     host.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
@@ -604,6 +737,10 @@ export async function launchExplorer(
   function edgeDetail(edge: Pair) {
     detail.scrollTop = 0;
     const names = displayNames([...new Set([edge.from, edge.to, ...scene.nodes])]);
+    const reverse = index.pairs.get(pairKey(edge.to, edge.from));
+    const inbound = reverse
+      ? `<a href="#/files/${encodeURIComponent(reverse.from)}?view=down&rel=${encodeURIComponent(reverse.key)}">核对反向引用 · L${reverse.declarations[0].line} ↗</a>`
+      : '本版库存未解析到反向直接引用。';
     const related = [...(index.companions.get(edge.key) ?? [])].sort(
       (a, b) => Number(b.topic === doc?.metadata.topic) - Number(a.topic === doc?.metadata.topic),
     );
@@ -611,8 +748,8 @@ export async function launchExplorer(
     <div class="dep-paths"><button data-end="from">${h(edge.from)}</button> → <button data-end="to">${h(edge.to)}</button></div>
     ${edge.declarations.map((e) => `<div class="dep-declaration"><button data-ref="${h(e.from)}#L${e.line}" title="查看来源并复制行号">L${e.line}${e.endLine && e.endLine !== e.line ? `–${e.endLine}` : ''}${e.column ? ` · 列 ${e.column}` : ''}</button> <b>${declarationTitle(e)}</b> <code>${h(e.specifier)}</code><p>${h(memberNames(e))}</p></div>`).join('')}
     <div class="dep-detail-links">${edge.refs.map((r) => (doc && doc.id === r.doc ? `<button data-proof="${h(r.id)}">定位证据 · ${h(r.id)} ↓</button>` : `<a href="${docRoute(r.doc, undefined, r.id)}">专题 ${h(r.topic)} · ${h(r.id)} ↗</a>`)).join('') || '<span>库存直接导入，未收录为专题关系。</span>'}
-    ${textButton('row', '定位导入明细')}</div>
-    ${related.length ? `<div class="dep-follow"><b>同一文件对的调用页依据</b>${related.map((r) => `<a title="${h(r.claim)}" href="${docRoute(r.doc, undefined, r.id)}">${h(r.id)} · ${h(r.symbols)} ↗</a>`).join('')}</div>` : ''}`;
+    ${textButton('isolate', solo ? '恢复其他关系' : '只看这条边')}${textButton('row', '定位导入明细')}</div>
+    ${related.length ? `<div class="dep-follow"><b>同一文件对的调用页依据</b>${related.map((r) => `<a title="${h(r.claim)}" href="${docRoute(r.doc, undefined, r.id)}">${h(r.id)} · ${h(r.symbols)} ↗</a>`).join('')}</div>` : ''}<div class="dep-follow"><span>${inbound}</span><span>引用方消费目标模块的声明。通过宿主注入的协作需另看调用页。</span></div>`;
     detail.hidden = false;
   }
   function highlight() {
@@ -654,9 +791,15 @@ export async function launchExplorer(
     selected = path;
     focus = path;
     selectedPair = undefined;
+    if (solo) {
+      solo = undefined;
+      void refresh();
+      return;
+    }
     controls();
     highlight();
     detail.scrollIntoView({ block: 'nearest' });
+    recordCanvas();
   }
   function pickEdge(e: Pair) {
     autoView = false;
@@ -665,13 +808,21 @@ export async function launchExplorer(
     controls();
     highlight();
     detail.scrollIntoView({ block: 'nearest' });
+    recordCanvas();
   }
   function clearSelection() {
+    const isolated = solo;
+    solo = undefined;
     selected = undefined;
     selectedPair = undefined;
     focus = scene.pivot;
+    if (isolated) {
+      void refresh();
+      return;
+    }
     highlight();
     controls();
+    recordCanvas();
   }
   async function refresh() {
     const active = ++ticket;
@@ -689,6 +840,9 @@ export async function launchExplorer(
     }
     if (selectedPair) {
       selectedPair = lookup(selectedPair.key);
+      if (!selectedPair) {
+        solo = undefined;
+      }
     }
     controls();
     loading.hidden = false;
@@ -720,8 +874,16 @@ export async function launchExplorer(
       });
       cy.resize();
       adapt();
+      if (starting || restorePrior) {
+        restoreCamera();
+        if (restorePrior) {
+          prior = undefined;
+          restorePrior = false;
+        }
+      }
       highlight();
       host.dataset.font = String(geo.font);
+      host.dataset.relation = selectedPair?.refs[0]?.id ?? '';
       // 将实际绘制的几何结果与 ELK 输出分开记录，捕获批量装载、缩放或样式引入的偏差。
       host.dataset.clipped = String(
         cy.nodes().filter((n) => {
@@ -751,6 +913,9 @@ export async function launchExplorer(
         }).length,
       );
       host.dataset.ready = 'true';
+      if (!starting) {
+        recordCanvas();
+      }
       loading.hidden = true;
     } catch (err: unknown) {
       if (closed || active !== ticket) {
@@ -770,6 +935,7 @@ export async function launchExplorer(
     external.checked = false;
   }
   function clean() {
+    solo = undefined;
     selectedPair = undefined;
     selected = undefined;
     focus = root;
@@ -830,9 +996,6 @@ export async function launchExplorer(
           } else {
             selectPairScope(hit.edge);
           }
-        }
-        if (!doc && index.files.has(root)) {
-          history.replaceState({}, '', `#/files/${encodeURIComponent(root)}`);
         }
         void refresh().then(() => {
           if (!closed && !detail.hidden) {
@@ -927,8 +1090,10 @@ export async function launchExplorer(
     if (document.fullscreenElement === host) {
       await document.exitFullscreen();
     }
-    host.classList.remove('dep-expanded');
-    changeFull();
+    if (host.classList.contains('dep-expanded')) {
+      host.classList.remove('dep-expanded');
+      changeFull();
+    }
   }
   host.addEventListener('atlas-focus', (event) => {
     const id = (event as CustomEvent<string>).detail;
@@ -965,6 +1130,9 @@ export async function launchExplorer(
       return;
     }
     const data = btn.dataset;
+    if (data.mode || data.group) {
+      solo = undefined;
+    }
     if (data.mode || data.group || data.action === 'expand' || data.action === 'more-neighbors') {
       autoView = false;
     }
@@ -996,6 +1164,7 @@ export async function launchExplorer(
       return;
     }
     if (data.proof) {
+      recordCanvas();
       void exitFull().then(() => options.evidence(data.proof ?? ''));
       return;
     }
@@ -1021,6 +1190,35 @@ export async function launchExplorer(
         break;
       case 'fit':
         adapt(true);
+        break;
+      case 'isolate':
+        if (!solo) {
+          prior = camera().join(',');
+        } else {
+          restorePrior = !!prior;
+        }
+        solo = solo ? undefined : selectedPair?.key;
+        void refresh().then(() => {
+          if (!closed) {
+            canvas.scrollIntoView({ block: 'center' });
+          }
+        });
+        break;
+      case 'restore':
+        root = initialRoot;
+        clean();
+        resetFilters();
+        autoView = topic;
+        mode = topic ? 'all' : 'overview';
+        field.value = '';
+        results.hidden = true;
+        filters.hidden = true;
+        control('filters').setAttribute('aria-expanded', 'false');
+        void refresh().then(() => {
+          if (!closed) {
+            host.scrollIntoView({ block: 'start' });
+          }
+        });
         break;
       case 'layout':
         void refresh();
@@ -1163,4 +1361,22 @@ export async function launchExplorer(
     }
   });
   await refresh();
+  if (closed || !host.isConnected) {
+    return;
+  }
+  starting = false;
+  cy.on('viewport dragfree', scheduleView);
+  if (!initial.has('edge') && !initial.has('section')) {
+    const returned = resumeReading();
+    if (!returned && (selectedPair || selected || view)) {
+      host.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    if (returned && (selectedPair || selected)) {
+      const y = canvas.getBoundingClientRect().top;
+      const marker = cy.elements('.chosen').renderedBoundingBox();
+      if (y + marker.y1 < 72 || y + marker.y2 > innerHeight - 16) {
+        canvas.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    }
+  }
 }

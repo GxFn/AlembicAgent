@@ -1,5 +1,6 @@
 import { readScale, relationLabel, sequenceSteps, splitEdgeLabel } from './guide';
 import type { AtlasDocument } from './model';
+import { paramsOf, replaceReading } from './reading-state';
 import { icon } from './visuals';
 
 let mermaidModule: Promise<typeof import('mermaid')['default']> | undefined;
@@ -238,6 +239,9 @@ export class DiagramScope {
       };
       button('read').onclick = () => fitCanvas('read');
       button('reset').onclick = () => fitCanvas('fit');
+      const saveScale = () => {
+        replaceReading({ figure: diagram.id, ratio: scale.toFixed(4) });
+      };
       const zoom = (by: number) => {
         const x = (viewport.scrollLeft + viewport.clientWidth / 2) / scale;
         const y = (viewport.scrollTop + viewport.clientHeight / 2) / scale;
@@ -246,6 +250,7 @@ export class DiagramScope {
         layout();
         viewport.scrollLeft = x * scale - viewport.clientWidth / 2;
         viewport.scrollTop = y * scale - viewport.clientHeight / 2;
+        saveScale();
       };
       button('in').onclick = () => zoom(1.2);
       button('out').onclick = () => zoom(1 / 1.2);
@@ -401,9 +406,18 @@ export class DiagramScope {
         const next = required(panel.querySelector<HTMLButtonElement>('[data-dir="1"]'));
         const proof = required(panel.querySelector<HTMLButtonElement>('.step-proof'));
         let current = 0;
-        const change = (i: number) => {
+        const change = (i: number, save = false) => {
           current = Math.max(0, Math.min(steps.length - 1, i));
           const step = steps[current];
+          if (save) {
+            replaceReading({
+              trace: step.edge,
+              edge: undefined,
+              section: undefined,
+              figure: diagram.id,
+              ratio: scale.toFixed(4),
+            });
+          }
           panel.hidden = false;
           toggle.setAttribute('aria-expanded', 'true');
           prev.disabled = current === 0;
@@ -437,8 +451,8 @@ export class DiagramScope {
           clear();
         };
         stepAt = change;
-        prev.onclick = () => change(current - 1);
-        next.onclick = () => change(current + 1);
+        prev.onclick = () => change(current - 1, true);
+        next.onclick = () => change(current + 1, true);
         required(panel.querySelector<HTMLButtonElement>('.step-close')).onclick = close;
         toggle.onclick = () => {
           if (panel.hidden) {
@@ -453,14 +467,22 @@ export class DiagramScope {
         host.addEventListener('keydown', (e) => {
           if (!panel.hidden && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
             e.preventDefault();
-            change(current + (e.key === 'ArrowRight' ? 1 : -1));
+            change(current + (e.key === 'ArrowRight' ? 1 : -1), true);
           }
         });
       }
       host.addEventListener('atlas-focus', (event) => {
         const id = (event as CustomEvent<string>).detail;
         clear();
-        fitCanvas('read');
+        const params = paramsOf();
+        const percent = Number(params.get('ratio'));
+        if (params.get('figure') === diagram.id && percent >= 0.15 && percent <= 3.5) {
+          scale = percent;
+          mode = 'manual';
+          layout();
+        } else if (!viewport.hidden || !steps.length) {
+          fitCanvas('read');
+        }
         const i = steps.findIndex((s) => s.edge === id);
         if (stepAt && i >= 0) {
           stepAt(i);
@@ -479,6 +501,13 @@ export class DiagramScope {
         line?.classList.add('edge-lit');
       });
       switchView(host.clientWidth < 540 && list.children.length > 0);
+      const saved = paramsOf();
+      const manual = Number(saved.get('ratio'));
+      if (saved.get('figure') === diagram.id && manual >= 0.15 && manual <= 3.5) {
+        mode = 'manual';
+        scale = manual;
+        layout();
+      }
       if (viewport.hidden && stepAt) {
         stepAt(0);
       }
@@ -507,8 +536,46 @@ export class DiagramScope {
       });
     } catch (err: unknown) {
       if (this.active && host.isConnected) {
-        host.dataset.ready = 'error';
-        host.innerHTML = `<p class="error-panel">无法加载文件依赖。${escapeHtml(err instanceof Error ? err.message : '请重新加载此页')}</p>`;
+        const reason = err instanceof Error ? err.message : '文件图模块不可用';
+        const doc = options.doc;
+        const source = doc?.diagrams[0];
+        if (doc && source) {
+          // 文件图分块不可用时仍从同版正典渲染。Mermaid 自身失败时会保留文本图源。
+          host.className = 'diagram-host';
+          host.dataset.ready = 'fallback';
+          await this.mermaid(
+            host,
+            source,
+            (text) => {
+              const id = text.match(/E-[A-Z0-9-]+-\d{2}/u)?.[0];
+              if (id && doc.rows.some((r) => r.id === id)) {
+                options.evidence(id);
+                return;
+              }
+              const file = doc.metadata.sourcePaths.filter(
+                (p) => p === text || p.endsWith(`/${text}`),
+              );
+              if (file.length === 1) {
+                options.source(file[0]);
+              }
+            },
+            doc,
+            new Map(doc.rows.map((row) => [row.id, 'import'])),
+          );
+          if (this.active && host.isConnected) {
+            host.insertAdjacentHTML(
+              'beforebegin',
+              `<details class="warning-panel"><summary>文件探索器未加载，已切换到本页静态图源和证据表。</summary>${escapeHtml(reason)}</details>`,
+            );
+            const selected = paramsOf().get('rel');
+            if (selected) {
+              host.dispatchEvent(new CustomEvent('atlas-focus', { detail: selected }));
+            }
+          }
+        } else {
+          host.dataset.ready = 'error';
+          host.innerHTML = `<p class="error-panel">文件探索器暂不可用。<a href="#/doc/file-index">阅读文件索引</a></p><details><summary>加载诊断</summary>${escapeHtml(reason)}</details>`;
+        }
       }
     }
   }

@@ -10,6 +10,7 @@ verifiedAt: 2026-12-12
 baselineCommit: 48cf4408e67246ca6d2eb519d9ba00538879f330
 documentationOwner: AlembicAgent 架构文档维护者
 sourcePaths:
+  - src/agent/runtime/toolPipeline/accessGates.ts
   - src/agent/runtime/toolPipeline/engine.ts
   - src/agent/runtime/MessageAdapter.ts
   - src/agent/runtime/AgentRuntime.ts
@@ -27,7 +28,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:262baf3a347a5bcffda56b12ae0ba55d6e414e57a51528e2c426a6b9d7dae5ce
+sourceFingerprint: sha256:a9ae14c6197f522637dece96313146963eec0781257f321145fdc96ccc6239cd
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"
@@ -140,12 +141,56 @@ flowchart TB
 - 看起来近似私有字段的业务字段仍保留。　`test/runtime-bridge-private-fields.test.ts#case:keeps%20business%20fields%20whose%20names%20only%20resemble%20private%20fields`
 - 模型边界不会把任意非 JSON 文本当成结构化对象清理。　`test/runtime-bridge-private-fields.test.ts#case:keeps%20plain%2C%20non-JSON%20text%20untouched`
 
+## 六种条件，结果分别停在哪里？
+
+每条箭头表示一项独立测试的条件与结果。行号定位到真实声明和整条用例。步骤内部的先后次序仍需对照实现，六项记录没有合并成一条生产轨迹。
+
+```mermaid
+flowchart LR
+  accTitle: 文件问答的六种可观察结果
+  accDescr: 从每个条件追到独立断言，分清第二轮、回执与服务状态。
+  c1["读取成功"]
+  r1["第二轮有原文"]
+  c1 -->|"E-READ-01 断言"| r1
+  c2["请求被拒绝"]
+  r2["第二轮有拒绝消息"]
+  c2 -->|"E-READ-02 断言"| r2
+  c3["回执后取消"]
+  r3["已读取，未发第二轮"]
+  c3 -->|"E-READ-03 断言"| r3
+  c4["部分读取"]
+  r4["第二轮有内容和错误"]
+  c4 -->|"E-READ-04 断言"| r4
+  c5["预检取消"]
+  r5["未建运行实例"]
+  c5 -->|"E-READ-05 断言"| r5
+  c6["模型超时"]
+  r6["首轮未完成"]
+  c6 -->|"E-READ-06 断言"| r6
+```
+
+### 本图术语说明
+
+| 术语 | 说明 |
+| --- | --- |
+| 第二轮 | 脚本提供方第二次收到的请求，直接检查消息内容。 |
+| 成功信封 | 适配器对一次工具结果的记录。对照取消分支，已经完成的读取仍然保留。 |
+
+| 编号 | 代码依据 | 测试依据 | 断言范围 |
+| --- | --- | --- | --- |
+| E-READ-01 | `src/agent/runtime/MessageAdapter.ts#SimpleArrayAdapter.appendToolResult` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` | 模型调用两次。第二次请求中对应原调用标识的工具消息含 answer = 42。路由信封的标识与模型调用标识不同。 |
+| E-READ-02 | `src/agent/runtime/toolPipeline/accessGates.ts#allowlistGate` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:denied%3A%20an%20unadvertised%20tool%20never%20reaches%20the%20host%20router` | 提议的是未列出的终端工具。执行上下文和路由调用均为零。第二次请求包含按 pilot-denied 配对的拒绝，结果没有路由信封。 |
+| E-READ-03 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.processToolCalls` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:cancel-after%3A%20confirmed%20receipt%20survives%20interruption%20before%20the%20next%20turn` | 运行历史中保留一个成功信封。宿主在工具回调中请求取消，服务返回 aborted，模型只调用一次。 |
+| E-READ-04 | `src/agent/runtime/toolReceipt.ts#projectToolReceipt` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:partial%3A%20one%20missing%20file%20preserves%20the%20successful%20read%20in%20a%20partial%20envelope` | 服务成功，信封为 partial。第二轮同一工具消息里同时包含 42、缺失的文件名和错误提示。 |
+| E-READ-05 | `src/agent/service/AgentService.ts#AgentService.run` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:cancel-before%3A%20preflight%20cancellation%20skips%20builder%2C%20model%20and%20router` | 运行状态为 aborted，未调用构建器、模型或工具路由，工具记录为空。 |
+| E-READ-06 | `src/agent/runtime/AgentRuntime.ts#AgentRuntime.executeRun` | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:timeout%3A%20owned%20deadline%20returns%20a%20timeout%20without%20fabricating%20a%20receipt` | 运行状态为 timeout，只请求一次模型，没有路由调用或工具记录。 |
+
 ## 两层状态并列读取
 
 | 场景 | Service | 工具记录／信封 | 定位的断言 |
 | --- | --- | --- | --- |
 | 成功 | success | success 信封 | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:success%3A%20receipt%20is%20returned%20to%20the%20second%20model%20turn%20and%20projected%20by%20Service` |
-| 白名单拒绝后文本结束 | success | error payload，无 Router 信封 | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:denied%3A%20an%20unadvertised%20tool%20never%20reaches%20the%20host%20router` |
+| 白名单拒绝后文本结束 | success | 第二轮有拒绝消息，无 Router 信封 | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:denied%3A%20an%20unadvertised%20tool%20never%20reaches%20the%20host%20router` |
 | 开工前取消 | aborted | 零工具记录 | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:cancel-before%3A%20preflight%20cancellation%20skips%20builder%2C%20model%20and%20router` |
 | 回执后取消 | aborted | success 信封保留 | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:cancel-after%3A%20confirmed%20receipt%20survives%20interruption%20before%20the%20next%20turn` |
 | 模型端口挂起 | timeout | 零工具记录 | `alembic-agent-architecture-atlas/test/pilot.test.ts#case:timeout%3A%20owned%20deadline%20returns%20a%20timeout%20without%20fabricating%20a%20receipt` |

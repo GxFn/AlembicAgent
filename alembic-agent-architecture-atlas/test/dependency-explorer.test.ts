@@ -306,3 +306,15 @@ it('目录、工具注册与执行之间只保留两组共同依赖产生的一�
     expect(routeCrossings([...result.routes.values()])).toBeLessThanOrEqual(1);
   }
 });
+
+it('交叉处可只看选中边，恢复后仍保留原有关系，拒绝伪造或越过专题的选择', () => {
+  const pairs = topicPairs(idx, doc);
+  const base = { root: a, mode: 'all' as const, pairs };
+  const before = chooseView(idx, base);
+  const focus = chooseView(idx, { ...base, solo: pairs[1].key });
+  expect(focus.nodes.sort()).toEqual([a, c].sort());
+  expect(focus.edges.map((e) => e.key)).toEqual([pairs[1].key]);
+  expect(focus.hiddenEdges).toBe(before.edges.length - 1);
+  expect(chooseView(idx, { ...base, solo: pairKey(b, d) }).edges).toEqual(before.edges);
+  expect(chooseView(idx, base)).toEqual(before);
+});

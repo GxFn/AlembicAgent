@@ -3,7 +3,7 @@ import { readerSections } from './sections';
 
 export const route = [
   ['00-project-overview', '项目总览', '谁负责一次问答'],
-  ['13-complete-sequence', '执行主线', '跟着一行代码走完两轮'],
+  ['13-complete-sequence', '业务主线', '跟着 42 走完两轮'],
   ['00-core-objects', '核心对象', '请求怎样对上回执'],
   ['00-design-principles', '设计原则', '为什么取消不等于回滚'],
 ] as const;

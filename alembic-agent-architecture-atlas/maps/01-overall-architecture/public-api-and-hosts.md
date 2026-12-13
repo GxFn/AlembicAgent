@@ -52,7 +52,7 @@ contractPaths:
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:3de49ec2d6261fd5c07d9a76c7fd186d5c6ca88c25a7576720cdcb57756f6413
+sourceFingerprint: sha256:ca1d35550b297c80d72f0995aa76effaac0629e0eee878ff8215bd91a241d722
 testEvidence: anchored
 externalContracts:
   - Core 仅以公开包合同或宿主注入端口出现；此页不复制、审阅或验收 Core 内部实现。

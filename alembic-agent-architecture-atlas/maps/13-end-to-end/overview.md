@@ -31,7 +31,7 @@ contractPaths: []
 refreshTriggers:
   - package.json
   - tsconfig.json
-sourceFingerprint: sha256:c6f90a66a44055de60e8965f91c43136c853e2008777a76ae641f9dfc5f532ba
+sourceFingerprint: sha256:2ec2f11696e12bd658792737b064f1a5101d217bf6a6cd826da2a599bce41f0f
 testEvidence: anchored
 externalContracts:
   - "@alembic/core：公开包端口，本图不递归扫描其实现；宿主装配只核对本仓契约。"

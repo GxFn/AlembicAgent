@@ -26,6 +26,8 @@
 | [model.ts](../src/model.ts) | 浏览器数据类型、路由、搜索和证据资格判断；区分当前、过期、历史及未记录。 |
 | [sections.ts](../src/sections.ts) | 稳定标题定位、同名段落处理与搜索片段。 |
 | [diagrams.ts](../src/diagrams.ts) | Mermaid 图、时序讲解、画布切换与资源释放。 |
+| [journey.ts](../src/journey.ts) 与 [journey.css](../src/journey.css) | 选择独立受控情境，按实际分支投影八个角色的运行交接。将每项终点绑定到相应的 E-READ 断言，保留原静态时序。 |
+| [reading-state.ts](../src/reading-state.ts) | 同一阅读项内通过 URL 和浏览器历史保留条件、步骤、画布和返回位置。返回只接受本站阅读路由。 |
 | [dependencies.ts](../src/dependencies.ts) | 以完整路径和方向构建索引，将专题行匹配到对应版本的导入，计算搜索、折叠和局部探索范围。 |
 | [dependency-layout.ts](../src/dependency-layout.ts) | ELK 分层、正交路径、端口坐标换算和响应式间距。 |
 | [dependency-explorer.ts](../src/dependency-explorer.ts) | 专题和文件索引共用的 Cytoscape 画布、筛选、选择、证据定位和键盘列表。 |
@@ -140,3 +142,12 @@
 ELK 先按 RIGHT 和 ORTHOGONAL 布局。标准节点内容区 190 × 64，内边距 10，基准字体 15 px。层距从 92、节点间距从 54 开始，根据长链和分支调整。手机和紧凑窗口先检查能否完整阅读，空间不足时从入口及邻居开始。标题的隐藏数按当前范围计算，平移时右下角另报屏内完整显示的节点和两端都在屏内的关系。
 
 [来源测试](../test/dependency-sources.test.mjs)核对正典端点、成员、行号和行为页链接。[交互模型测试](../test/dependency-explorer.test.ts)覆盖搜索、声明筛选、同名路径、缺边拒绝、双向引用和几何转换。`?verify=1` 仍然验证全部 Mermaid 图源。检查文件画布还需要浏览器逐页阅读和交互，见[本轮记录](../planning/2026-12-12-dependencies.md)。
+
+
+## 源码行段与运行故事
+
+[位置索引](../scripts/source-locations.mjs)只处理正文中有锚点、能由当前文件摘要确认的声明及测试。它记录起止行，不向浏览器发送文件全文。多个同名定义保留多段位置，不能将同名当作测试执行的唯一身份。历史版本缺少位置时不借用当前的行号。
+
+[业务主线](../maps/13-end-to-end/complete-sequence.md)按已有代码关系和六个样板输入投影教学时序。每个交接引用现有实现依据，六个结果各自绑定一个直接用例。切换条件不发出工具请求。正常路径的三张静态时序保留原编号，发生中断时查看[对应结果的断言](../maps/13-end-to-end/receipt-and-recovery.md)。[知识提交去向](../maps/08-evidence-knowledge/failure-and-receipts.md)属于另一组观察。
+
+文件图链接保存当前文件、真正在该版索引中存在的关系、筛选与局部展开集合。重新打开时先按相同范围布局，再恢复视口中心和缩放。若画面变窄或关系上移到固定栏后方，会把关系重新带回可见区域。手动拖动后的任意节点坐标不写入链接。

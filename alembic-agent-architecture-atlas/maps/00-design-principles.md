@@ -26,7 +26,7 @@ contractPaths:
   - package.json
 refreshTriggers:
   - tsconfig.json
-sourceFingerprint: sha256:c71b83ff8cb89e80105ecf1d781ade1c30789fa5056552d7365cba5c189de5e8
+sourceFingerprint: sha256:1b92026273c3a1ed2c89de631fe34a2b1e67740ec060a2e7223a011f1069191c
 testEvidence: anchored
 generatedBy: mixed
 ---
