@@ -13,7 +13,30 @@ export function interleavedBest(
   return { baseline: baselineBest, candidate: candidateBest };
 }
 
-/** 交错测量多个实现（每轮依次各跑一遍），各取最小值（毫秒）。 */
+// Linux 上线程 CPU 计数可能按约 1ms 的粒度更新。单次测短输入会读到 0 或 1 个刻度，
+// 取最小值后分母甚至为 0。每次采样都累积完整输入批次，取每批均值，不给耗时垫底。
+const MIN_SAMPLE_MICROS = 20_000;
+const MAX_SAMPLE_BATCHES = 4096;
+
+function measureBatch(
+  inputs: readonly string[],
+  implementation: (text: string) => unknown
+): number {
+  const started = process.threadCpuUsage();
+  for (let batches = 1; batches <= MAX_SAMPLE_BATCHES; batches++) {
+    for (const input of inputs) {
+      implementation(input);
+    }
+    const { user, system } = process.threadCpuUsage(started);
+    const micros = user + system;
+    if (micros >= MIN_SAMPLE_MICROS) {
+      return micros / batches / 1000;
+    }
+  }
+  throw new Error(`Insufficient thread CPU time after ${MAX_SAMPLE_BATCHES} redaction batches`);
+}
+
+/** 交错测量多个实现，各取多轮采样中最小的每批耗时（毫秒）。 */
 export function bestOf(
   inputs: readonly string[],
   implementations: ReadonlyArray<(text: string) => unknown>,
@@ -22,12 +45,8 @@ export function bestOf(
   const best = implementations.map(() => Number.POSITIVE_INFINITY);
   for (let round = 0; round < rounds; round++) {
     for (const [slot, implementation] of implementations.entries()) {
-      const started = process.threadCpuUsage();
-      for (const input of inputs) {
-        implementation(input);
-      }
-      const { user, system } = process.threadCpuUsage(started);
-      best[slot] = Math.min(best[slot] ?? Number.POSITIVE_INFINITY, (user + system) / 1000);
+      const elapsed = measureBatch(inputs, implementation);
+      best[slot] = Math.min(best[slot] ?? Number.POSITIVE_INFINITY, elapsed);
     }
   }
   return best;
