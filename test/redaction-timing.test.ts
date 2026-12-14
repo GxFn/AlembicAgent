@@ -27,7 +27,19 @@ test('preserves sub-millisecond batch costs and ratios on a millisecond CPU cloc
   expect(timing.candidate / timing.baseline).toBe(4);
 });
 
+test('keeps measuring fast scanner paths beyond 4096 batches', () => {
+  let micros = 0;
+  vi.spyOn(process, 'threadCpuUsage').mockImplementation((previous) => ({
+    user: micros - (previous?.user ?? 0),
+    system: 0,
+  }));
+  const [elapsed] = bestOf(['sample'], [() => micros++], 1);
+  expect(micros).toBeGreaterThanOrEqual(20_000);
+  expect(elapsed).toBe(0.001);
+});
+
 test('fails explicitly when the CPU clock does not advance', () => {
   vi.spyOn(process, 'threadCpuUsage').mockReturnValue({ user: 0, system: 0 });
+  vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(10_000);
   expect(() => bestOf(['sample'], [() => undefined], 1)).toThrow('Insufficient thread CPU time');
 });

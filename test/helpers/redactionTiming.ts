@@ -16,24 +16,32 @@ export function interleavedBest(
 // Linux 上线程 CPU 计数可能按约 1ms 的粒度更新。单次测短输入会读到 0 或 1 个刻度，
 // 取最小值后分母甚至为 0。每次采样都累积完整输入批次，取每批均值，不给耗时垫底。
 const MIN_SAMPLE_MICROS = 20_000;
-const MAX_SAMPLE_BATCHES = 4096;
+const SAMPLE_DEADLINE_MS = 5_000;
 
 function measureBatch(
   inputs: readonly string[],
   implementation: (text: string) => unknown
 ): number {
+  const deadline = performance.now() + SAMPLE_DEADLINE_MS;
   const started = process.threadCpuUsage();
-  for (let batches = 1; batches <= MAX_SAMPLE_BATCHES; batches++) {
-    for (const input of inputs) {
-      implementation(input);
+  let batches = 0;
+  let target = 1;
+  do {
+    for (; batches < target; batches++) {
+      for (const input of inputs) {
+        implementation(input);
+      }
     }
     const { user, system } = process.threadCpuUsage(started);
     const micros = user + system;
     if (micros >= MIN_SAMPLE_MICROS) {
       return micros / batches / 1000;
     }
-  }
-  throw new Error(`Insufficient thread CPU time after ${MAX_SAMPLE_BATCHES} redaction batches`);
+    // 预过滤命中时一批可能只用微秒。倍增到下一次读钟，仅限制两次读钟间的批数，
+    // 不限制总批数。独立墙钟只负责识别计时异常，不参与倍率计算。
+    target += Math.min(target, 4096);
+  } while (performance.now() < deadline);
+  throw new Error(`Insufficient thread CPU time after ${batches} redaction batches`);
 }
 
 /** 交错测量多个实现，各取多轮采样中最小的每批耗时（毫秒）。 */
