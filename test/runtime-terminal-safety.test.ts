@@ -679,7 +679,7 @@ describe('runtime terminal.exec safety', () => {
       'find . -ok touch changed.txt ;',
       'rg --pre=./script pattern src',
       'git diff --output output.patch',
-      'git diff --out${EMPTY}put=output.patch',
+      `git diff --out\${EMPTY}put=output.patch`,
       'tsc --noEmit=false',
       'tsc --noEmit false',
       'tsc --noEmit true --noEmit false',
@@ -2283,17 +2283,32 @@ describe('Evolution code execution disabled until the host read-only sandbox lan
     }
   });
 
-  // 开关恢复前必须先修的两条已确认绕过（见 terminalSafety.ts 的 EVOLUTION_CODE_EXECUTION_ENABLED 注释）。
-  // 保留规则今天仍放行它们，所以用 it.fails 逐条记录：修好其中一条时对应用例会变红，届时去掉它的 .fails
-  // 并补上等价写法；两条都修好之后才考虑恢复开关。
-  it.fails('retained node --test rules still accept the unquoted glob in a space-separated pattern value (must fix before restoring)', () => {
-    const command = 'node --test --test-name-pattern scripts/* test/a.test.mjs';
-    expect(__testingRetainedCodeExecutionRules.check(command, evolutionBins).safe).toBe(false);
+  // 同时核对保留规则与生产开关。修正静态判定后，生产仍须等待宿主只读沙箱。
+  it.each([
+    'node --test --test-name-pattern scripts/* test/a.test.mjs',
+    'node --test --test-skip-pattern scripts/? test/a.test.mjs',
+    'node --test --test_name_pattern "scripts/"[ab] test/a.test.mjs',
+  ])('rejects expandable node option values in retained rules: %s', (command) => {
+    expectAllowlistVerdict(command, evolutionBins, 'allowlist-node-option-value');
   });
 
-  it.fails('retained package-script rules still pass file arguments through to typecheck (must fix before restoring)', () => {
-    const command = 'npm run typecheck -- test/a.test.ts';
-    expect(__testingRetainedCodeExecutionRules.check(command, evolutionBins).safe).toBe(false);
+  it.each([
+    'npm run typecheck -- test/a.test.ts',
+    'pnpm run typecheck test/a.test.ts',
+    'yarn run build:check -- -- test/a.test.ts',
+    'npm run lint:check -s test/a.test.ts',
+  ])('rejects positional files for non-test scripts in retained rules: %s', (command) => {
+    expectAllowlistVerdict(command, evolutionBins, 'allowlist-package-manager-argument');
+  });
+
+  it.each([
+    "node --test --test-name-pattern 'scripts/*' test/a.test.mjs",
+    'node --test --test-skip-pattern "scripts/?" test/a.test.mjs',
+    'node --test --test-name-pattern scripts/\\* test/a.test.mjs',
+    'npm run test:unit -- test/a.test.ts',
+    'pnpm run typecheck --silent',
+  ])('retains literal patterns and supported test filters without enabling execution: %s', (command) => {
+    expectAllowlistVerdict(command, evolutionBins, null);
   });
 
   it('tells the Evolution model that test and lint commands are disabled', () => {

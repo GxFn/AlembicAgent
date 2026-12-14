@@ -87,7 +87,7 @@ const READONLY_BIOME_COMMANDS = new Set(['check', 'ci']);
  *
  * 为什么关闭：只读 allowlist 是 Evolution 唯一的只读屏障——宿主 SandboxExecutorBridge 目前不读
  * opts.intent，仍按固定的可写项目目录 profile 执行。测试运行器、包管理器脚本与 eslint 本身就会执行仓库代码，
- * 静态参数检查已三次被审计找到绕过，最近一次确认的两条见下方“恢复前必须先修”。所以在宿主真正提供只读
+ * 静态参数检查已三次被审计找到绕过，最近一次确认的两条见下方保留规则。所以在宿主真正提供只读
  * 文件系统之前，这类命令整体不运行，而不是继续追加参数规则。
  *
  * 关闭时拒绝（规则 allowlist-code-execution-disabled，不看参数）：
@@ -100,8 +100,7 @@ const READONLY_BIOME_COMMANDS = new Set(['check', 'ci']);
  * wc、find（写类/执行类参数黑名单不变）、tsc --noEmit、biome check/ci —— 它们只读取文件，不加载仓库里的 JS。
  *
  * 恢复条件：宿主 SandboxExecutorBridge 按 intent 为 Evolution 启用只读文件系统并验收通过（L4-P38 / I47）。
- * 恢复前必须先修掉两条已确认的绕过（规则代码保留在 checkNodeSubcommand 与 checkPackageManagerSubcommand /
- * checkRunnerPassthrough，开关恢复后仍要用）：
+ * 保留规则另行阻断下列两种写法，不能据此提前打开开关：
  * 1.（高）'node --test --test-name-pattern scripts/* test/a.test.mjs'：空格写法的需值选项把紧随的 token
  *    当作值，但宿主 /bin/sh 先做路径名展开，未加引号的 scripts/* 展开成多个词，第一个成为 pattern 值，其余成为
  *    --test 的位置参数被执行；
@@ -1211,7 +1210,7 @@ function isEvidenceInvocation(bin: string, args: readonly ShellWord[]): boolean 
     return false;
   }
   const values = args.map((word) => word.value);
-  return findDeniedOption(bin, values) === null && checkReadonlySubcommand(bin, values).safe;
+  return findDeniedOption(bin, values) === null && checkReadonlySubcommand(bin, values, args).safe;
 }
 
 /**
@@ -3706,7 +3705,7 @@ function evaluateTerminalCommandAllowlist(
     return { bin, args, result: deniedOptionBlock(bin, deniedOption) };
   }
 
-  return { bin, args, result: checkReadonlySubcommand(bin, args) };
+  return { bin, args, result: checkReadonlySubcommand(bin, args, words.commands[0].slice(1)) };
 }
 
 export function containsShellMeta(value: string): boolean {
@@ -3945,6 +3944,8 @@ function someUnquotedChar(
 interface ShellWord {
   /** 去引号、解转义后的静态文本；命令替换的位置以 SUBSTITUTION_MARK 占位。 */
   value: string;
+  /** 未引用、未转义的路径名通配符。去引号后的 value 无法单独判断这个词会不会展开。 */
+  unquotedGlob?: true;
   /**
    * 运行时才确定的部分：'command-substitution' 是反引号或 $(...) 的输出；'parameter-expansion' 是
    * $VAR、$1、"$@"、${VAR} 等参数展开（可能为空，未加引号时还会再切词）；
@@ -4036,6 +4037,7 @@ function parseSimpleShellWords(
   let hasWord = false;
   let substituted = false;
   let expanded = false;
+  let unquotedGlob = false;
   let wordStart = 0;
   let sawCommentStart = false;
   let quote: '"' | "'" | null = null;
@@ -4043,6 +4045,9 @@ function parseSimpleShellWords(
     if (hasWord) {
       words.push(current);
       const word: ShellWord = { value: current };
+      if (unquotedGlob) {
+        word.unquotedGlob = true;
+      }
       if (substituted) {
         word.dynamic = 'command-substitution';
       } else if (expanded) {
@@ -4058,6 +4063,7 @@ function parseSimpleShellWords(
       hasWord = false;
       substituted = false;
       expanded = false;
+      unquotedGlob = false;
     }
   };
   const fail = (error: string): ShellLexResult => ({ ok: false, error });
@@ -4231,6 +4237,9 @@ function parseSimpleShellWords(
     if (/\s/.test(char)) {
       flushWord(i);
       continue;
+    }
+    if (SHELL_GLOB_CHARS.has(char)) {
+      unquotedGlob = true;
     }
     current += char;
     hasWord = true;
@@ -4748,7 +4757,11 @@ function truncateForReason(value: string): string {
   return value.length > 120 ? `${value.slice(0, 120)}…` : value;
 }
 
-function checkReadonlySubcommand(bin: string, args: string[]): AllowlistResult {
+function checkReadonlySubcommand(
+  bin: string,
+  args: string[],
+  words: readonly ShellWord[]
+): AllowlistResult {
   switch (bin) {
     case 'git':
       return checkGitSubcommand(args);
@@ -4759,7 +4772,7 @@ function checkReadonlySubcommand(bin: string, args: string[]): AllowlistResult {
     case 'tsc':
       return checkTscArguments(args);
     case 'node':
-      return checkNodeSubcommand(args);
+      return checkNodeSubcommand(words);
     case 'biome':
       return checkBiomeSubcommand(args);
     case 'vitest':
@@ -4829,12 +4842,13 @@ function checkGitSubcommand(args: string[]) {
 
 /*
  * 【L4-P7d 保留待恢复】EVOLUTION_CODE_EXECUTION_ENABLED 关闭期间 npm/pnpm/yarn 在进入这里之前就被拒绝；
- * 本函数与 checkRunnerPassthrough 保留给开关恢复后使用。恢复前必须先修审计确认的（中）绕过：
+ * 本函数与 checkRunnerPassthrough 只在 test 和 test:* 脚本中允许通过校验的测试路径。
  * 'npm run typecheck -- test/a.test.ts' 的位置参数按测试文件规则放行，但 typecheck/build:check（以及
  * lint）脚本里的 tsc 收到文件参数就忽略 tsconfig（含 noEmit）并写出 JS——非 test 脚本应拒绝位置参数透传。
  */
 function checkPackageManagerSubcommand(bin: string, args: string[]): AllowlistResult {
   const first = args[0]?.toLowerCase();
+  let testScript = first === 'test';
   let scriptArgsStart = 1;
   if (first === 'run') {
     const script = args[1]?.toLowerCase();
@@ -4851,6 +4865,7 @@ function checkPackageManagerSubcommand(bin: string, args: string[]): AllowlistRe
         `${bin} run ${script ?? '[missing]'} is not an allowed read-only script`
       );
     }
+    testScript = script === 'test' || script.startsWith('test:');
     scriptArgsStart = 2;
   } else if (first !== 'test') {
     return readonlyBlock(
@@ -4870,13 +4885,25 @@ function checkPackageManagerSubcommand(bin: string, args: string[]): AllowlistRe
       }
       continue;
     }
-    // '--' 之前的位置参数同样会被追加给脚本（npm/pnpm/yarn 都如此），与 '--' 之后一样按测试文件规则判定。
+    // '--' 之前的位置参数同样会被追加给脚本（npm/pnpm/yarn 都如此）。
+    if (!testScript) {
+      return nonTestScriptArgument(bin, arg);
+    }
     const violation = describeTestPathViolation(arg);
     if (violation) {
       return testPathBlock(`${bin} script`, arg, violation);
     }
   }
-  return separator < 0 ? { safe: true } : checkRunnerPassthrough(bin, args.slice(separator + 1));
+  return separator < 0
+    ? { safe: true }
+    : checkRunnerPassthrough(bin, args.slice(separator + 1), testScript);
+}
+
+function nonTestScriptArgument(bin: string, arg: string): AllowlistResult {
+  return readonlyBlock(
+    'allowlist-package-manager-argument',
+    `${bin} only accepts positional file arguments for test scripts; a compiler may ignore its project configuration: ${truncateForReason(arg)}`
+  );
 }
 
 function checkPackageManagerOwnOption(
@@ -4909,7 +4936,7 @@ function checkPackageManagerOwnOption(
  * 也可能是 lint/typecheck 脚本里的 eslint/tsc/biome：拒绝表取它们的并集给出具体规则，
  * 再用运行器无关白名单兜底；位置参数在 node --test / mocha 这类运行器下就是被执行的文件，按测试文件规则判定。
  */
-function checkRunnerPassthrough(bin: string, args: string[]): AllowlistResult {
+function checkRunnerPassthrough(bin: string, args: string[], testScript: boolean): AllowlistResult {
   const context = `${bin} script arguments`;
   // 透传参数里再出现的 '--' 结束运行器自身的选项解析：vitest(mri)、jest(yargs)、node --test 都把其后的
   // token 当位置参数，node --test 会把 '-t'、'--help' 这类名字当测试文件执行，所以其后一律按测试文件规则判定。
@@ -4921,6 +4948,9 @@ function checkRunnerPassthrough(bin: string, args: string[]): AllowlistResult {
       continue;
     }
     if (positionalOnly || !arg.startsWith('-')) {
+      if (!testScript) {
+        return nonTestScriptArgument(bin, arg);
+      }
       const violation = describeTestPathViolation(arg);
       if (violation) {
         return testPathBlock(context, arg, violation);
@@ -5056,12 +5086,12 @@ function checkJestArguments(args: string[]): AllowlistResult {
 
 /*
  * 【L4-P7d 保留待恢复】EVOLUTION_CODE_EXECUTION_ENABLED 关闭期间 node 在进入这里之前就被拒绝；本函数保留给
- * 开关恢复后使用。恢复前必须先修审计确认的（高）绕过：需值选项的空格写法把紧随的 token 当作值，但宿主
+ * 开关恢复后使用。需值选项的空格写法把紧随的 token 当作值，但宿主
  * /bin/sh 先做路径名展开——'node --test --test-name-pattern scripts/* test/a.test.mjs' 里未加引号的
  * scripts/* 展开成多个词，第一个成为 pattern 值，其余成为 --test 的位置参数被执行。空格写法的值里出现
  * 未加引号的 glob 字符时应拒绝（或要求这些选项用 '=' 内联取值）。
  */
-function checkNodeSubcommand(args: string[]): AllowlistResult {
+function checkNodeSubcommand(words: readonly ShellWord[]): AllowlistResult {
   // Node 24 实测：进入 --test 模式后，出现在测试路径之后、甚至 '--' 之后的 node 选项（如 --require）
   // 仍然生效，所以白名单必须覆盖 argv 里每一个以 '-' 开头的 token，而不只是前导选项段。
   // 反过来，--test 本身必须出现在第一个位置参数之前：否则 node 把该位置参数当脚本直接执行，
@@ -5069,8 +5099,8 @@ function checkNodeSubcommand(args: string[]): AllowlistResult {
   let sawTest = false;
   let sawPositional = false;
   const positionals: string[] = [];
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index];
+  for (let index = 0; index < words.length; index++) {
+    const arg = words[index].value;
     if (!arg.startsWith('-')) {
       sawPositional = true;
       positionals.push(arg);
@@ -5122,14 +5152,20 @@ function checkNodeSubcommand(args: string[]): AllowlistResult {
       let value = option.inlineValue;
       if (value === undefined) {
         // 空格写法：值必须是紧随其后、且不以 '-' 开头的 token，避免把下一个选项当成值吞掉。
-        const next = args[index + 1];
-        if (next === undefined || next.startsWith('-')) {
+        const next = words[index + 1];
+        if (next === undefined || next.value.startsWith('-')) {
           return readonlyBlock(
             'allowlist-node-option-value',
             `node option ${arg} requires a value`
           );
         }
-        value = next;
+        if (next.unquotedGlob) {
+          return readonlyBlock(
+            'allowlist-node-option-value',
+            `node option ${arg} needs a single value; quote the pattern to prevent shell expansion`
+          );
+        }
+        value = next.value;
         index++;
       }
       const valueBlock = checkNodeTestOptionValue(name, arg, value);

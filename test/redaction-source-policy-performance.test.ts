@@ -23,6 +23,7 @@ import {
   sourcePolicyRulesFor,
 } from '../src/agent/utils/redaction/sourcePolicy.js';
 import { redactDeveloperText as redactAtB60a61e } from './fixtures/redaction-baselines/redaction-at-b60a61e.js';
+import { bestOf, interleavedBest } from './helpers/redactionTiming.js';
 
 /** 阶段 1 的硬门禁（相对 HEAD）。 */
 const ADVERSARIAL_GATE = 8;
@@ -43,36 +44,6 @@ const CONTEXTS: Readonly<Record<'terminal' | 'secret-bearing', RedactionSourceCo
   terminal: { tool: 'terminal.exec' },
   'secret-bearing': { tool: 'code.read', file: 'deploy/.env' },
 };
-
-/** 交错测量两个实现在同一批输入上的耗时，各取最小值（毫秒）。 */
-function interleavedBest(
-  inputs: readonly string[],
-  baseline: (text: string) => unknown,
-  candidate: (text: string) => unknown,
-  rounds: number
-): { baseline: number; candidate: number } {
-  const [baselineBest = 0, candidateBest = 0] = bestOf(inputs, [baseline, candidate], rounds);
-  return { baseline: baselineBest, candidate: candidateBest };
-}
-
-/** 交错测量多个实现（每轮依次各跑一遍），各取最小值（毫秒）。 */
-function bestOf(
-  inputs: readonly string[],
-  implementations: ReadonlyArray<(text: string) => unknown>,
-  rounds: number
-): number[] {
-  const best = implementations.map(() => Number.POSITIVE_INFINITY);
-  for (let round = 0; round < rounds; round++) {
-    for (const [slot, implementation] of implementations.entries()) {
-      const started = performance.now();
-      for (const input of inputs) {
-        implementation(input);
-      }
-      best[slot] = Math.min(best[slot] ?? Number.POSITIVE_INFINITY, performance.now() - started);
-    }
-  }
-  return best;
-}
 
 /** 复查点名的三种形态（同一行、没有空白或 ;&|) 引号隔开的敏感 KEY=）。 */
 const REVIEW_SHAPES: ReadonlyArray<{ name: string; build: (count: number) => string }> = [
@@ -203,7 +174,7 @@ describe('source policy performance (D13 gates on the ledger entry)', () => {
       const ratio = largeTiming.candidate / largeTiming.baseline;
       const growth = largeTiming.candidate / smallTiming.candidate;
       void context.annotate(
-        `${source}: ${ratio.toFixed(2)}x HEAD (gate ${ADVERSARIAL_GATE}x), 4x input -> ${growth.toFixed(2)}x time`
+        `${source}: ${ratio.toFixed(2)}x HEAD (gate ${ADVERSARIAL_GATE}x), 4x input -> ${growth.toFixed(2)}x CPU time`
       );
       expect(ratio).toBeLessThanOrEqual(ADVERSARIAL_GATE);
       expect(growth).toBeLessThanOrEqual(GROWTH_GATE);
@@ -223,7 +194,7 @@ describe('source policy performance (D13 gates on the ledger entry)', () => {
       const ratio = largeTiming.candidate / largeTiming.baseline;
       const growth = largeTiming.candidate / smallTiming.candidate;
       void context.annotate(
-        `${ratio.toFixed(2)}x HEAD (${totalGate ? `gate ${ADVERSARIAL_GATE}x` : 'reported only per the 2026-10-22 ruling; 4x accepted in RED-P4f'}), 4x input -> ${growth.toFixed(2)}x time`
+        `${ratio.toFixed(2)}x HEAD (${totalGate ? `gate ${ADVERSARIAL_GATE}x` : 'reported only per the 2026-10-22 ruling; 4x accepted in RED-P4f'}), 4x input -> ${growth.toFixed(2)}x CPU time`
       );
       if (totalGate) {
         expect(ratio).toBeLessThanOrEqual(ADVERSARIAL_GATE);
@@ -248,7 +219,7 @@ describe('source policy performance (D13 gates on the ledger entry)', () => {
         // 平方级在这个规模上是数秒，不受影响。
         const growth = largeBest / Math.max(smallBest, 1);
         void context.annotate(
-          `${source}: ${smallBest.toFixed(2)}ms -> ${largeBest.toFixed(2)}ms (${growth.toFixed(2)}x)`
+          `${source}: ${smallBest.toFixed(2)}ms CPU -> ${largeBest.toFixed(2)}ms (${growth.toFixed(2)}x)`
         );
         expect(growth, source).toBeLessThanOrEqual(GROWTH_GATE);
       }

@@ -176,6 +176,8 @@ export interface FloorReport {
    * DetectorEventKind。
    */
   detectorEvents: Record<DetectorEventKind, number>;
+  /** 缺少必要触发词、能直接确定输出等于输入的早期版本数（版本 × 轮次，不记录原文）。 */
+  legacyPrefilterSkips: number;
   /** 追踪重放自检失败的次数（版本 × 轮次）。 */
   replayMismatches: number;
   /** 因自检失败而整行替换为 [redacted-unaligned] 的行数。 */
@@ -239,6 +241,7 @@ function emptyReport(): FloorReport {
       'floor-covered': 0,
       'prefilter-skip': 0,
     },
+    legacyPrefilterSkips: 0,
     replayMismatches: 0,
     replayMismatchLines: 0,
     renderSkeletons: 0,
@@ -853,6 +856,7 @@ export interface FloorRoundBase {
   readonly anyHidden: boolean;
   /** 自检失配的版本数（每个计一次 replay-mismatch）。 */
   readonly mismatches: number;
+  readonly legacyPrefilterSkips: number;
   structure: StructureAnalysis | null;
 }
 
@@ -1253,6 +1257,14 @@ function replayRevision(
 }
 
 /**
+ * v0/v1 的第一次改写必须从这些前缀之一开始，v2 新增的 Basic 和 JSON 键也包含这些前缀。
+ * v2 还会解码 JSON：有反斜杠就必须交给冻结版本，防止遗漏转义后才出现的键、值和嵌套载体。
+ * 没有转义时，字面量内层只是原文的连续子串。v3 另含 URL、PEM 和复合键，始终独立运行。
+ */
+const LEGACY_TRIGGER =
+  /sk-|AIza|Bearer\s|(?:api[_-]?key|token|secret|password|authorization)["']?\s*[:=]/i;
+
+/**
  * 一轮里的版本部分：四个版本的追踪重放（带自检）位置并集、缺口、自检失配的行（失败即关）与原文里已有的标记。
  * replays 非空时逐版本读写共享的重放结果（同一原文上的多遍只算一次）。报告计数不在这里改动，由调用方按
  * mismatches 计入。
@@ -1270,10 +1282,21 @@ function versionRoundBase(
   let maskAll = false;
   let anyHidden = false;
   let mismatches = 0;
+  let legacyPrefilterSkips = 0;
+  const noTrigger = options.replayOverride === undefined && !LEGACY_TRIGGER.test(x);
+  const canSkipV2 = noTrigger && !x.includes('\\');
   for (const revision of REPLAY_PRIORITY) {
     let replay = replays?.get(revision);
     if (replay === undefined) {
-      replay = replayRevision(revision, x, options);
+      if (
+        noTrigger &&
+        (revision === '246055e' || revision === '1b394ce' || (revision === 'd113986' && canSkipV2))
+      ) {
+        legacyPrefilterSkips++;
+        replay = { frozen: x, result: null, gaps: null };
+      } else {
+        replay = replayRevision(revision, x, options);
+      }
       replays?.set(revision, replay);
     }
     const { frozen, result } = replay;
@@ -1310,6 +1333,7 @@ function versionRoundBase(
     maskAll,
     anyHidden,
     mismatches,
+    legacyPrefilterSkips,
     structure: null,
   };
 }
@@ -1338,6 +1362,7 @@ function replayFloorOnce(
       share.base = base;
     }
   }
+  report.legacyPrefilterSkips += base.legacyPrefilterSkips;
   // 自检失配按版本逐个计入报告（与逐版本重算时同序：失配记在检测器区间之前）。
   for (let count = 0; count < base.mismatches; count++) {
     report.replayMismatches++;

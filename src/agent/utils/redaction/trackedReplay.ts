@@ -131,13 +131,13 @@ class TrackedBuilder {
     this.push(text.length, -1, -1, false);
   }
 
-  /** 单个输出字符，对应输入区间 [start, end)（start<0 为合成）。 */
-  char(char: string, start: number, end: number): void {
-    this.parts.push(char);
+  /** 整段转义文本的每个码元都对应同一输入区间 [start, end)（start<0 为合成）。 */
+  mapped(text: string, start: number, end: number): void {
+    this.parts.push(text);
     if (start < 0) {
-      this.push(char.length, -1, -1, false);
+      this.push(text.length, -1, -1, false);
     } else {
-      this.push(char.length, start, end, true);
+      this.push(text.length, start, end, true);
     }
   }
 
@@ -292,9 +292,11 @@ export function decodeLiteral(source: Tracked, from: number, to: number): Tracke
   const text = source.text;
   let index = from + 1;
   const end = to - 1;
+  // 限定在当前字面量内找转义符，避免每个短字符串都扫描一次完整的剩余文档。
+  const body = text.slice(index, end);
   while (index < end) {
-    const backslash = text.indexOf('\\', index);
-    const plainEnd = backslash < 0 || backslash >= end ? end : backslash;
+    const backslash = body.indexOf('\\', index - from - 1);
+    const plainEnd = backslash < 0 ? end : from + 1 + backslash;
     if (plainEnd > index) {
       // 无转义的连续字符原样保留，来源一一对应。
       builder.keep(source, index, plainEnd);
@@ -312,7 +314,7 @@ export function decodeLiteral(source: Tracked, from: number, to: number): Tracke
       length = 2;
     }
     const [low, high] = sourceRangeOf(source, index, index + length);
-    builder.char(decoded, low, high);
+    builder.mapped(decoded, low, high);
     index += length;
   }
   return builder.build();
@@ -367,9 +369,8 @@ export function encodeLiteral(value: Tracked): Tracked {
     }
     builder.keep(value, cursor, index);
     const [charStart, charEnd] = sourceRangeOf(value, index, index + 1);
-    for (const char of escapedForm(code)) {
-      builder.char(char, charStart, charEnd);
-    }
+    // 同源的两个或六个码元一次写入，省去逐个追加后再合并分段的分配。
+    builder.mapped(escapedForm(code), charStart, charEnd);
     cursor = index + 1;
   }
   builder.keep(value, cursor, text.length);
@@ -378,6 +379,11 @@ export function encodeLiteral(value: Tracked): Tracked {
 }
 
 const JSON_STRING = String.raw`"(?:\\[\s\S]|[^"\\])*"`;
+
+/** v2/v3 的引号赋值规则都要求分隔符、可选空白、开引号。只在必要条件不成立时省去两次全串扫描。
+ * 检查对象必须是本层前序规则处理后的文本。每个版本仍逐字核对冻结输出并沿用失配诊断。
+ */
+const QUOTED_VALUE_START = /[:=]\s*["']/;
 
 /** v2/v3 共有的载体递归：可解析且内层被改写的字面量重新编码，否则原样保留。 */
 function replayLiterals(
@@ -503,15 +509,18 @@ function replayD113986(source: Tracked, depth: number): Tracked {
     keepWhole(match, emit);
   });
   const decoded = replayLiterals(jsonFields, depth, replayD113986);
-  let text = trackedReplace(decoded, V2_UNTERMINATED, (match, emit) => {
-    // 分组 2 是紧跟前缀分组 1 的那个引号。
-    emit.keep(match.index, match.index + (match[1] ?? '').length + 1);
-    emit.synth(`[redacted]${breaksOf(match[3] ?? '', NEWLINES)}`);
-  });
-  text = trackedReplace(text, V2_QUOTED, (match, emit) => {
-    emit.keep(match.index, match.index + (match[1] ?? '').length + 1);
-    emit.synth(`[redacted]${breaksOf(match[3] ?? '', NEWLINES)}${match[2] ?? ''}`);
-  });
+  let text = decoded;
+  if (QUOTED_VALUE_START.test(text.text)) {
+    text = trackedReplace(text, V2_UNTERMINATED, (match, emit) => {
+      // 分组 2 是紧跟前缀分组 1 的那个引号。
+      emit.keep(match.index, match.index + (match[1] ?? '').length + 1);
+      emit.synth(`[redacted]${breaksOf(match[3] ?? '', NEWLINES)}`);
+    });
+    text = trackedReplace(text, V2_QUOTED, (match, emit) => {
+      emit.keep(match.index, match.index + (match[1] ?? '').length + 1);
+      emit.synth(`[redacted]${breaksOf(match[3] ?? '', NEWLINES)}${match[2] ?? ''}`);
+    });
+  }
   text = trackedReplace(text, /sk-(?:proj-)?[A-Za-z0-9_-]{12,}/g, wholeSynth('[redacted-api-key]'));
   text = trackedReplace(text, /AIza[0-9A-Za-z_-]{20,}/g, wholeSynth('[redacted-google-api-key]'));
   text = trackedReplace(
@@ -863,35 +872,39 @@ function replayB60a61e(source: Tracked, depth: number): Tracked {
       throw new ReplayDivergence('PEM groups do not tile the match');
     }
   });
-  text = trackedReplace(text, URL_USERINFO, (match, emit) => {
-    const at = match.index + match[0].length - 1;
-    emit.keep(match.index, match.index + (match[1] ?? '').length);
-    emit.synth('[redacted]');
-    emit.keep(at, at + 1);
-  });
-  text = trackedReplaceAssignments(text, UNTERMINATED_ASSIGNMENT, (match) => {
-    const key = match[1] ?? '';
-    if (classifyKey(key) === null) {
-      return null;
-    }
-    // 分组 3 是紧跟分组 1、2 的那个引号。
-    const quoteEnd = match.index + key.length + (match[2] ?? '').length + 1;
-    return (emit) => {
-      emit.keep(match.index, quoteEnd);
-      emit.synth(`[redacted]${breaksOf(match[4] ?? '', NEWLINES)}`);
-    };
-  });
-  text = trackedReplaceAssignments(text, QUOTED_ASSIGNMENT, (match) => {
-    const key = match[1] ?? '';
-    if (classifyKey(key) === null) {
-      return null;
-    }
-    const quoteEnd = match.index + key.length + (match[2] ?? '').length + 1;
-    return (emit) => {
-      emit.keep(match.index, quoteEnd);
-      emit.synth(`[redacted]${breaksOf(match[4] ?? '', NEWLINES)}${match[3] ?? ''}`);
-    };
-  });
+  if (text.text.includes('://')) {
+    text = trackedReplace(text, URL_USERINFO, (match, emit) => {
+      const at = match.index + match[0].length - 1;
+      emit.keep(match.index, match.index + (match[1] ?? '').length);
+      emit.synth('[redacted]');
+      emit.keep(at, at + 1);
+    });
+  }
+  if (QUOTED_VALUE_START.test(text.text)) {
+    text = trackedReplaceAssignments(text, UNTERMINATED_ASSIGNMENT, (match) => {
+      const key = match[1] ?? '';
+      if (classifyKey(key) === null) {
+        return null;
+      }
+      // 分组 3 是紧跟分组 1、2 的那个引号。
+      const quoteEnd = match.index + key.length + (match[2] ?? '').length + 1;
+      return (emit) => {
+        emit.keep(match.index, quoteEnd);
+        emit.synth(`[redacted]${breaksOf(match[4] ?? '', NEWLINES)}`);
+      };
+    });
+    text = trackedReplaceAssignments(text, QUOTED_ASSIGNMENT, (match) => {
+      const key = match[1] ?? '';
+      if (classifyKey(key) === null) {
+        return null;
+      }
+      const quoteEnd = match.index + key.length + (match[2] ?? '').length + 1;
+      return (emit) => {
+        emit.keep(match.index, quoteEnd);
+        emit.synth(`[redacted]${breaksOf(match[4] ?? '', NEWLINES)}${match[3] ?? ''}`);
+      };
+    });
+  }
   text = trackedReplace(text, /sk-(?:proj-)?[A-Za-z0-9_-]{12,}/g, wholeSynth('[redacted-api-key]'));
   text = trackedReplace(text, /AIza[0-9A-Za-z_-]{20,}/g, wholeSynth('[redacted-google-api-key]'));
   text = trackedReplace(

@@ -34,6 +34,7 @@ import {
   applyRedactionFloor,
 } from '../src/agent/utils/redaction/legacyFloor.js';
 import { redactDeveloperText as redactAtB60a61e } from './fixtures/redaction-baselines/redaction-at-b60a61e.js';
+import { interleavedBest } from './helpers/redactionTiming.js';
 
 /** 阶段 1 的硬门禁；阶段 4 的 4× 目标见文件头与 notes。 */
 const ADVERSARIAL_GATE = 8;
@@ -56,30 +57,6 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
     }
   }
   return out;
-}
-
-/** 交错测量两个实现在同一批输入上的耗时，各取最小值（毫秒）。 */
-function interleavedBest(
-  inputs: readonly string[],
-  baseline: (text: string) => string,
-  candidate: (text: string) => string,
-  rounds: number
-): { baseline: number; candidate: number } {
-  let baselineBest = Number.POSITIVE_INFINITY;
-  let candidateBest = Number.POSITIVE_INFINITY;
-  for (let round = 0; round < rounds; round++) {
-    let started = performance.now();
-    for (const input of inputs) {
-      baseline(input);
-    }
-    baselineBest = Math.min(baselineBest, performance.now() - started);
-    started = performance.now();
-    for (const input of inputs) {
-      candidate(input);
-    }
-    candidateBest = Math.min(candidateBest, performance.now() - started);
-  }
-  return { baseline: baselineBest, candidate: candidateBest };
 }
 
 const PEM_LINE = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCSYNTHETICPEMONEAAAAAAAAAAAAAAAAA';
@@ -312,7 +289,7 @@ describe('performance budget (D13)', () => {
     interleavedBest(inputs.slice(0, 20), redactAtB60a61e, redactDeveloperText, 1);
     const timing = interleavedBest(inputs, redactAtB60a61e, redactDeveloperText, 5);
     void annotate(
-      `corpus: tracked replay ${(timing.candidate / timing.baseline).toFixed(2)}x HEAD`
+      `corpus: tracked replay CPU ${(timing.candidate / timing.baseline).toFixed(2)}x HEAD`
     );
     expect(timing.candidate / timing.baseline).toBeLessThanOrEqual(2.5);
   }, 120_000);
@@ -331,7 +308,7 @@ describe('performance budget (D13)', () => {
           ? interleavedBest([large], redactAtB60a61e, alignmentFloor, 3)
           : null;
       void context.annotate(
-        `adversarial: tracked replay ${ratio.toFixed(2)}x HEAD (stage-4 target ${STAGE4_TARGET}x, gate ${ADVERSARIAL_GATE}x)${fallback === null ? '' : `; alignment fallback ${(fallback.candidate / fallback.baseline).toFixed(2)}x`}`
+        `adversarial: tracked replay CPU ${ratio.toFixed(2)}x HEAD (stage-4 target ${STAGE4_TARGET}x, gate ${ADVERSARIAL_GATE}x)${fallback === null ? '' : `; alignment fallback ${(fallback.candidate / fallback.baseline).toFixed(2)}x`}`
       );
       expect(ratio).toBeLessThanOrEqual(ADVERSARIAL_GATE);
       // 输入放大 4 倍，耗时应近似放大 4 倍；留出噪声余量，但远低于平方级的 16 倍。

@@ -114,10 +114,12 @@ try {
   );
   process.exit(1);
 }
-console.log(
-  `[judge-calibration] samples=${exported.length} judge=${judgeProvider.name}/${judgeProvider.model}`
+process.stdout.write(
+  `[judge-calibration] samples=${exported.length} judge=${judgeProvider.name}/${judgeProvider.model}\n`
 );
-console.log(`[judge-calibration] judgeModelLoadReceipt=${judgeModelLoadReceipt.receiptHash}`);
+process.stdout.write(
+  `[judge-calibration] judgeModelLoadReceipt=${judgeModelLoadReceipt.receiptHash}\n`
+);
 
 const records = [];
 for (const [index, sample] of exported.entries()) {
@@ -150,8 +152,8 @@ for (const [index, sample] of exported.entries()) {
     overgeneralized: sample.overgeneralized === true,
     judgeVerdict,
   });
-  console.log(
-    `[judge-calibration] #${index} human=${sample.humanDecision} judge=${judgeVerdict?.verdict ?? 'n/a'}${judgeVerdict?.invalidCitation ? '(invalid-citation)' : ''}`
+  process.stdout.write(
+    `[judge-calibration] #${index} human=${sample.humanDecision} judge=${judgeVerdict?.verdict ?? 'n/a'}${judgeVerdict?.invalidCitation ? '(invalid-citation)' : ''}\n`
   );
 }
 
@@ -218,16 +220,18 @@ writeFileSync(
   )}\n`
 );
 const coverageView = describeCoverage(calibration, records);
-console.log(
-  `[judge-calibration] agreement=${fmt(calibration.agreementRate)} exact=${fmt(calibration.exactRate)} overgen-subset=${fmt(calibration.overgenSubset.rate)}(${calibration.overgenSubset.agreed}/${calibration.overgenSubset.total}) judged=${calibration.judged}/${calibration.total} coverage=${fmt(coverageView.coverage)} negative-coverage=${fmt(coverageView.negativeCoverage)}(${calibration.negativeSubset.total}/${coverageView.humanNegativeTotal})`
+process.stdout.write(
+  `[judge-calibration] agreement=${fmt(calibration.agreementRate)} exact=${fmt(calibration.exactRate)} overgen-subset=${fmt(calibration.overgenSubset.rate)}(${calibration.overgenSubset.agreed}/${calibration.overgenSubset.total}) judged=${calibration.judged}/${calibration.total} coverage=${fmt(coverageView.coverage)} negative-coverage=${fmt(coverageView.negativeCoverage)}(${calibration.negativeSubset.total}/${coverageView.humanNegativeTotal})\n`
 );
 // 不合格时逐条列出全部未过的门,而不是只报第一条:覆盖率不足时旧文案会误报成"一致率 <80%"。
-console.log(
+process.stdout.write(
   calibration.promotionEligible
-    ? '[judge-calibration] ✅ PROMOTION ELIGIBLE — 一致率/kappa/负类召回/覆盖率达标且无自偏签名(P2 critic 可进管线，observe-first)。'
-    : `[judge-calibration] ⛔ NOT eligible — ${describeIneligibility(calibration, coverageView).join('；')}；critic 留在离线，迭代 rubric。`
+    ? '[judge-calibration] ✅ PROMOTION ELIGIBLE — 一致率/kappa/负类召回/覆盖率达标且无自偏签名(P2 critic 可进管线，observe-first)。\n'
+    : `[judge-calibration] ⛔ NOT eligible — ${describeIneligibility(calibration, coverageView).join('；')}；critic 留在离线，迭代 rubric。\n`
 );
-console.log(`[judge-calibration] report → ${path.relative(repoRoot, outDir)}/calibration.json`);
+process.stdout.write(
+  `[judge-calibration] report → ${path.relative(repoRoot, outDir)}/calibration.json\n`
+);
 
 function parseArgs(argv) {
   const parsed = {};

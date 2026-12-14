@@ -11,6 +11,7 @@ import type { StrictProductionRuntimePortV1 } from '../src/agent/production/Stri
 import { AgentStageFactoryRegistry } from '../src/agent/profiles/AgentStageFactoryRegistry.js';
 import type { AgentMessage } from '../src/agent/runtime/AgentMessage.js';
 import { PipelineStrategy } from '../src/agent/strategies/PipelineStrategy.js';
+import { installThrowingLogObserver } from './helpers/throwingLogObserver.js';
 
 /**
  * C26：expansion port 的无参 seal 是唯一宿主仍在使用的兼容路径（跳过调用方预期 hash 核对，
@@ -136,26 +137,14 @@ describe('strict analysis expansion port no-argument seal diagnostics (C26)', ()
   });
 
   it('still commits the schedule when the real logger data observer throws', () => {
-    const prior = Logger.instance;
-    Logger.instance = null;
-    const logger = Logger.getInstance({ console: false });
-    let observed = 0;
-    const callback = (entry: { message?: unknown }) => {
-      if (entry.message === COMPAT_MESSAGE) {
-        observed++;
-        throw new Error('observer fixture failure');
-      }
-    };
-    logger.on('data', callback);
+    const observer = installThrowingLogObserver(COMPAT_MESSAGE);
     try {
       const port = createPort();
       const sealed = port.seal();
-      expect(observed).toBe(1);
+      expect(observer.calls).toBe(1);
       expect(port.finalSchedule).toBe(sealed);
     } finally {
-      logger.removeListener('data', callback);
-      logger.destroy();
-      Logger.instance = prior;
+      observer.restore();
     }
   });
 

@@ -44,6 +44,7 @@ import {
   createReview,
   STRICT_SOURCE_REVISION,
 } from './fixtures/strict-semantic-authority.js';
+import { installThrowingLogObserver } from './helpers/throwingLogObserver.js';
 
 function result(reply: string): AgentRunResult {
   return {
@@ -1151,17 +1152,9 @@ describe('production independent reviewers', () => {
 
 describe('R07 strict gate actual logger observer boundary', () => {
   it('retains a confirmed Main G2 pass when the real Winston data observer throws', async () => {
-    const prior = Logger.instance;
-    Logger.instance = null;
-    const logger = Logger.getInstance({ console: false });
-    let observed = 0;
-    const callback = (info: { message?: unknown }) => {
-      if (info.message === '[StrictProductionStages] G2 reviewer compatibility translation') {
-        observed++;
-        throw new Error('observer fixture failure');
-      }
-    };
-    logger.on('data', callback);
+    const observer = installThrowingLogObserver(
+      '[StrictProductionStages] G2 reviewer compatibility translation'
+    );
     try {
       const artifact = { expressionSets: [], receipt: 'confirmed-review' };
       const port = {
@@ -1185,7 +1178,7 @@ describe('R07 strict gate actual logger observer boundary', () => {
         { role: 'internal', content: 'strict boundary probe', metadata: {} } as AgentMessage,
         { strategyContext: { strictProduction: port } }
       );
-      expect(observed).toBe(1);
+      expect(observer.calls).toBe(1);
       expect(output.outcome).toBe('completed');
       expect(output.phases.independent_review_gate).toMatchObject({
         action: 'pass',
@@ -1193,9 +1186,7 @@ describe('R07 strict gate actual logger observer boundary', () => {
         artifact,
       });
     } finally {
-      logger.removeListener('data', callback);
-      logger.destroy();
-      Logger.instance = prior;
+      observer.restore();
     }
   });
 });

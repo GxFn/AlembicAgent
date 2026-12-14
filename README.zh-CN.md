@@ -176,6 +176,12 @@ MIT
 
 ## 验证范围与宿主装配
 
+完整测试需要 PATH 中有 ripgrep（用 `rg --version` 检查）。原生搜索会填充会话缓存，
+缺少 `rg` 时运行时可回退到进程内搜索，测试会单独模拟这种情况。
+先等相邻 AlembicCore 构建完成再运行 Agent 测试。并行重建 Core 会暂时移除测试所需的包入口。
+Vitest 依次运行计时组和常规组。两套脱敏性能测试以同一线程的 CPU 时间比较同步计算量，
+保留原有倍率上限。独立的延迟断言和用例超时仍按实际经过时间判定。
+
 `npm run check` 包含真实相邻 Alembic 宿主的 strict-consumer 验证。
 CI 的 `npm run check:ci` 运行当前 Agent/Core checkout 可执行的同组门禁；宿主验证需要另备完整 Alembic 安装。
 `build` 清理本仓 `dist/` 后重新编译，防止已删除源码的旧产物继续进入发布包。

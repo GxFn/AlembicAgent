@@ -195,6 +195,14 @@ MIT
 
 ## Validation and host wiring
 
+The full suite requires ripgrep on PATH (check with `rg --version`). Native search
+populates the session cache. Separate tests simulate the in-process fallback when
+`rg` is missing. Finish building the sibling AlembicCore before testing Agent.
+Rebuilding Core concurrently temporarily removes its package entry points.
+Vitest runs the timing suites separately from the regular suite. The two redaction
+benchmarks compare synchronous work using thread CPU time with the original ratio
+limits. Absolute latency assertions and test timeouts still use elapsed time.
+
 `npm run check` also runs the strict consumer against the real adjacent Alembic
 installation. CI uses `npm run check:ci` for gates supported by its Agent/Core
 checkout; the host probe requires a complete Alembic installation separately.

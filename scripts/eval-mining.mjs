@@ -194,11 +194,13 @@ const judgeModelLoadReceipt = judgeEnabled
     })
   : null;
 
-console.log(
-  `[eval:mining] provider=${provider.name}/${provider.model}${judgeEnabled ? ` judge=${judgeProvider.name}/${judgeProvider.model}` : ''} budgetTokens=${budgetTokens}`
+process.stdout.write(
+  `[eval:mining] provider=${provider.name}/${provider.model}${judgeEnabled ? ` judge=${judgeProvider.name}/${judgeProvider.model}` : ''} budgetTokens=${budgetTokens}\n`
 );
 if (judgeModelLoadReceipt) {
-  console.log(`[eval:mining] judgeModelLoadReceipt=${judgeModelLoadReceipt.receiptHash}`);
+  process.stdout.write(
+    `[eval:mining] judgeModelLoadReceipt=${judgeModelLoadReceipt.receiptHash}\n`
+  );
 }
 
 const tempRoots = [];
@@ -218,7 +220,7 @@ try {
       console.warn(`[eval:mining] budget exhausted — skipping ${fixture.id}`);
       continue;
     }
-    console.log(`[eval:mining] fixture ${fixture.id} …`);
+    process.stdout.write(`[eval:mining] fixture ${fixture.id} …\n`);
     const entry = await runFixture(fixture);
     fixtureResults.push(entry);
     usedTokens +=
@@ -266,11 +268,13 @@ const report = {
 mkdirSync(outDir, { recursive: true });
 writeFileSync(path.join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
 writeFileSync(path.join(outDir, 'report.md'), `${renderReportMarkdown(report)}\n`);
-console.log(`[eval:mining] report → ${path.relative(repoRoot, outDir)}/report.{json,md}`);
+process.stdout.write(
+  `[eval:mining] report → ${path.relative(repoRoot, outDir)}/report.{json,md}\n`
+);
 for (const entry of fixtureResults) {
   const s = entry.score;
-  console.log(
-    `[eval:mining] ${s.fixtureId}: candidates=${s.candidateCount} recall=${pct(s.recall)} precision(h)=${pct(s.heuristicPrecision)}${s.judgePrecision !== null ? ` precision(j)=${pct(s.judgePrecision)}` : ''} triviality=${pct(s.trivialityRate)} abandoned=${entry.observations.abandonedModules.length}`
+  process.stdout.write(
+    `[eval:mining] ${s.fixtureId}: candidates=${s.candidateCount} recall=${pct(s.recall)} precision(h)=${pct(s.heuristicPrecision)}${s.judgePrecision !== null ? ` precision(j)=${pct(s.judgePrecision)}` : ''} triviality=${pct(s.trivialityRate)} abandoned=${entry.observations.abandonedModules.length}\n`
   );
 }
 

@@ -3007,6 +3007,28 @@ describe('L4-P14c code.search fallback parity for dot-prefixed names, case and s
     await expectCompleteParity(root, glob, expected);
   });
 
+  // rg 16 起字符类不再跨目录。两代原生引擎与 JS 回退都应遵循既有 code.search 合同。
+  it.each([
+    ['src[^x]a.ts', ['src/a.ts', 'srcya.ts', 'sub/src/a.ts', 'sub/srcya.ts']],
+    ['/src[!x]a.ts', ['src/a.ts', 'srcya.ts']],
+    ['src[/]a.ts', ['src/a.ts']],
+    ['src[.-0]a.ts', ['src/a.ts', 'sub/src/a.ts']],
+    ['src[!.-0x]a.ts', ['srcya.ts', 'sub/srcya.ts']],
+    ['!src[!x]a.ts', ['srcxa.ts']],
+    ['sub[!x]src[!x]a.ts', ['sub/src/a.ts', 'sub/srcya.ts']],
+  ] as Array<
+    [string, string[]]
+  >)('keeps search path semantics for glob %s', async (glob, expected) => {
+    const root = await makeParityProject('p14c-separator-', {
+      'src/a.ts': NEEDLE,
+      'srcxa.ts': NEEDLE,
+      'srcya.ts': NEEDLE,
+      'sub/src/a.ts': NEEDLE,
+      'sub/srcya.ts': NEEDLE,
+    });
+    await expectCompleteParity(root, glob, expected);
+  });
+
   it.each([
     'src/{a,**}/x.ts',
     '*.{ts',

@@ -93,6 +93,8 @@ async function handleSearch(
   }
 
   const glob = params.glob as string | undefined;
+  // 整次搜索共用同一份原生参数。缓存键和进程内匹配仍使用调用者的原始 glob。
+  const nativeGlob = glob && nativeSearchGlob(glob);
   const maxResults = Math.min((params.maxResults as number) || 10, 50);
   const contextLines = (params.contextLines as number) ?? 2;
   const regex = (params.regex as boolean) ?? false;
@@ -151,7 +153,7 @@ async function handleSearch(
       let result: RipgrepResult;
       let fallback = false;
       try {
-        result = await ripgrepSearch(pattern, ctx.projectRoot, opts);
+        result = await ripgrepSearch(pattern, ctx.projectRoot, { ...opts, glob: nativeGlob });
       } catch (err: unknown) {
         // 只有明确的可执行文件缺席才切 JS fallback；语法/权限/终止错误不能换引擎伪装成功。
         if (!(err instanceof Error && 'code' in err && err.code === 'ENOENT')) {
@@ -3021,7 +3023,7 @@ const STAR_TOKEN: GlobToken = { kind: 'star' };
 function parseGlobClass(
   chars: readonly string[],
   start: number
-): { token: GlobToken; next: number } | { unsupported: string } {
+): { token: Extract<GlobToken, { kind: 'class' }>; next: number } | { unsupported: string } {
   let index = start;
   let negated = false;
   if (chars[index] === '!' || chars[index] === '^') {
@@ -3066,6 +3068,51 @@ function parseGlobClass(
     ranges.push(['-', '-']);
   }
   return { token: { kind: 'class', negated, ranges }, next: index };
+}
+
+/**
+ * code.search 延续 rg 15 的字符类语义，rg 16 则不再让字符类匹配路径分隔符。
+ * 只在原类包含 / 时给 rg 补一个显式分支，保留原类对普通字符的约束。每个类只改写一次，
+ * 不枚举多个类的笛卡尔积。转义和非法类交还原生解析器，不能掩盖它的语法错误。
+ */
+function nativeSearchGlob(glob: string): string {
+  if (!glob.includes('[') || glob.includes('\\')) {
+    return glob;
+  }
+  const negation = glob.startsWith('!') ? '!' : '';
+  const body = glob.slice(negation.length);
+  const chars = [...body];
+  const parts: string[] = [];
+  let copied = 0;
+  for (let index = 0; index < chars.length; index++) {
+    if (chars[index] !== '[') {
+      continue;
+    }
+    const parsed = parseGlobClass(chars, index + 1);
+    if ('unsupported' in parsed) {
+      return glob;
+    }
+    const { token, next } = parsed;
+    const includesSlash = token.ranges.some(([lo, hi]) => lo <= '/' && '/' <= hi);
+    if (includesSlash !== token.negated) {
+      parts.push(chars.slice(copied, index).join(''), `{${chars.slice(index, next).join('')},/}`);
+      copied = next;
+    }
+    index = next - 1;
+  }
+  if (copied === 0) {
+    return glob;
+  }
+  // 新加的 / 会让未锚定的规则变成根相对路径，必须按原规则显式保留任意层级匹配。
+  const anchored = body.replace(/\/+$/, '').includes('/');
+  observeSafely(
+    () =>
+      Logger.getInstance().debug(
+        `[code.search] normalized slash-matching glob classes for rg 15/16: classes=${parts.length / 2} anchored=${anchored} excluded=${Boolean(negation)}`
+      ),
+    () => undefined
+  );
+  return negation + (anchored ? '' : '**/') + parts.join('') + chars.slice(copied).join('');
 }
 
 /**
@@ -3192,7 +3239,7 @@ function globTokensToRegexSource(tokens: readonly GlobToken[]): string {
         source += '(?:/|/.*/)';
         break;
       case 'class': {
-        // 与 globset 一致：取反的字符类也能匹配 /。
+        // 与 nativeSearchGlob 约定一致：字符类也能匹配 /。
         source += token.negated ? '[^' : '[';
         for (const [start, end] of token.ranges) {
           source +=

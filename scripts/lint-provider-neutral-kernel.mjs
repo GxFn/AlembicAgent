@@ -81,6 +81,6 @@ if (violations.length > 0) {
   }
   process.exit(1);
 }
-console.log(
-  'provider-neutral kernel lint passed (runtime/evaluation/strategies code paths are provider-name free).'
+process.stdout.write(
+  'provider-neutral kernel lint passed (runtime/evaluation/strategies code paths are provider-name free).\n'
 );

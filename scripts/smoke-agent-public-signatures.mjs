@@ -140,7 +140,7 @@ if (failures.length > 0) {
   }
   process.exitCode = 1;
 } else {
-  console.log(
-    `Agent public signature smoke OK: ${checkedExports} exports, ${checkedBindings} bindings`
+  process.stdout.write(
+    `Agent public signature smoke OK: ${checkedExports} exports, ${checkedBindings} bindings\n`
   );
 }

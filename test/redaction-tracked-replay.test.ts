@@ -19,6 +19,8 @@ import { redactDeveloperTextWithReport } from '../src/agent/utils/Redaction.js';
 import { hiddenSuperset } from '../src/agent/utils/redaction/hiddenSpans.js';
 import {
   applyRedactionFloor,
+  applyRedactionFloorWithProvenance,
+  createFloorReplayShare,
   type FloorDetector,
   UNALIGNED_MARKER,
 } from '../src/agent/utils/redaction/legacyFloor.js';
@@ -104,6 +106,37 @@ function replayMismatches(inputs: readonly string[]): string[] {
 let equivalenceChecks = 0;
 
 describe('tracked replay equivalence (requirement 6): zero mismatch on every corpus', () => {
+  test('prefilter preserves all four frozen outputs, provenance and diagnostics', () => {
+    const inputs = [
+      'plain text with "short" adjacent "literals"',
+      'https://user:SYNTHETICpw@example.invalid',
+      'ACCESS_KEY=SYNTHETICcompound',
+      'AuThOrIzAtIoN: Basic SYNTHETICvalue',
+      'BeArEr\tSYNTHETICvalue',
+      "API-key' \n=\t'SYNTHETICvalue'",
+      '{"app_to\\u006ben":123}',
+      JSON.stringify(JSON.stringify('pass\\u0077ord=SYNTHETICvalue')),
+      JSON.stringify(['a', 'b', 'password:\n"SYNTHETICpw"', 'a\\b', '\u0001']),
+      ...catalogInputs,
+      ...adversarialInputs(300, 20261019),
+    ];
+    expect(applyRedactionFloor('plain').report.legacyPrefilterSkips).toBe(3);
+    expect(applyRedactionFloor('plain\\n').report.legacyPrefilterSkips).toBe(2);
+    for (const input of inputs) {
+      const share = createFloorReplayShare(input);
+      const actual = applyRedactionFloorWithProvenance(input, { replayShare: share });
+      for (const revision of BASELINE_REVISIONS) {
+        expect(share.replays.get(revision)?.frozen).toBe(frozenRedact(revision, input));
+      }
+      // 显式替换重放会关闭预过滤和共享，作为各轮完整执行的独立对照。
+      const full = applyRedactionFloorWithProvenance(input, { replayOverride: replayTracked });
+      expect(full.report.legacyPrefilterSkips).toBe(0);
+      expect(actual.text).toBe(full.text);
+      expect(actual.origin).toEqual(full.origin);
+      expect({ ...actual.report, legacyPrefilterSkips: 0 }).toEqual(full.report);
+    }
+  });
+
   test('failure catalog and new findings, raw and carrier forms', () => {
     equivalenceChecks += catalogInputs.length * 4;
     expect(replayMismatches(catalogInputs).slice(0, 10)).toEqual([]);

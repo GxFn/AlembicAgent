@@ -2,6 +2,13 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 const projectRoot = fileURLToPath(new URL('.', import.meta.url));
+// 计时断言与长时间模糊测试争用 CPU 时，基线与候选的耗时会被不同比例放大。
+// 两组按序执行，计时文件独占一个 worker，普通用例仍可并行，支持原有文件名和 -t 筛选。
+const timingSuites = [
+  'test/redaction-*-performance.test.ts',
+  'test/redaction-detectors.test.ts',
+  'test/redaction-source-policy.test.ts',
+];
 
 export default defineConfig({
   resolve: {
@@ -14,7 +21,29 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['test/**/*.test.ts'],
+    maxWorkers: 2,
+    // 仅测试进程开放显式 GC，使内存回收断言在本地与 CI 都会执行。
+    execArgv: ['--expose-gc'],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'timing',
+          include: timingSuites,
+          fileParallelism: false,
+          sequence: { groupOrder: 1 },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'agent',
+          include: ['test/**/*.test.ts'],
+          exclude: timingSuites,
+          sequence: { groupOrder: 2 },
+        },
+      },
+    ],
     testTimeout: 30000,
     hookTimeout: 30000,
     teardownTimeout: 10000,

@@ -52,6 +52,13 @@ jobs:
         working-directory: AlembicAgent
         run: npm ci
 
+      # 原生搜索、缓存和回退分别有契约测试。没有 rg 时只会走不填缓存的 JS 回退。
+      - name: Install and verify ripgrep for native search tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ripgrep
+          rg --version
+
       - name: Repository and Core contract gates
         working-directory: AlembicAgent
         run: npm run check:ci

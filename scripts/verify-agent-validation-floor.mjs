@@ -145,14 +145,13 @@ if (failures.length > 0) {
   }
   process.exitCode = 1;
 } else {
-  console.log(
-    [
-      'Agent validation floor OK:',
-      `testFiles=${testFiles.length}`,
-      `declaredTestCases=${declaredTestCases}`,
-      `stablePublicExportCount=${stablePublicExportCount}`,
-      `coreReferenceLimitTotal=${coreReferenceLimitTotal}`,
-      `packEntryCount=${packEntryCount}`,
-    ].join(' ')
-  );
+  const summary = [
+    'Agent validation floor OK:',
+    `testFiles=${testFiles.length}`,
+    `declaredTestCases=${declaredTestCases}`,
+    `stablePublicExportCount=${stablePublicExportCount}`,
+    `coreReferenceLimitTotal=${coreReferenceLimitTotal}`,
+    `packEntryCount=${packEntryCount}`,
+  ].join(' ');
+  process.stdout.write(`${summary}\n`);
 }
