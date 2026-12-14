@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
 import Logger from '@alembic/core/logging';
+import {
+  resolveStrictG2ReviewV1,
+  STRICT_G2_INDEPENDENT_RULE_V2,
+  type StrictG2AxisResultV1,
+  type StrictG2NoveltyDecisionV1,
+} from '@alembic/core/production';
 import { observeSafely } from '#shared/observers.js';
 import type { FullAuthoredProjectionV1 } from '../production/StrictProductionPipeline.js';
 import {
@@ -260,6 +266,51 @@ export function buildIndependentReviewPrompt(input: {
   ].join('\n');
 }
 
+// 只做词汇转换。不可修复条件、收窄优先级和修复额度统一由 Core 决定。
+const G2_AXES: Record<IndependentReviewAxisV1['axis'], StrictG2AxisResultV1['axis']> = {
+  entailment: 'entailment',
+  'contradiction-free': 'contradiction-free',
+  'project-specificity': 'project-specificity-nontriviality',
+  actionability: 'actionability',
+  'scope-correctness': 'scope-generalization-correctness',
+  'retrieval-fitness': 'retrieval-negative-intent-fitness',
+};
+
+function resolveReview(
+  axes: readonly IndependentReviewAxisV1[],
+  review: Pick<IndependentReviewDecisionV1, 'noveltyDecision' | 'duplicateDecision'>,
+  repairAttempt: number
+) {
+  const novelty: StrictG2NoveltyDecisionV1['decision'] =
+    review.noveltyDecision === 'novel-project-specific'
+      ? 'novel-project-specific'
+      : review.noveltyDecision === 'known-general'
+        ? 'generic'
+        : 'already-covered';
+  const rows: StrictG2AxisResultV1[] = axes.map((row) => ({
+    axis: G2_AXES[row.axis],
+    axisVerdict: row.verdict === 'narrow' ? 'revise' : row.verdict,
+    score: row.score,
+    reasonCode: row.reasonCode,
+    evidenceRefs: row.evidenceEntryIds,
+    repairable: row.verdict === 'narrow',
+  }));
+  const resolution = resolveStrictG2ReviewV1({
+    axisVerdicts: rows.map((row) => row.axisVerdict),
+    novelty,
+    reviewerDuplicate: review.duplicateDecision,
+    repairAttempt,
+  });
+  const verdict = resolution.verdict === 'revise' ? 'narrow' : resolution.verdict;
+  const reasonCode =
+    resolution.reason === 'repair-limit'
+      ? 'independent-repair-exhausted'
+      : verdict === 'pass'
+        ? 'all-value-axes-pass'
+        : `independent-${verdict}`;
+  return { rows, novelty, resolution, verdict, reasonCode } as const;
+}
+
 export class IndependentValueReviewer {
   readonly #identity: ReviewerIdentityV1;
   readonly #chat: IndependentValueReviewerOptionsV1['chat'];
@@ -268,6 +319,57 @@ export class IndependentValueReviewer {
     validateIdentity(options.identity);
     this.#identity = freeze({ ...options.identity });
     this.#chat = options.chat;
+  }
+
+  /**
+   * 宿主签发和恢复走同一投影。只提供评审侧证据，准入查重与候选指纹由持有真实回执的宿主绑定。
+   * 无评分的整体拒绝单独返回，禁止为了凑齐六轴生成虚构的评分。
+   */
+  static projectG2Review(decision: IndependentReviewDecisionV1, repairAttempt: number) {
+    const { decisionHash, ...semantic } = decision;
+    if (
+      decision.schemaVersion !== 1 ||
+      hashCanonical(semantic) !== decisionHash ||
+      !Number.isSafeInteger(repairAttempt) ||
+      repairAttempt < 0
+    ) {
+      throw new Error('STRICT_REVIEW_DECISION_BINDING_INVALID');
+    }
+    if (decision.axes.length === 0) {
+      if (
+        decision.verdict !== 'reject' ||
+        decision.citedLines.length !== 0 ||
+        decision.noveltyDecision !== 'not-novel' ||
+        decision.duplicateDecision !== 'no-match'
+      ) {
+        throw new Error('STRICT_REVIEW_EMPTY_AXES_INVALID');
+      }
+      return { kind: 'unscored', reasonCode: decision.reasonCode, decisionHash } as const;
+    }
+    const result = resolveReview(decision.axes, decision, repairAttempt);
+    if (decision.verdict !== result.verdict || decision.reasonCode !== result.reasonCode) {
+      throw new Error('STRICT_REVIEW_DECISION_VERDICT_MISMATCH');
+    }
+    return {
+      kind: 'scored',
+      fields: {
+        ruleVersion: STRICT_G2_INDEPENDENT_RULE_V2,
+        rows: result.rows,
+        novelty: {
+          decision: result.novelty,
+          reasonCode: decision.reasonCode,
+          evidenceRefs: result.rows.flatMap((row) => row.evidenceRefs),
+        },
+        independentReview: {
+          schemaVersion: 1,
+          decisionHash,
+          duplicateDecision: decision.duplicateDecision,
+          verdict: result.resolution.verdict,
+        },
+        repairAttempt,
+        permittedRepairFields: result.resolution.permittedRepairFields,
+      },
+    } as const;
   }
 
   async review(input: IndependentValueReviewInputV1): Promise<IndependentReviewDecisionV1> {
@@ -370,23 +472,25 @@ export class IndependentValueReviewer {
         unknownEvidenceEntryIds,
       });
     }
-    // 裁决顺序刻意保持原样（narrow 先于 novelty/duplicate、merge 归 narrow）：按 Core 顺序
-    // 重写属于 P21 的 verdict 部分，需与 P20 宿主改动同批落地，本批不改。parseReview 已保证
-    // verdict/score 配对，下面的 `|| axis.score === 0/1` 兜底此时恒与 verdict 判断等价。
-    // 现状（narrow×not-novel/known-general、pass×merge 经宿主映射后 Core 抛
-    // STRICT_G2_REPAIR_FIELDS_INVALID；duplicate 被宿主硬编码 no-match）由
-    // test/independent-value-reviewer-core-g2-contract.test.ts 以 it.fails 记录，待 P20 跨仓决定
-    //（Core 导出单一 G2 verdict 纯函数，Agent 与宿主同批接入）落地后翻回 it。
-    const verdict = axes.some((axis) => axis.verdict === 'fail' || axis.score === 0)
-      ? 'reject'
-      : axes.some((axis) => axis.verdict === 'narrow' || axis.score === 1) ||
-          parsed.review.duplicateDecision === 'merge'
-        ? 'narrow'
-        : parsed.review.noveltyDecision === 'novel-project-specific' &&
-            parsed.review.duplicateDecision === 'no-match'
-          ? 'pass'
-          : 'reject';
-    const reasonCode = verdict === 'pass' ? 'all-value-axes-pass' : `independent-${verdict}`;
+    const { verdict, reasonCode, resolution } = resolveReview(
+      axes,
+      parsed.review,
+      input.repairAttempt
+    );
+    if (verdict !== 'pass') {
+      observeSafely(
+        () =>
+          logger().info('[IndependentValueReviewer] G2 review did not pass', {
+            verdict,
+            reason: resolution.reason,
+            repairAttempt: input.repairAttempt,
+            novelty: parsed.review.noveltyDecision,
+            duplicate: parsed.review.duplicateDecision,
+            permittedRepairFields: resolution.permittedRepairFields,
+          }),
+        () => undefined
+      );
+    }
     return this.#decision(input, {
       verdict,
       reasonCode,

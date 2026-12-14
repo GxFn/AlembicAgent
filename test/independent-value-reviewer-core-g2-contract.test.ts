@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  assertStrictG2ReceiptV1,
   createStrictAcceptedCorpusInspectionV1,
   createStrictAdmissionReceiptV1,
   createStrictG1ReceiptV1,
@@ -17,19 +18,9 @@ import {
   type IndependentValueReviewInputV1,
 } from '../src/agent/evaluation/IndependentValueReviewer.js';
 
-// 背景（module-review L7 / P20，问题 C01 与 C05 的 Core 侧）：Agent 裁决此前没有任何测试把
-// IndependentReviewDecisionV1 经 @alembic/core 包子路径喂给 createStrictG2ReceiptV1，于是
-// “Agent 裁决合法但 Core G2 拒收”的漂移在单元测试里全绿，只在宿主冷启动时以 STRICT_G2_*
-// 异常中止整批运行的形式暴露。本文件按唯一宿主 StrictPrivateCorpusRuntime 的
-// createStrictG2FromIndependentReview 逐字段复刻映射（只读追踪，宿主改动同批落地时必须同步
-// 更新复刻），锁定三类契约：
-//   1. 六轴裁决的可编码对照组（pass/narrow/reject）；
-//   2. 七种整体拒绝固定返回 axes=[]：Core 要求恰好六行，直接编码必抛 STRICT_G2_AXIS_SET_INVALID
-//      且消息不带 reasonCode —— 这是已批准方案 A（宿主遇 reject 且 axes 为空时不构造 G2，直接
-//      recordStrictRejectedTerminal 并带 Agent 的拒绝分类）的 Agent 侧契约，按现状断言记录；
-//   3. verdict 推导在 Agent、宿主、Core 三处各自进行导致的不可编码/不一致组合，以 it.fails 记录
-//      现状（RED）：待 Core 导出单一 G2 verdict 纯函数且 Agent 与宿主同批接入后翻回 it；
-//   4. C05 Core 侧现状：producer/sha256:<hash> 与 provider/model/method 两种坐标在 Core 的
+// 使用宿主实际调用的投影与 Core 包入口。独立评审意见、准入查重是两份证据。
+// 既要断言可编码，也要检查裁决、修复权限与回执重放，避免“没有抛错但错误放行”。
+// C05 Core 侧现状：producer/sha256:<hash> 与 provider/model/method 两种坐标在 Core 的
 //      identity 全等检查里同样恒不相等，同模型自评可被编码为独立 G2 回执；Agent 过渡期只发诊断。
 
 const UNCOMPARABLE_LOG_MESSAGE = '[IndependentValueReviewer] reviewer independence uncomparable';
@@ -170,31 +161,17 @@ const admissionReceipt = createStrictAdmissionReceiptV1({
   algorithmVersion: 'admission-algo-1',
 });
 
-type StrictG2InputV1 = Parameters<typeof createStrictG2ReceiptV1>[0];
-
-const G2_AXIS_NAMES: Record<
-  IndependentReviewAxisV1['axis'],
-  StrictG2InputV1['rows'][number]['axis']
-> = {
-  entailment: 'entailment',
-  'contradiction-free': 'contradiction-free',
-  'project-specificity': 'project-specificity-nontriviality',
-  actionability: 'actionability',
-  'scope-correctness': 'scope-generalization-correctness',
-  'retrieval-fitness': 'retrieval-negative-intent-fitness',
-};
-
-/**
- * 宿主 createStrictG2FromIndependentReview 的只读复刻（StrictPrivateCorpusRuntime，2026-10 现状）：
- * narrow→revise/repairable、producer 身份为 `producer/${modelHash}`、reviewer 身份为
- * `provider/model/method`、duplicate 硬编码 no-match、permittedRepairFields 按 Agent verdict 推导。
- * 这些正是 P20 跨仓决定要求宿主改掉的部分；复刻只用于把现状钉在测试里。
- */
+/** 夹具只补宿主持有的身份和准入信息。评分、意见、权限与版本使用真实投影。 */
 function encodeAsHostG2(
   decision: IndependentReviewDecisionV1,
-  producerModelHash = PRODUCER_MODEL_HASH
+  producerModelHash = PRODUCER_MODEL_HASH,
+  repairAttempt = 0
 ): StrictG2ReceiptV1 {
-  const evidenceRefs = decision.axes.flatMap((row) => row.evidenceEntryIds);
+  const projected = IndependentValueReviewer.projectG2Review(decision, repairAttempt);
+  if (projected.kind !== 'scored') {
+    throw new Error(projected.reasonCode);
+  }
+  const evidenceRefs = projected.fields.novelty.evidenceRefs;
   return createStrictG2ReceiptV1({
     g1Receipt,
     admissionReceipt,
@@ -211,24 +188,7 @@ function encodeAsHostG2(
       modelHash: sha256(JSON.stringify(decision.reviewerIdentity)),
       promptHash: decision.calibrationReceiptHash,
     },
-    rows: decision.axes.map((row) => ({
-      axis: G2_AXIS_NAMES[row.axis],
-      axisVerdict: row.verdict === 'pass' ? 'pass' : row.verdict === 'narrow' ? 'revise' : 'fail',
-      score: row.score,
-      reasonCode: row.reasonCode,
-      evidenceRefs: row.evidenceEntryIds,
-      repairable: row.verdict === 'narrow',
-    })),
-    novelty: {
-      decision:
-        decision.noveltyDecision === 'novel-project-specific'
-          ? 'novel-project-specific'
-          : decision.noveltyDecision === 'known-general'
-            ? 'generic'
-            : 'already-covered',
-      reasonCode: decision.reasonCode,
-      evidenceRefs,
-    },
+    ...projected.fields,
     duplicate: {
       decision: 'no-match',
       reasonCode: 'core-admission-complete-corpus-no-match',
@@ -240,10 +200,7 @@ function encodeAsHostG2(
       targetRecipeId: null,
       consolidationFingerprint: null,
     },
-    repairAttempt: 0,
     calibrationReceiptHash: decision.calibrationReceiptHash,
-    ruleVersion: 'alembic-main-independent-value-g2-v1',
-    permittedRepairFields: decision.verdict === 'narrow' ? ['authored-projection'] : [],
   });
 }
 
@@ -298,7 +255,7 @@ describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — 六轴裁
   });
 });
 
-describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — 七种整体拒绝（方案 A 契约，现状断言）', () => {
+describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — 七种整体拒绝（方案 A 契约）', () => {
   const wholeRejections: readonly {
     readonly reasonCode: string;
     readonly raw: string;
@@ -339,7 +296,7 @@ describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — 七种整
 
   it.each(
     wholeRejections.map((row) => [row.reasonCode, row] as const)
-  )('%s：reject 且 axes=[]，宿主必须在构造 G2 之前按 verdict/axes 终结（直接编码抛 STRICT_G2_AXIS_SET_INVALID）', async (reasonCode, row) => {
+  )('%s：reject 且 axes=[]，宿主必须在构造 G2 之前按 verdict/axes 终结', async (reasonCode, row) => {
     vi.spyOn(Logger.getInstance(), 'warn').mockImplementation(() => Logger.getInstance());
     const decision = await review(row.raw, row.overrides);
     // 宿主分支依据：整体拒绝的形状固定为 reject + 空轴 + 空 citation，reasonCode 带拒绝分类。
@@ -351,107 +308,135 @@ describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — 七种整
       noveltyDecision: 'not-novel',
       duplicateDecision: 'no-match',
     });
-    // 现状断言：Core normalizeStrictG2Rows 要求恰好六行，空轴直接编码必抛，且异常不携带
-    // Agent 的拒绝分类——这就是方案 A 要求宿主先行终结并自带 reasonCode 的原因。
-    const message = thrownMessage(() => encodeAsHostG2(decision));
-    expect(message).toBe('STRICT_G2_AXIS_SET_INVALID');
-    expect(message).not.toContain(reasonCode);
+    expect(
+      IndependentValueReviewer.projectG2Review(decision, row.overrides?.repairAttempt ?? 0)
+    ).toEqual({
+      kind: 'unscored',
+      reasonCode,
+      decisionHash: decision.decisionHash,
+    });
+    expect(() => encodeAsHostG2(decision)).toThrow(reasonCode);
   });
 });
 
-describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — verdict 三处推导的不可编码组合（C01，RED 现状）', () => {
-  // 以下用例断言的是 P20 决定后的目标契约（Agent 裁决经宿主映射后 Core 必可编码且 verdict 一致）。
-  // 现状：Agent 先判 narrow 再判 novelty/duplicate、宿主按 Agent verdict 推 permittedRepairFields
-  // 且硬编码 duplicate no-match，Core 再独立推导一次。待 Core 导出单一 verdict 纯函数、Agent 与
-  // 宿主同批接入并同步更新上面的宿主映射复刻后，把 it.fails 翻回 it。
-  it.fails.each([
-    [
-      '一轴 narrow + not-novel',
-      rawReview({
-        axisOverrides: [{ axis: 'entailment', verdict: 'narrow' }],
-        noveltyDecision: 'not-novel',
-      }),
-    ],
+describe('IndependentValueReviewer × Core — 拒绝优先于收窄，查重意见独立留证', () => {
+  const narrow = [{ axis: 'entailment', verdict: 'narrow' }] as const;
+  it.each([
+    ['一轴 narrow + not-novel', rawReview({ axisOverrides: narrow, noveltyDecision: 'not-novel' })],
     [
       '一轴 narrow + known-general',
-      rawReview({
-        axisOverrides: [{ axis: 'entailment', verdict: 'narrow' }],
-        noveltyDecision: 'known-general',
-      }),
+      rawReview({ axisOverrides: narrow, noveltyDecision: 'known-general' }),
     ],
     ['六轴 pass + merge', rawReview({ duplicateDecision: 'merge' })],
-  ])('%s：目标为 Core 可编码；现状 Agent narrow 带 permittedRepairFields 而 Core 推导非 revise → STRICT_G2_REPAIR_FIELDS_INVALID', async (_label, raw) => {
-    const decision = await review(raw);
-    expect(decision.axes).toHaveLength(6);
-    expect(thrownMessage(() => encodeAsHostG2(decision))).toBeNull();
-  });
-
-  it.fails.each([
     ['六轴 pass + duplicate', rawReview({ duplicateDecision: 'duplicate' })],
     [
       '一轴 narrow + duplicate',
-      rawReview({
-        axisOverrides: [{ axis: 'entailment', verdict: 'narrow' }],
-        duplicateDecision: 'duplicate',
-      }),
+      rawReview({ axisOverrides: narrow, duplicateDecision: 'duplicate' }),
     ],
-  ])('%s：目标为 Agent 与 Core 一致判 reject；现状宿主硬编码 no-match 后 Core 给出 pass/revise', async (_label, raw) => {
+    ['一轴 narrow + merge', rawReview({ axisOverrides: narrow, duplicateDecision: 'merge' })],
+  ] as const)('%s → 两端均拒绝且不能改写候选', async (_label, raw) => {
     const decision = await review(raw);
     expect(decision.axes).toHaveLength(6);
     expect(decision.verdict).toBe('reject');
-    expect(encodeAsHostG2(decision).verdict).toBe('reject');
+    const receipt = encodeAsHostG2(decision);
+    expect(receipt).toMatchObject({
+      verdict: 'reject',
+      permittedRepairFields: [],
+      duplicate: { decision: 'no-match' },
+      independentReview: {
+        decisionHash: decision.decisionHash,
+        duplicateDecision: decision.duplicateDecision,
+        verdict: 'reject',
+      },
+    });
+    assertStrictG2ReceiptV1(receipt);
   });
+
+  it('只给未耗尽的收窄授权；复验不能换绑决策或修复轮次', async () => {
+    const raw = rawReview({ axisOverrides: narrow });
+    const last = await review(raw, { repairAttempt: 1 });
+    expect(encodeAsHostG2(last, PRODUCER_MODEL_HASH, 1)).toMatchObject({
+      verdict: 'revise',
+      permittedRepairFields: ['authored-projection'],
+    });
+    expect(() => IndependentValueReviewer.projectG2Review(last, 2)).toThrow(
+      'STRICT_REVIEW_DECISION_VERDICT_MISMATCH'
+    );
+    expect(() =>
+      IndependentValueReviewer.projectG2Review({ ...last, duplicateDecision: 'duplicate' }, 1)
+    ).toThrow('STRICT_REVIEW_DECISION_BINDING_INVALID');
+    const exhausted = await review(raw, { repairAttempt: 2 });
+    expect(exhausted).toMatchObject({
+      verdict: 'reject',
+      reasonCode: 'independent-repair-exhausted',
+    });
+    expect(encodeAsHostG2(exhausted, PRODUCER_MODEL_HASH, 2)).toMatchObject({
+      verdict: 'reject',
+      permittedRepairFields: [],
+    });
+  });
+
+  it('使用同一评分时三个独立意见生成三个不同回执', async () => {
+    const receipts = await Promise.all(
+      (['no-match', 'merge', 'duplicate'] as const).map(async (duplicateDecision) =>
+        encodeAsHostG2(await review(rawReview({ axisOverrides: narrow, duplicateDecision })))
+      )
+    );
+    expect(receipts.map((row) => row.verdict)).toEqual(['revise', 'reject', 'reject']);
+    expect(new Set(receipts.map((row) => row.receiptHash)).size).toBe(3);
+  });
+
+  it('全量六轴排列跨过模型解析、实际投影及 Core 签发后无分歧或错误授权', async () => {
+    vi.spyOn(Logger.getInstance(), 'warn').mockImplementation(() => Logger.getInstance());
+    vi.spyOn(Logger.getInstance(), 'info').mockImplementation(() => Logger.getInstance());
+    const states = ['pass', 'narrow', 'fail'] as const;
+    const counts = { pass: 0, revise: 0, reject: 0 };
+    for (let code = 0; code < 3 ** AXES.length; code++) {
+      const axisOverrides = AXES.map((axis, index) => ({
+        axis,
+        verdict: states[Math.floor(code / 3 ** index) % 3],
+      }));
+      for (const noveltyDecision of [
+        'novel-project-specific',
+        'not-novel',
+        'known-general',
+      ] as const) {
+        for (const duplicateDecision of ['no-match', 'merge', 'duplicate'] as const) {
+          const decision = await review(
+            rawReview({ axisOverrides, noveltyDecision, duplicateDecision })
+          );
+          const receipt = encodeAsHostG2(decision);
+          assertStrictG2ReceiptV1(receipt);
+          const blocked =
+            duplicateDecision !== 'no-match' ||
+            noveltyDecision !== 'novel-project-specific' ||
+            axisOverrides.some((row) => row.verdict === 'fail');
+          const expected = blocked ? 'reject' : code === 0 ? 'pass' : 'revise';
+          const label = `axes=${code}, novelty=${noveltyDecision}, opinion=${duplicateDecision}`;
+          expect(receipt.verdict, label).toBe(expected);
+          expect(decision.verdict, label).toBe(expected === 'revise' ? 'narrow' : expected);
+          expect(receipt.permittedRepairFields, label).toEqual(
+            expected === 'revise' ? ['authored-projection'] : []
+          );
+          counts[receipt.verdict]++;
+        }
+      }
+    }
+    expect(counts).toEqual({ pass: 1, revise: 63, reject: 6497 });
+  }, 60000);
 });
 
 describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — 独立性身份坐标（C05 Core 侧现状）', () => {
   it('同格式坐标全等时 Core 守卫有效：producer.identity === reviewer.identity → STRICT_G2_REVIEWER_NOT_INDEPENDENT', async () => {
     vi.spyOn(Logger.getInstance(), 'warn').mockImplementation(() => Logger.getInstance());
     const decision = await review(rawReview());
+    const passing = encodeAsHostG2(decision);
     const message = thrownMessage(() =>
       createStrictG2ReceiptV1({
+        ...passing,
         g1Receipt,
         admissionReceipt,
-        reviewedFingerprint: FINGERPRINT,
-        producer: {
-          identity: 'reviewer/independent/review',
-          method: 'strict-producer-expression-v1',
-          modelHash: PRODUCER_MODEL_HASH,
-          promptHash: 'reason-hash-1',
-        },
-        reviewer: {
-          identity: 'reviewer/independent/review',
-          method: 'review',
-          modelHash: sha256(JSON.stringify(decision.reviewerIdentity)),
-          promptHash: decision.calibrationReceiptHash,
-        },
-        rows: decision.axes.map((row) => ({
-          axis: G2_AXIS_NAMES[row.axis],
-          axisVerdict: 'pass',
-          score: 2,
-          reasonCode: row.reasonCode,
-          evidenceRefs: row.evidenceEntryIds,
-          repairable: false,
-        })),
-        novelty: {
-          decision: 'novel-project-specific',
-          reasonCode: 'supported',
-          evidenceRefs: ['E-1'],
-        },
-        duplicate: {
-          decision: 'no-match',
-          reasonCode: 'core-admission-complete-corpus-no-match',
-          evidenceRefs: ['E-1'],
-          admissionAlgorithmVersion: admissionReceipt.algorithmVersion,
-          comparedPrivateCorpusRevision: admissionReceipt.privateCorpusRevision,
-          matchedRecipeIds: [],
-          matchedFingerprints: [],
-          targetRecipeId: null,
-          consolidationFingerprint: null,
-        },
-        repairAttempt: 0,
-        calibrationReceiptHash: decision.calibrationReceiptHash,
-        ruleVersion: 'alembic-main-independent-value-g2-v1',
-        permittedRepairFields: [],
+        producer: { ...passing.producer, identity: passing.reviewer.identity },
       })
     );
     expect(message).toBe('STRICT_G2_REVIEWER_NOT_INDEPENDENT');

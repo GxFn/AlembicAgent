@@ -20,7 +20,7 @@ import {
 //      的分支额外记录 raw 的 sha256 与长度（不记全文）、解析失败原因、缺失轴/越界证据
 //      引用与越界 citation；
 //   3. 诊断不写入 decision，decision 的字段集合与 decisionHash 不受诊断影响。
-// verdict 推导顺序（merge/duplicate 一律 reject）不在本组测试范围，等 P20 宿主改动同批。
+// merge/duplicate 与修复权限见 independent-value-reviewer-core-g2-contract.test.ts。
 
 const REJECT_LOG_MESSAGE = '[IndependentValueReviewer] independent review rejected';
 const AXES: readonly IndependentReviewAxisV1['axis'][] = [
