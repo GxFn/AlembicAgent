@@ -137,7 +137,13 @@ npm test             # vitest run(mock provider,不需要真实 API key)
 
 ## 验证
 
-`npm run check` 是完整门禁链:typecheck、Biome lint,以及边界/契约门禁 ——
+改一处实现时，可先用 `npm run test:related -- scripts/lint-layer-contract.mjs` 找到静态依赖它的测试。
+改动跨越宿主、运行时或工具边界时，用 `npm run test:quick` 验证主调用链。
+`npm test` 保留全量回归，首次运行前先构建。默认只展示失败用例的日志，调试成功路径可用
+`npm test -- --silent=false`。详见[按架构边界选择验证范围](docs/testing.md)。
+
+`npm run check:contracts` 检查代码和依赖边界，构建时完成类型检查，再核对公开签名和验证下限。
+`npm run check:ci` 接着跑全量测试。`npm run check` 还会用同一份构建产物验证宿主接入。
 
 | 门禁 | 强制内容 |
 | ---- | -------- |
@@ -176,10 +182,10 @@ MIT
 
 ## 验证范围与宿主装配
 
-完整测试需要 PATH 中有 ripgrep（用 `rg --version` 检查）。原生搜索会填充会话缓存，
+快速和完整测试都需要 PATH 中有 ripgrep（用 `rg --version` 检查）。原生搜索会填充会话缓存，
 缺少 `rg` 时运行时可回退到进程内搜索，测试会单独模拟这种情况。
 先等相邻 AlembicCore 构建完成再运行 Agent 测试。并行重建 Core 会暂时移除测试所需的包入口。
-Vitest 依次运行计时组和常规组。两套脱敏性能测试以同一线程的 CPU 时间比较同步计算量，
+Vitest 依次运行快速组、其余常规回归和独立计时组。两套脱敏性能测试以同一线程的 CPU 时间比较同步计算量，
 保留原有倍率上限。独立的延迟断言和用例超时仍按实际经过时间判定。
 
 `npm run check` 包含真实相邻 Alembic 宿主的 strict-consumer 验证。

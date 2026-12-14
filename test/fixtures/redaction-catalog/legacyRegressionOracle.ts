@@ -38,7 +38,9 @@ import {
   BASELINE_REVISIONS,
   type BaselineRevision,
   exactHidden,
-  frozenRedact,
+  hiddenFromTracked,
+  originTracked,
+  replayTracked,
 } from './trackedReplay.js';
 
 export interface Exposure {
@@ -195,10 +197,14 @@ export function checkNoLegacyRegression(input: string): LegacyRegressionReport {
   const outputs = new Map<BaselineRevision, string>();
   const structural = structuralExemptions(input);
   const tokens = quoteTokens(input);
+  const source = originTracked(input);
   for (const revision of BASELINE_REVISIONS) {
-    const baselineOutput = frozenRedact(revision, input);
+    // 夹具的 replayTracked 内部调用冻结版本并校验结果。输出与遮蔽位置取自同一遍，
+    // 下方仍用生产分段算法独立计算位置，绝不把一边的计算结果当作另一边的答案。
+    const tracked = replayTracked(revision, source);
+    const baselineOutput = tracked.text;
     outputs.set(revision, baselineOutput);
-    const hidden = exactHidden(revision, input);
+    const hidden = hiddenFromTracked(tracked, input.length);
     // 逐基线的豁免：引号记号是否在值边界上，按这个基线自己的被遮位置判定（同 exemptPositions(input, hidden)）。
     const exempt = structural.slice();
     addBoundaryQuotes(input, exempt, [hidden], tokens);

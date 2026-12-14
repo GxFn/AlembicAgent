@@ -154,8 +154,14 @@ directly.
 
 ## Verification
 
-`npm run check` is the full gate chain: typecheck, Biome lint, and the
-boundary/contract gates —
+For one implementation file, try `npm run test:related -- scripts/lint-layer-contract.mjs`.
+Use `npm run test:quick` for the main runtime and host contracts. After building,
+`npm test` runs every suite. Use `npm test -- --silent=false` to include logs from
+passing tests. See the [test selection guide](docs/testing.md) (Chinese).
+
+`npm run check:contracts` runs lint and boundary checks, builds with type checking,
+then validates signatures and the validation floor. `npm run check:ci` adds the
+full test suite. `npm run check` also probes the linked host using the same build.
 
 | Gate | Enforces |
 | ---- | -------- |
@@ -195,11 +201,11 @@ MIT
 
 ## Validation and host wiring
 
-The full suite requires ripgrep on PATH (check with `rg --version`). Native search
+The quick and full suites require ripgrep on PATH (check with `rg --version`). Native search
 populates the session cache. Separate tests simulate the in-process fallback when
 `rg` is missing. Finish building the sibling AlembicCore before testing Agent.
 Rebuilding Core concurrently temporarily removes its package entry points.
-Vitest runs the timing suites separately from the regular suite. The two redaction
+Vitest runs the quick group, the remaining regressions, then the isolated timing group. The two redaction
 benchmarks compare synchronous work using thread CPU time with the original ratio
 limits. Absolute latency assertions and test timeouts still use elapsed time.
 

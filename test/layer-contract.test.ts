@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } fro
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { checkLayerContract } from '../scripts/lint-layer-contract.mjs';
 import { createTempProject } from './helpers/tempProject.js';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -27,20 +28,14 @@ const fileBoundaries = (allowed: string[] = []): FileBoundaries => ({
   runtimeImports: { [ENGINE]: allowed, [CONTRACTS]: [] },
 });
 
-/** 执行发布入口本身；fixture 只链接现有依赖，不写源码树或相邻 Core。 */
+/** 默认直接跑仓库同一检查器。传入参数数组时再用独立进程核验 CLI 的退出码与输出通道。 */
 function runLint(
   sources: Record<string, string>,
   overrides: ConfigOverrides = { fileBoundaries: fileBoundaries() },
-  args: string[] = []
+  cliArgs?: string[]
 ) {
   const root = createTempProject('agent-layer-contract-');
-  mkdirSync(path.join(root, 'scripts'), { recursive: true });
   mkdirSync(path.join(root, 'config'), { recursive: true });
-  copyFileSync(
-    path.join(REPO_ROOT, 'scripts/lint-layer-contract.mjs'),
-    path.join(root, 'scripts/lint-layer-contract.mjs')
-  );
-  symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
   writeFileSync(
     path.join(root, 'config/layer-contract.json'),
     JSON.stringify({
@@ -69,48 +64,71 @@ function runLint(
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, content);
   }
-  return spawnSync(process.execPath, ['scripts/lint-layer-contract.mjs', ...args], {
+  if (!cliArgs) {
+    return checkLayerContract(root);
+  }
+  mkdirSync(path.join(root, 'scripts'), { recursive: true });
+  copyFileSync(
+    path.join(REPO_ROOT, 'scripts/lint-layer-contract.mjs'),
+    path.join(root, 'scripts/lint-layer-contract.mjs')
+  );
+  symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+  return spawnSync(process.execPath, ['scripts/lint-layer-contract.mjs', ...cliArgs], {
     cwd: root,
     encoding: 'utf8',
   });
 }
 
-describe('layer contract CLI', () => {
-  it.each([
-    ['src/agent/evidence/loopLedger.ts', 'src/agent/runtime/AgentRuntime.ts'],
-    ['src/agent/evidence/loopLedger.ts', 'src/agent/runtime/LoopContext.ts'],
-    ['src/agent/runtime/toolReceipt.ts', 'src/agent/runtime/AgentRuntime.ts'],
-    ['src/agent/runtime/toolReceipt.ts', 'src/agent/runtime/LoopContext.ts'],
-    ['src/agent/runtime/processEvents.ts', 'src/agent/runtime/AgentRuntime.ts'],
-    ['src/agent/runtime/processEvents.ts', 'src/agent/runtime/LoopContext.ts'],
-    ['src/agent/runtime/llmInput.ts', 'src/agent/runtime/AgentRuntime.ts'],
-    ['src/agent/runtime/llmInput.ts', 'src/agent/runtime/processEvents.ts'],
-    ['src/agent/production/strict/primitives.ts', 'src/agent/production/strict/analysisLoop.ts'],
-    ['src/agent/production/strict/analysisLoop.ts', 'src/agent/production/strict/expressions.ts'],
-    ['src/agent/production/strict/lineage.ts', 'src/agent/production/StrictProductionPipeline.ts'],
-    ['src/agent/strategies/pipeline/attempt.ts', 'src/agent/strategies/PipelineStrategy.ts'],
-    [
-      'src/tools/runtime/handlers/knowledge/authoring.ts',
-      'src/tools/runtime/handlers/knowledge/submission.ts',
-    ],
-    [
-      'src/tools/runtime/handlers/knowledge/queries.ts',
-      'src/tools/runtime/handlers/knowledge/submission.ts',
-    ],
-    ['src/shared/operation.ts', 'src/tools/kernel/registry.ts'],
-  ])('current policy rejects the reverse dependency from %s to %s', (from, to) => {
+describe('layer contract', () => {
+  it('reports each forbidden reverse edge at its own source line under current policy', () => {
+    const edges = [
+      ['src/agent/evidence/loopLedger.ts', 'src/agent/runtime/AgentRuntime.ts'],
+      ['src/agent/evidence/loopLedger.ts', 'src/agent/runtime/LoopContext.ts'],
+      ['src/agent/runtime/toolReceipt.ts', 'src/agent/runtime/AgentRuntime.ts'],
+      ['src/agent/runtime/toolReceipt.ts', 'src/agent/runtime/LoopContext.ts'],
+      ['src/agent/runtime/processEvents.ts', 'src/agent/runtime/AgentRuntime.ts'],
+      ['src/agent/runtime/processEvents.ts', 'src/agent/runtime/LoopContext.ts'],
+      ['src/agent/runtime/llmInput.ts', 'src/agent/runtime/AgentRuntime.ts'],
+      ['src/agent/runtime/llmInput.ts', 'src/agent/runtime/processEvents.ts'],
+      ['src/agent/production/strict/primitives.ts', 'src/agent/production/strict/analysisLoop.ts'],
+      ['src/agent/production/strict/analysisLoop.ts', 'src/agent/production/strict/expressions.ts'],
+      [
+        'src/agent/production/strict/lineage.ts',
+        'src/agent/production/StrictProductionPipeline.ts',
+      ],
+      ['src/agent/strategies/pipeline/attempt.ts', 'src/agent/strategies/PipelineStrategy.ts'],
+      [
+        'src/tools/runtime/handlers/knowledge/authoring.ts',
+        'src/tools/runtime/handlers/knowledge/submission.ts',
+      ],
+      [
+        'src/tools/runtime/handlers/knowledge/queries.ts',
+        'src/tools/runtime/handlers/knowledge/submission.ts',
+      ],
+      ['src/shared/operation.ts', 'src/tools/kernel/registry.ts'],
+    ] as const;
     const current = JSON.parse(
       readFileSync(path.join(REPO_ROOT, 'config/layer-contract.json'), 'utf8')
     ) as { fileBoundaries: FileBoundaries };
-    const relative = path.posix.relative(path.posix.dirname(from), to).replace(/\.ts$/, '.js');
-    const specifier = relative.startsWith('.') ? relative : `./${relative}`;
-    const result = runLint(
-      { [from]: `import { value } from '${specifier}';`, [to]: 'export const value = 1;' },
-      { fileBoundaries: current.fileBoundaries }
-    );
+    // 一次交给扫描器完整反向图，首条拒绝不能掩盖后续文件或同文件的第二条回边。
+    const sources: Record<string, string> = {};
+    const expected: string[] = [];
+    for (const [from, to] of edges) {
+      const relative = path.posix.relative(path.posix.dirname(from), to).replace(/\.ts$/, '.js');
+      const specifier = relative.startsWith('.') ? relative : `./${relative}`;
+      sources[to] ??= '';
+      sources[from] = `${sources[from] ?? ''}import '${specifier}';\n`;
+      const line = sources[from].split('\n').length - 1;
+      expected.push(
+        `- ${from}:${line} runtime import ${to} (${specifier}) violates the file boundary`
+      );
+    }
+    const result = runLint(sources, { fileBoundaries: current.fileBoundaries });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain(`${from}:1`);
-    expect(result.stderr).toContain('file boundary');
+    const reported = result.stderr
+      .split('\n')
+      .filter((line) => line.includes('violates the file boundary'));
+    expect(reported.sort()).toEqual(expected.sort());
   });
 
   it.each([
@@ -342,13 +360,20 @@ describe('layer contract CLI', () => {
 
   it('retains top-level denial and its existing blessed-edge override', () => {
     const source = { 'src/shared/value.ts': "import '#agent/runtime/ToolExecutionPipeline.js';" };
-    const denied = runLint(source);
+    const denied = runLint(source, {}, []);
     expect(denied.status).toBe(1);
+    expect(denied.stdout).toBe('');
     expect(denied.stderr).toContain('runtime import shared -> agent');
-    const blessed = runLint(source, {
-      blessedImports: [{ file: 'src/shared/value.ts', to: 'agent' }],
-    });
+    const blessed = runLint(
+      source,
+      {
+        blessedImports: [{ file: 'src/shared/value.ts', to: 'agent' }],
+      },
+      []
+    );
     expect(blessed.status, blessed.stderr).toBe(0);
+    expect(blessed.stdout).toContain('Layer contract OK');
+    expect(blessed.stderr).toBe('');
   });
 
   it('keeps the top-level type exemption switch separate from file-level type bridges', () => {

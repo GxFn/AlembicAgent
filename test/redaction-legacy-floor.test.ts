@@ -66,10 +66,14 @@ function inCarrier(input: string): string {
   return JSON.stringify({ stdout: input });
 }
 
-const corpusRows = [...catalog.catalog, ...catalog.newFindings].flatMap((entry) => [
-  { id: entry.id, form: 'raw', input: entry.input },
-  { id: entry.id, form: 'carrier', input: inCarrier(entry.input) },
-]);
+const corpusCases = [...catalog.catalog, ...catalog.newFindings].map((entry) => ({
+  id: entry.id,
+  forms: [
+    { id: entry.id, form: 'raw', input: entry.input },
+    { id: entry.id, form: 'carrier', input: inCarrier(entry.input) },
+  ],
+}));
+const corpusRows = corpusCases.flatMap(({ forms }) => forms);
 
 const PEM_BODY = `MIIEowIBAAKCAQEA${'SYNTHETIC'.repeat(5)}aaaa`;
 
@@ -137,11 +141,13 @@ describe('regression corpus: failure catalog and new findings (raw and carrier f
     expect(corpusRows).toHaveLength((151 + catalog.newFindings.length) * 2);
   });
 
-  test.each(corpusRows)('$id ($form) has zero regression against all four baselines', ({
-    input,
-  }) => {
-    const report = assertNoLegacyRegression(input);
-    expect(report.rounds).toBeLessThanOrEqual(MAX_FLOOR_ROUNDS);
+  test.each(
+    corpusCases
+  )('$id has zero regression in raw text and JSON against all four baselines', ({ id, forms }) => {
+    for (const { input, form } of forms) {
+      const report = assertNoLegacyRegression(input);
+      expect.soft(report.rounds, `${id} (${form})`).toBeLessThanOrEqual(MAX_FLOOR_ROUNDS);
+    }
   });
 
   test('the oracle is not vacuous: the current rules alone regress on the audited inputs', () => {

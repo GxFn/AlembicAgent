@@ -63,6 +63,7 @@ jobs:
         working-directory: AlembicAgent
         run: npm run check:ci
 
+      # 验证刚才做签名检查和入口测试的同一份 dist，独立运行的 npm 冒烟命令仍会先构建。
       - name: Package export smoke
         working-directory: AlembicAgent
-        run: npm run smoke:public-imports
+        run: node scripts/smoke-agent-public-imports.mjs

@@ -87,12 +87,12 @@ function expectAllowlistVerdict(
 ): void {
   const retained = __testingRetainedCodeExecutionRules.check(command, bins);
   if (expectedRetainedRule === null) {
-    expect(retained, `retained: ${command}`).toEqual({ safe: true });
+    expect.soft(retained, `retained: ${command}`).toEqual({ safe: true });
   } else {
-    expect(retained.safe, `retained: ${command}`).toBe(false);
+    expect.soft(retained.safe, `retained: ${command}`).toBe(false);
     if (!retained.safe) {
-      expect(retained.block.rule, `retained: ${command}`).toBe(expectedRetainedRule);
-      expect(retained.block.reason, `retained: ${command}`).not.toBe('');
+      expect.soft(retained.block.rule, `retained: ${command}`).toBe(expectedRetainedRule);
+      expect.soft(retained.block.reason, `retained: ${command}`).not.toBe('');
     }
   }
   const commandName = (command.split(/[ \t]+/)[0] ?? '').toLowerCase();
@@ -102,12 +102,65 @@ function expectAllowlistVerdict(
   const expectedProductionRule = gated ? CODE_EXECUTION_DISABLED_RULE : expectedRetainedRule;
   const production = checkTerminalCommandAllowlist(command, bins);
   if (expectedProductionRule === null) {
-    expect(production, `production: ${command}`).toEqual({ safe: true });
+    expect.soft(production, `production: ${command}`).toEqual({ safe: true });
   } else {
-    expect(production.safe, `production: ${command}`).toBe(false);
+    expect.soft(production.safe, `production: ${command}`).toBe(false);
     if (!production.safe) {
-      expect(production.block.rule, `production: ${command}`).toBe(expectedProductionRule);
+      expect.soft(production.block.rule, `production: ${command}`).toBe(expectedProductionRule);
     }
+  }
+}
+
+interface DeniedCommand {
+  command: string;
+  rule: string;
+}
+
+// 同一规则的拼写变体共用一条策略用例。失败仍逐条显示原始夹具和对应的规则。
+// 涉及路由、沙箱、副作用和日志的用例各自隔离，不放进这些纯判定表。
+function testEvolutionOptions(
+  scope: string,
+  bins: readonly string[],
+  rows: readonly (DeniedCommand | string)[]
+) {
+  const groups = Map.groupBy(rows, (row) => {
+    const command = typeof row === 'string' ? row : row.command;
+    const bin = command.split(/[ \t]/, 1)[0];
+    return `${bin} / ${typeof row === 'string' ? 'allowed' : row.rule}`;
+  });
+  for (const [policy, cases] of groups) {
+    it(`${scope}: ${policy} (${cases.length} forms)`, () => {
+      for (const row of cases) {
+        if (typeof row === 'string') {
+          expectAllowlistVerdict(row, bins, null);
+        } else {
+          expectAllowlistVerdict(row.command, bins, row.rule);
+        }
+      }
+    });
+  }
+}
+
+function testDeniedCommands(rows: readonly DeniedCommand[]) {
+  for (const [rule, cases] of Map.groupBy(rows, (row) => row.rule)) {
+    it(`blocks ${rule} (${cases.length} forms)`, () => {
+      for (const { command } of cases) {
+        expect.soft(checkTerminalCommandSafety(command), command).toMatchObject({
+          safe: false,
+          block: { rule, reason: expect.stringMatching(/./s) },
+        });
+      }
+    });
+  }
+}
+
+function testEvidenceCommands(commands: readonly string[]) {
+  for (const [bin, cases] of Map.groupBy(commands, (value) => value.split(/[ \t]/, 1)[0])) {
+    it(`allows evidence via ${bin} (${cases.length} forms)`, () => {
+      for (const command of cases) {
+        expect.soft(checkTerminalCommandSafety(command), command).toEqual({ safe: true });
+      }
+    });
   }
 }
 
@@ -958,7 +1011,7 @@ describe('runtime terminal.exec safety', () => {
 describe('Evolution read-only allowlist tightening (I30)', () => {
   const evolutionBins = new Evolution().commandAllowlist.bins;
 
-  it.each([
+  testEvolutionOptions('options', evolutionBins, [
     // node：--test 必须出现在第一个脚本/测试路径之前，否则 node 直接执行该脚本，--test 只是脚本 argv。
     { command: 'node scripts/release.mjs --test', rule: 'allowlist-node-test' },
     { command: 'node -- --test test/a.test.mjs', rule: 'allowlist-node-test' },
@@ -1044,11 +1097,9 @@ describe('Evolution read-only allowlist tightening (I30)', () => {
     { command: '/tmp/x/cat a', rule: 'allowlist-path-qualified-bin' },
     // 未加引号的反斜杠在 sh 中是转义符，字面反斜杠分隔符要写成 '\\\\'。
     { command: 'scripts\\\\git log', rule: 'allowlist-path-qualified-bin' },
-  ])('blocks $command with $rule', ({ command, rule }) => {
-    expectAllowlistVerdict(command, evolutionBins, rule);
-  });
+  ]);
 
-  it.each([
+  testEvolutionOptions('options', evolutionBins, [
     // node --test 的只读选项白名单：'=' 与空格两种写法、下划线拼写、位于测试路径前后都放行。
     'node --test',
     'node --test test/a.test.mjs',
@@ -1094,9 +1145,7 @@ describe('Evolution read-only allowlist tightening (I30)', () => {
     'ls -la src',
     'head -n 20 src/index.ts',
     'wc -l src/index.ts',
-  ])('still allows read-only evidence command %s (retained rules; node/npm/vitest/jest/eslint disabled by L4-P7d)', (command) => {
-    expectAllowlistVerdict(command, evolutionBins, null);
-  });
+  ]);
 
   it('blocks the bypass commands before the sandbox executor through the Evolution router', async () => {
     const commands = [
@@ -1174,7 +1223,7 @@ describe('Evolution read-only allowlist tightening (I30)', () => {
 describe('Evolution read-only allowlist normalized option policies (L4-P7a)', () => {
   const evolutionBins = new Evolution().commandAllowlist.bins;
 
-  it.each([
+  testEvolutionOptions('normalized', evolutionBins, [
     // 1) tsc：单横线长选项、大小写不敏感、短别名 -i（incremental）都写 tsbuildinfo / 配置 / 诊断文件。
     {
       command: 'tsc --noEmit -incremental -tsBuildInfoFile package.json',
@@ -1380,11 +1429,9 @@ describe('Evolution read-only allowlist normalized option policies (L4-P7a)', ()
       command: 'eslint --{output-file,quiet}=out.txt src',
       rule: 'allowlist-shell-brace-expansion',
     },
-  ])('blocks equivalent spelling $command with $rule', ({ command, rule }) => {
-    expectAllowlistVerdict(command, evolutionBins, rule);
-  });
+  ]);
 
-  it.each([
+  testEvolutionOptions('normalized', evolutionBins, [
     // 短选项簇与跨 bin 同名参数：只有本 bin 的表才生效，ls -fls / grep -i / rg -u 不被误判。
     'ls -fls',
     'ls -lai src',
@@ -1407,7 +1454,6 @@ describe('Evolution read-only allowlist normalized option policies (L4-P7a)', ()
     // tsc 的单横线/大小写等价拼写对 --noEmit 同样成立。
     'tsc -noEmit',
     'tsc --noemit -p tsconfig.json',
-    'tsc --noEmit -p tsconfig.json --pretty false',
     'tsc --noEmit -noEmit true',
     'biome check --reporter=json src',
     'biome ci --diagnostic-level=error src',
@@ -1463,9 +1509,7 @@ describe('Evolution read-only allowlist normalized option policies (L4-P7a)', ()
     'git log --grep=fix#1',
     "rg ''#todo src",
     'tsc\t--noEmit\t-p\ttsconfig.json',
-  ])('still allows read-only command %s', (command) => {
-    expectAllowlistVerdict(command, evolutionBins, null);
-  });
+  ]);
 
   it('applies bin-specific short options only to their own bin when callers allowlist other bins', () => {
     // sed 不在 Evolution allowlist 里，但 checkTerminalCommandAllowlist 对调用方给出的 bins 通用：
@@ -1582,7 +1626,7 @@ describe('Evolution read-only allowlist normalized option policies (L4-P7a)', ()
   // eslint 的 optionator 只把“横线 + 字母”开头的 token 当选项，其余（-/..、--/..、-1/..）都会被当作值；
   // 选项名也只取 [A-Za-z][-A-Za-z0-9]*，其后的 '_'、'/'、':' 等字符在没有 '=' 紧随时被静默丢弃。
   // ESLint 9.39.4 实测：下列 -f/--format 写法都执行了 evil 文件，--output-file_x 写出了文件，--fix_x 即 --fix。
-  it.each([
+  testEvolutionOptions('value parsing', evolutionBins, [
     { command: 'eslint -f -/../lib/evil.js src', rule: 'allowlist-exec-like-arg' },
     { command: 'eslint --format --/../lib/evil.js src', rule: 'allowlist-exec-like-arg' },
     { command: 'eslint -f -1/../lib/evil.js src', rule: 'allowlist-exec-like-arg' },
@@ -1608,11 +1652,9 @@ describe('Evolution read-only allowlist normalized option policies (L4-P7a)', ()
     { command: 'vitest run --sequence.sequencer=./x.mjs', rule: 'allowlist-vitest-option' },
     { command: 'vitest run --expect.custom=./x.mjs', rule: 'allowlist-vitest-option' },
     { command: 'npm test -- --sequence.sequencer=./x.mjs', rule: 'allowlist-runner-option' },
-  ])('blocks rework-review equivalent spelling $command with $rule', ({ command, rule }) => {
-    expectAllowlistVerdict(command, evolutionBins, rule);
-  });
+  ]);
 
-  it.each([
+  testEvolutionOptions('value parsing', evolutionBins, [
     // 规整写法与只读的同前缀选项：--fix-dry-run 的名字段是 fix-dry-run，不是 --fix 加尾巴。
     'eslint -f json --max-warnings 0 src',
     'eslint --format json src',
@@ -1623,13 +1665,10 @@ describe('Evolution read-only allowlist normalized option policies (L4-P7a)', ()
     'npm test -- -- test/a.test.ts',
     'node --test --test-name-pattern=foo_bar test/a.test.mjs',
     'git log --format=%h_%s -n3',
-    'git log -p --output-indicator-new=+',
     'rg --pre-glob=*.gz Recipe src',
     'vitest run --sequence.shuffle.files --sequence.hooks=list --sequence.setupFiles=list',
     'vitest run --expect.requireAssertions --expect.poll.timeout=100',
-  ])('still allows plain read-only spelling %s', (command) => {
-    expectAllowlistVerdict(command, evolutionBins, null);
-  });
+  ]);
 
   it('treats GNU getopt_long abbreviations of sed --in-place as in-place edits', () => {
     // GNU sed 接受无歧义的长选项前缀（--in、--in-pl 都等于 --in-place）；sed 不在 Evolution allowlist，
@@ -2637,7 +2676,7 @@ describe('terminal.exec dangerous-command blacklist: wrappers, find -exec and su
   const DYNAMIC = 'shell-dynamic-command';
   const UNPARSEABLE = 'shell-unparseable-command';
 
-  it.each([
+  testDeniedCommands([
     // 包内 RED 用例。
     { command: 'timeout 5 rm -r -f build', rule: RM },
     { command: 'nice -n 5 rm -R -f src', rule: RM },
@@ -2913,16 +2952,9 @@ describe('terminal.exec dangerous-command blacklist: wrappers, find -exec and su
     { command: `${'timeout 5 '.repeat(20)}ls`, rule: 'shell-nesting-limit' },
     { command: `${'nice -Q '.repeat(8)}ls`, rule: 'shell-wrapper-ambiguous' },
     { command: `${'echo "$('.repeat(40)}true${')"'.repeat(40)}`, rule: UNPARSEABLE },
-  ])('blocks $command with $rule', ({ command, rule }) => {
-    const result = checkTerminalCommandSafety(command);
-    expect(result.safe, command).toBe(false);
-    if (!result.safe) {
-      expect(result.block.rule, command).toBe(rule);
-      expect(result.block.reason).not.toBe('');
-    }
-  });
+  ]);
 
-  it.each([
+  testEvidenceCommands([
     // 包内放行用例：参数位置的 sudo/su/dd 不是可执行文件。
     'rg -n sudo src',
     'git log --grep su',
@@ -3005,9 +3037,7 @@ describe('terminal.exec dangerous-command blacklist: wrappers, find -exec and su
     'source scripts/env.sh',
     "find . -name '*.sh' -exec bash {} \\;",
     'git diff | cat',
-  ])('allows %s', (command) => {
-    expect(checkTerminalCommandSafety(command), command).toEqual({ safe: true });
-  });
+  ]);
 
   it('blocks the package bypass commands before the sandbox executor is called', async () => {
     const commands = [
@@ -3125,7 +3155,7 @@ describe('terminal.exec dangerous-command blacklist audit follow-up (L4-P8c)', (
   const EVAL = 'shell-eval';
   const TOO_LONG = 'shell-command-too-long';
 
-  it.each([
+  testDeniedCommands([
     // (1) 审计复现：xargs 把输入项交给 shell -c（-I{} 替换、-0/默认追加、wrapper 套 xargs、-a 文件）。
     { command: "echo 'sudo reboot' | xargs -I{} sh -c {}", rule: DYNAMIC },
     { command: "printf 'sudo reboot' | xargs -0 bash -c", rule: DYNAMIC },
@@ -3212,25 +3242,15 @@ describe('terminal.exec dangerous-command blacklist audit follow-up (L4-P8c)', (
     // (3) '&>' 的 POSIX 读法逐段切分后，最后一段的命令仍在命令位置。
     { command: `ls ${'&>/dev/null x '.repeat(50)}&>/dev/null sudo reboot`, rule: DENIED },
     { command: 'ls &>/dev/null x &>/dev/null rm -r -f build', rule: 'shell-rm-recursive-force' },
-  ])('blocks $command with $rule', ({ command, rule }) => {
-    const result = checkTerminalCommandSafety(command);
-    expect(result.safe, command).toBe(false);
-    if (!result.safe) {
-      expect(result.block.rule, command).toBe(rule);
-      expect(result.block.reason).not.toBe('');
-    }
-  });
+  ]);
 
-  it.each([
+  testEvidenceCommands([
     // (1) 不误拦：xargs 的目标是只读程序、默认 echo、查询，或替换串只出现在非 shell 命令的参数里。
     'xargs',
     'xargs -0',
     'git ls-files | xargs rg -n TODO',
     "find . -name '*.ts' -print0 | xargs -0 wc -l",
-    'xargs -I{} cp {} out/',
     'xargs command -v',
-    'find . -exec sh -c \'grep -n sudo "$1"\' _ {} \\;',
-    "find . -name '*.sh' -exec bash {} \\;",
     'bash -o pipefail -c "npm test"',
     'zsh -c -- "git status"',
     // (2) 不误拦：参数位置的参数展开、赋值前缀里的展开。
@@ -3239,10 +3259,6 @@ describe('terminal.exec dangerous-command blacklist audit follow-up (L4-P8c)', (
     'FOO=$HOME node --test fixture.test.js',
     'git log -n "$N" --oneline',
     // (2) 正则兜底命中，但 token 判定确认是只读取证命令的参数（含 wrapper、find -exec、shell 命令串、替换体、查询）。
-    'rg -n sudo src',
-    'git log --grep su',
-    'ls dd',
-    'command -v sudo',
     'which sudo',
     'find . -name sudo -type f',
     'grep -rnw "su" src',
@@ -3258,11 +3274,6 @@ describe('terminal.exec dangerous-command blacklist audit follow-up (L4-P8c)', (
     'git ls-files | xargs rg -n sudo',
     'rg -n sudo src | head -n 5',
     'echo "$(rg -n sudo src)"',
-    "sh -c 'grep -rn sudo src'",
-    'timeout 10 rg -n sudo src',
-    "find . -name '*.ts' -exec grep -l sudo {} +",
-    'rg -n sudo src # find sudo usage',
-    '# check eval usage\nrg -n eval src',
     // 词边界：更长的单词与文件名不算命中；W-SEC1 起路径写法（./docs/sudo）算命中，但它是 cat 的参数，照常放行。
     'cat ./docs/sudo',
     'rg -n sudoers src',
@@ -3272,11 +3283,8 @@ describe('terminal.exec dangerous-command blacklist audit follow-up (L4-P8c)', (
     'make sudo-lint',
     'ls ./dd.txt',
     // (3) 普通 '&>' 用法。
-    'ls &>/dev/null',
     'npm test &>/dev/null',
-  ])('allows %s', (command) => {
-    expect(checkTerminalCommandSafety(command), command).toEqual({ safe: true });
-  });
+  ]);
 
   it('fails closed on commands longer than the inspection limit without lexing them', () => {
     // 审计复现：168KB 的 '&>' 命令此前要同步阻塞约 3 秒且最终放行。

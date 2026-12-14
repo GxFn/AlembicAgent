@@ -44,12 +44,9 @@ import {
   assertNoLegacyRegression,
   checkNoLegacyRegression,
   exemptPositions,
+  type LegacyRegressionReport,
 } from './fixtures/redaction-catalog/legacyRegressionOracle.js';
-import {
-  BASELINE_REVISIONS,
-  exactHidden,
-  frozenRedact,
-} from './fixtures/redaction-catalog/trackedReplay.js';
+import { BASELINE_REVISIONS, exactHidden } from './fixtures/redaction-catalog/trackedReplay.js';
 
 const SEED = 20261019;
 const ADVERSARIAL_TOTAL = 40_000;
@@ -61,8 +58,8 @@ function newlineSkeleton(text: string): string {
 
 let supersetChecks = 0;
 
-function fullOracleProblems(input: string): string[] {
-  const report = checkNoLegacyRegression(input);
+function fullOracleProblems(report: LegacyRegressionReport): string[] {
+  const { input } = report;
   supersetChecks += report.supersetChecks;
   return [
     ...report.exposures.map(
@@ -88,20 +85,10 @@ describe('adversarial fuzz (fixed seed)', () => {
     for (let index = chunk * size; index < (chunk + 1) * size; index++) {
       const input = inputs[index] ?? '';
       adversarialCount++;
-      const output = redactDeveloperText(input);
-      for (const fragment of new Set(input.match(/SYNTH\w*|Synth\w*/g) ?? [])) {
-        for (const revision of BASELINE_REVISIONS) {
-          if (!frozenRedact(revision, input).includes(fragment) && output.includes(fragment)) {
-            problems.push(`sentinel vs ${revision} ${fragment} in ${JSON.stringify(input)}`);
-          }
-        }
-      }
-      if (redactDeveloperText(output) !== output) {
-        problems.push(`not idempotent: ${JSON.stringify(input)}`);
-      }
-      if (newlineSkeleton(output) !== newlineSkeleton(input)) {
-        problems.push(`newline sequence changed: ${JSON.stringify(input)}`);
-      }
+      // 攻击夹具已经核对生产入口、哨兵、幂等和裸换行。保留本组额外的标记检查，
+      // 不再逐个哨兵重新运行四个冻结版本，也不二次生成本轮生产输出。
+      const report = checkNoLegacyRegression(input);
+      const { output } = report;
       for (const match of output.matchAll(/\[redacted[^\]\s"'\\]*\]/g)) {
         if (!REDACTION_MARKERS.includes(match[0]) && !input.includes(match[0])) {
           problems.push(`marker outside the vocabulary ${match[0]}`);
@@ -109,7 +96,7 @@ describe('adversarial fuzz (fixed seed)', () => {
       }
       // 全量精确 oracle（RED-P4a2 第 4 项）：露出、对齐器自检（证明义务 4）、运行时重放对照、结构与骨架。
       fullOracleCount++;
-      problems.push(...fullOracleProblems(input));
+      problems.push(...fullOracleProblems(report));
     }
     expect(problems.slice(0, 10)).toEqual([]);
   }, 120_000);
@@ -133,17 +120,14 @@ describe('chained literal markers with alternating quotes (fixpoint and idempote
     const problems: string[] = [];
     const inputs = chainedMarkerInputs();
     for (const input of inputs) {
-      const { text, report } = redactDeveloperTextWithReport(input);
+      const { report } = redactDeveloperTextWithReport(input);
       if (!report.fixpointReached || report.kinds.includes('fixpoint-cap')) {
         problems.push(`fixpoint not reached (${report.rounds} rounds): ${JSON.stringify(input)}`);
       }
       if (report.rounds > 2) {
         problems.push(`needed ${report.rounds} rounds: ${JSON.stringify(input)}`);
       }
-      if (redactDeveloperText(text) !== text) {
-        problems.push(`not idempotent: ${JSON.stringify(input)}`);
-      }
-      problems.push(...fullOracleProblems(input));
+      problems.push(...fullOracleProblems(checkNoLegacyRegression(input)));
     }
     expect(inputs.length).toBeGreaterThan(200);
     expect(problems.slice(0, 10)).toEqual([]);
@@ -231,7 +215,7 @@ describe('mixed newline forms in one gap (RED-P4a2 item 1)', () => {
           );
         }
       }
-      problems.push(...fullOracleProblems(input));
+      problems.push(...fullOracleProblems(checkNoLegacyRegression(input)));
     }
     expect(problems.slice(0, 10)).toEqual([]);
     // 语料确实覆盖了需要放回转义换行的载体形态，不只是纯文本。
@@ -248,7 +232,7 @@ describe('carrier sandwiches: current-rules-only and legacy-only values in one c
   )('head shape $head against every legacy-only shape and layout', ({ head }) => {
     const problems: string[] = [];
     for (const { name, input } of cases.filter((entry) => entry.name.startsWith(`h${head}/`))) {
-      const found = fullOracleProblems(input);
+      const found = fullOracleProblems(checkNoLegacyRegression(input));
       if (found.length > 0) {
         problems.push(`${name}: ${found[0]}`);
       }
@@ -324,7 +308,7 @@ describe('credential grammar G (T1 writings, fixed seed)', () => {
       }
       if (index % 50 === 0) {
         gOracleCount++;
-        problems.push(...fullOracleProblems(entry.input));
+        problems.push(...fullOracleProblems(checkNoLegacyRegression(entry.input)));
       }
     }
     expect(problems.slice(0, 10)).toEqual([]);

@@ -214,8 +214,38 @@ describe('explicit AlembicAgent contract subpaths', () => {
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-/** 用真实编译器检查一段只做类型赋值的探针源码，返回该探针文件自身的诊断文本。 */
-function typecheckRouterContractProbes(probes: Record<string, string>): Record<string, string[]> {
+// Vitest 先收集 describe，再执行用例。所有虚拟探针均为独立模块，只需解析一次真实依赖树。
+// 第一个被选中的用例才创建 Program。每个断言仍按自己的虚拟文件检查语法和类型，避免其他负例污染。
+const virtualFiles = new Map<string, string>();
+let probeProgram: ts.Program | undefined;
+
+function registerProbes(probes: Record<string, string>) {
+  const names = Object.keys(probes);
+  for (const [name, text] of Object.entries(probes)) {
+    const file = path.join(REPO_ROOT, 'test', name);
+    if (probeProgram || virtualFiles.has(file)) {
+      throw new Error(`Duplicate or late compiler probe: ${name}`);
+    }
+    virtualFiles.set(file, text);
+  }
+  return () => {
+    const program = (probeProgram ??= createProbeProgram());
+    const result: Record<string, string[]> = {};
+    for (const name of names) {
+      const sourceFile = program.getSourceFile(path.join(REPO_ROOT, 'test', name));
+      if (!sourceFile || !ts.isExternalModule(sourceFile)) {
+        throw new Error(`Expected an isolated compiler probe module: ${name}`);
+      }
+      result[name] = [
+        ...program.getSyntacticDiagnostics(sourceFile),
+        ...program.getSemanticDiagnostics(sourceFile),
+      ].map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'));
+    }
+    return result;
+  };
+}
+
+function createProbeProgram(): ts.Program {
   const options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.NodeNext,
@@ -226,9 +256,6 @@ function typecheckRouterContractProbes(probes: Record<string, string>): Record<s
     types: [],
   };
   // 探针放在 test/ 下的虚拟路径，按仓库自己的 package.json（type: module）走 NodeNext 解析。
-  const virtualFiles = new Map(
-    Object.entries(probes).map(([name, text]) => [path.join(REPO_ROOT, 'test', name), text])
-  );
   const host = ts.createCompilerHost(options);
   const baseGetSourceFile = host.getSourceFile.bind(host);
   const baseFileExists = host.fileExists.bind(host);
@@ -241,17 +268,7 @@ function typecheckRouterContractProbes(probes: Record<string, string>): Record<s
       ? baseGetSourceFile(fileName, languageVersion, onError, shouldCreate)
       : ts.createSourceFile(fileName, text, languageVersion, true);
   };
-  const program = ts.createProgram([...virtualFiles.keys()], options, host);
-  const result: Record<string, string[]> = {};
-  for (const [name] of Object.entries(probes)) {
-    const sourceFile = program.getSourceFile(path.join(REPO_ROOT, 'test', name));
-    expect(sourceFile).toBeDefined();
-    result[name] = [
-      ...program.getSyntacticDiagnostics(sourceFile),
-      ...program.getSemanticDiagnostics(sourceFile),
-    ].map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'));
-  }
-  return result;
+  return ts.createProgram([...virtualFiles.keys()], options, host);
 }
 
 function blockedEnvelope(): ToolResultEnvelope {
@@ -286,25 +303,26 @@ function blockedEnvelope(): ToolResultEnvelope {
 describe('tool router contract seam (L3-C09)', () => {
   // routing service-contract 接缝（routing.ts 的两个 helper 与 serviceContracts）已在 W2a-02 删除；
   // 这里只保留契约本身的形状探针：只实现 execute 的路由同样满足 ToolRouterContract。
+  const readDiagnostics = registerProbes({
+    '__router-contract-execute-only.probe.ts': [
+      "import type { ToolRouterContract } from '../src/tools/kernel/request.js';",
+      'export const minimal: ToolRouterContract = {',
+      "  execute: async () => { throw new Error('probe'); },",
+      '};',
+      '',
+    ].join('\n'),
+    // 负对照：可选不等于放开形状，explain 给了就必须是正确签名的方法。
+    '__router-contract-wrong-explain.probe.ts': [
+      "import type { ToolRouterContract } from '../src/tools/kernel/request.js';",
+      'export const wrong: ToolRouterContract = {',
+      "  execute: async () => { throw new Error('probe'); },",
+      '  explain: 42,',
+      '};',
+      '',
+    ].join('\n'),
+  });
   it('lets a router that only implements execute satisfy ToolRouterContract', () => {
-    const diagnostics = typecheckRouterContractProbes({
-      '__router-contract-execute-only.probe.ts': [
-        "import type { ToolRouterContract } from '../src/tools/kernel/request.js';",
-        'export const minimal: ToolRouterContract = {',
-        "  execute: async () => { throw new Error('probe'); },",
-        '};',
-        '',
-      ].join('\n'),
-      // 负对照：可选不等于放开形状，explain 给了就必须是正确签名的方法。
-      '__router-contract-wrong-explain.probe.ts': [
-        "import type { ToolRouterContract } from '../src/tools/kernel/request.js';",
-        'export const wrong: ToolRouterContract = {',
-        "  execute: async () => { throw new Error('probe'); },",
-        '  explain: 42,',
-        '};',
-        '',
-      ].join('\n'),
-    });
+    const diagnostics = readDiagnostics();
     expect(diagnostics['__router-contract-execute-only.probe.ts']).toEqual([]);
     expect(diagnostics['__router-contract-wrong-explain.probe.ts']).toEqual([
       "Type 'number' is not assignable to type '(request: ToolCallRequest) => Promise<ToolDecision>'.",
@@ -793,6 +811,8 @@ function collectSrcAlembicEnvReads(): SrcAlembicEnvReads {
 describe('AG2 runtime responsibility feature flags match real environment reads (I42)', () => {
   const featureFlags = ALEMBIC_AGENT_RUNTIME_BOUNDARY.responsibility.featureFlags;
 
+  let srcEnvReads: SrcAlembicEnvReads | undefined;
+
   it('recognises every supported env read form and ignores comments and non-env strings', () => {
     const scan = scanAlembicEnvReads(
       'probe.ts',
@@ -823,7 +843,7 @@ describe('AG2 runtime responsibility feature flags match real environment reads 
   });
 
   it('points every featureFlag sourceRef at an existing src file that reads the flag', () => {
-    const reads = collectSrcAlembicEnvReads();
+    const reads = (srcEnvReads ??= collectSrcAlembicEnvReads());
     const problems: string[] = [];
 
     for (const flag of featureFlags) {
@@ -843,7 +863,7 @@ describe('AG2 runtime responsibility feature flags match real environment reads 
   });
 
   it('keeps every ALEMBIC_* environment read in src inside the featureFlags manifest', () => {
-    const reads = collectSrcAlembicEnvReads();
+    const reads = (srcEnvReads ??= collectSrcAlembicEnvReads());
     const manifestNames = new Set<string>(featureFlags.map((flag) => flag.name));
     const unlisted = [...reads.byName.entries()]
       .filter(([name]) => !manifestNames.has(name) && !CONNECTION_SETTING_ENV_NAMES.has(name))
@@ -1319,9 +1339,8 @@ describe('public surface deprecations pending decision 2 (L6-P25)', () => {
     }
   });
 
-  it('exports SessionStore data types from the memory subpath as types only (C66)', () => {
-    const diagnostics = typecheckRouterContractProbes({
-      'memory-session-store-types.probe.ts': `
+  const readDiagnostics = registerProbes({
+    'memory-session-store-types.probe.ts': `
 import type {
   DimensionDigest,
   DimensionReportInput,
@@ -1349,7 +1368,9 @@ const rootDigest: RootDigest = digest;
 const rootFinding: RootFinding = finding;
 export { rootDigest, rootFinding };
 `,
-    });
+  });
+  it('exports SessionStore data types from the memory subpath as types only (C66)', () => {
+    const diagnostics = readDiagnostics();
     expect(diagnostics['memory-session-store-types.probe.ts']).toEqual([]);
   });
 });
@@ -1565,18 +1586,18 @@ describe('runtime subpath after the tool pipeline export narrowing (W2a-01 / L5-
     }
   });
 
+  const readDiagnostics = registerProbes({
+    '__tool-loop-port-probe__.ts': [
+      "import type { ToolLoopPort } from '../src/agent/runtime/toolPipeline/contracts.js';",
+      'type Keys = keyof ToolLoopPort;',
+      "export const toolCallsPicked: 'toolCalls' extends Keys ? 'still-picked' : 'narrowed' = 'narrowed';",
+      "export const tracePicked: 'trace' extends Keys ? 'picked' : 'missing' = 'picked';",
+      "export const trackerPicked: 'tracker' extends Keys ? 'picked' : 'missing' = 'picked';",
+      '',
+    ].join('\n'),
+  });
   it('drops the unread toolCalls pick from ToolLoopPort (compiler probe)', () => {
-    // tsconfig 只含 src、vitest 不做类型检查，类型收窄必须用真实编译器判定。
-    const diagnostics = typecheckRouterContractProbes({
-      '__tool-loop-port-probe__.ts': [
-        "import type { ToolLoopPort } from '../src/agent/runtime/toolPipeline/contracts.js';",
-        'type Keys = keyof ToolLoopPort;',
-        "export const toolCallsPicked: 'toolCalls' extends Keys ? 'still-picked' : 'narrowed' = 'narrowed';",
-        "export const tracePicked: 'trace' extends Keys ? 'picked' : 'missing' = 'picked';",
-        "export const trackerPicked: 'tracker' extends Keys ? 'picked' : 'missing' = 'picked';",
-        '',
-      ].join('\n'),
-    });
+    const diagnostics = readDiagnostics();
     expect(diagnostics['__tool-loop-port-probe__.ts']).toEqual([]);
   });
 });
@@ -1645,100 +1666,100 @@ describe('tool catalog, kernel contract and handler layer retirement (W2a-02 / L
     );
   });
 
+  const removedNames = [...WITHDRAWN_ROOT_KERNEL_BINDINGS, ...WITHDRAWN_ROOT_KERNEL_TYPES];
+  const readDiagnostics = registerProbes({
+    '__w2a02-removed-root-exports.probe.ts': removedNames
+      .map((name) => `import type { ${name} } from '../src/index.js';`)
+      .join('\n'),
+    // 正对照：保留的请求/裁决/上下文类型与 ToolPolicyValidator/ToolPolicyDecision（总控裁定不删）仍可导入。
+    '__w2a02-retained-root-exports.probe.ts': [
+      'import type {',
+      '  ToolCallContext, ToolCallRequest, ToolDecision, ToolExecutionPreview, ToolExecutionRequest,',
+      '  ToolPolicyDecision, ToolPolicyValidator, ToolRouterContract, ToolRuntimeCallContext,',
+      '  ToolServiceLocator,',
+      "} from '../src/index.js';",
+      "import { CapabilityCatalog, UnifiedToolCatalog } from '../src/index.js';",
+      'export type Retained = [ToolCallContext, ToolCallRequest, ToolDecision, ToolExecutionPreview,',
+      '  ToolExecutionRequest, ToolPolicyDecision, ToolPolicyValidator, ToolRouterContract,',
+      '  ToolRuntimeCallContext, ToolServiceLocator];',
+      'export const catalogs = [new CapabilityCatalog(), new UnifiedToolCatalog()];',
+      '',
+    ].join('\n'),
+    '__w2a02-excess-fields.probe.ts': [
+      "import type { ToolCallContext, ToolCallRequest, ToolRuntimeCallContext } from '../src/tools/kernel/index.js';",
+      'export const diagnostics: ToolRuntimeCallContext = { diagnostics: null };',
+      'export const policyValidator: ToolRuntimeCallContext = { policyValidator: null };',
+      'export const sessionToolCalls: ToolRuntimeCallContext = { sessionToolCalls: null };',
+      'export const currentRound: ToolRuntimeCallContext = { currentRound: 1 };',
+      'export const validator: ToolRuntimeCallContext = { validator: {} };',
+      'export const fileCache: ToolRuntimeCallContext = { fileCache: [] };',
+      "export const dataRoot: ToolRuntimeCallContext = { dataRoot: 'data' };",
+      'export const logger: ToolRuntimeCallContext = { logger: null };',
+      'export const governance: ToolCallRequest = {',
+      "  toolId: 't', args: {}, surface: 'runtime', actor: {}, source: { kind: 'runtime' },",
+      "  governance: { gatewayAction: 'dashboard:probe' },",
+      '};',
+      'export const serviceContracts: ToolCallContext = {',
+      "  callId: 'c', toolId: 't', surface: 'runtime', actor: {}, source: { kind: 'runtime' },",
+      "  projectRoot: 'p', services: { get: () => { throw new Error('probe'); } },",
+      '  serviceContracts: {},',
+      '};',
+      '',
+    ].join('\n'),
+    // 正对照：有宿主读取方的 runtime 字段（safetyPolicy、memoryCoordinator 等）与顶层 dataRoot 保留。
+    '__w2a02-retained-fields.probe.ts': [
+      "import type { ToolCallContext, ToolRuntimeCallContext } from '../src/tools/kernel/index.js';",
+      'export const kept: ToolRuntimeCallContext = {',
+      "  allowedTools: {}, agentId: 'a', resourceScope: { runId: 'r', viewId: 'v', revision: 0 },",
+      "  presetName: 'p', iteration: 1, evidenceLedger: null, aiProvider: null, safetyPolicy: null,",
+      '  lang: null, sharedState: null, dimensionMeta: null, projectLanguage: null,',
+      '  submittedTitles: null, submittedPatterns: null, submittedTriggers: null,',
+      '  bootstrapDedup: null, memoryCoordinator: null, dimensionScopeId: null,',
+      '};',
+      'export const context: ToolCallContext = {',
+      "  callId: 'c', toolId: 't', surface: 'runtime', actor: {}, source: { kind: 'runtime' },",
+      "  projectRoot: 'p', dataRoot: 'data', services: { get: () => { throw new Error('probe'); } },",
+      '};',
+      '',
+    ].join('\n'),
+    '__w2a02-member-sets.probe.ts': [
+      "import type { ToolResultMeta } from '../src/tools/kernel/registry.js';",
+      "import type { ToolRuntimePort } from '../src/agent/runtime/toolPipeline/contracts.js';",
+      'type MetaKeys = keyof ToolResultMeta;',
+      'type PortKeys = keyof ToolRuntimePort;',
+      "export const compression: 'compression' extends MetaKeys ? 'present' : 'absent' = 'absent';",
+      "export const portRegistry: 'toolRegistry' extends PortKeys ? 'picked' : 'narrowed' = 'narrowed';",
+      "export const portDataRoot: 'dataRoot' extends PortKeys ? 'picked' : 'narrowed' = 'narrowed';",
+      "export const portFileCache: 'fileCache' extends PortKeys ? 'picked' : 'narrowed' = 'narrowed';",
+      "export const portRouter: 'toolRouter' extends PortKeys ? 'picked' : 'missing' = 'picked';",
+      "export const portLogger: 'logger' extends PortKeys ? 'picked' : 'missing' = 'picked';",
+      '',
+    ].join('\n'),
+    // RuntimeConfig.toolRegistry 收窄为最小端口：两种目录实例都能传入，builder 选项与之同源。
+    '__w2a02-registry-port.probe.ts': [
+      "import type { RuntimeConfig } from '../src/agent/runtime/AgentRuntimeTypes.js';",
+      "import { AgentRuntimeBuilder } from '../src/agent/service/AgentRuntimeBuilder.js';",
+      "import { UnifiedToolCatalog } from '../src/tools/catalog/UnifiedToolCatalog.js';",
+      "import { RuntimeCapabilityCatalog } from '../src/tools/runtime/index.js';",
+      "type Port = RuntimeConfig['toolRegistry'];",
+      'export const unified: Port = new UnifiedToolCatalog();',
+      'export const runtimeCatalog: Port = new RuntimeCapabilityCatalog();',
+      'export const builder = new AgentRuntimeBuilder({',
+      '  container: {}, toolRegistry: new RuntimeCapabilityCatalog(), aiProvider: null,',
+      '});',
+      '',
+    ].join('\n'),
+    // 负对照：只挂 router 的旧目录形状不满足端口；构造器不再接受定义数组。
+    '__w2a02-registry-port-negative.probe.ts': [
+      "import type { RuntimeConfig } from '../src/agent/runtime/AgentRuntimeTypes.js';",
+      "import { UnifiedToolCatalog } from '../src/tools/catalog/UnifiedToolCatalog.js';",
+      "export const legacy: RuntimeConfig['toolRegistry'] = { getRouter: () => null };",
+      'export const legacyCatalog = new UnifiedToolCatalog([]);',
+      '',
+    ].join('\n'),
+  });
   it('narrows the kernel types, the runtime call context and the registry port (compiler probes)', () => {
-    // tsconfig 只含 src、vitest 不做类型检查，所有类型收窄都用真实编译器判定（一次建 Program）。
-    const removedNames = [...WITHDRAWN_ROOT_KERNEL_BINDINGS, ...WITHDRAWN_ROOT_KERNEL_TYPES];
-    const diagnostics = typecheckRouterContractProbes({
-      '__w2a02-removed-root-exports.probe.ts': removedNames
-        .map((name) => `import type { ${name} } from '../src/index.js';`)
-        .join('\n'),
-      // 正对照：保留的请求/裁决/上下文类型与 ToolPolicyValidator/ToolPolicyDecision（总控裁定不删）仍可导入。
-      '__w2a02-retained-root-exports.probe.ts': [
-        'import type {',
-        '  ToolCallContext, ToolCallRequest, ToolDecision, ToolExecutionPreview, ToolExecutionRequest,',
-        '  ToolPolicyDecision, ToolPolicyValidator, ToolRouterContract, ToolRuntimeCallContext,',
-        '  ToolServiceLocator,',
-        "} from '../src/index.js';",
-        "import { CapabilityCatalog, UnifiedToolCatalog } from '../src/index.js';",
-        'export type Retained = [ToolCallContext, ToolCallRequest, ToolDecision, ToolExecutionPreview,',
-        '  ToolExecutionRequest, ToolPolicyDecision, ToolPolicyValidator, ToolRouterContract,',
-        '  ToolRuntimeCallContext, ToolServiceLocator];',
-        'export const catalogs = [new CapabilityCatalog(), new UnifiedToolCatalog()];',
-        '',
-      ].join('\n'),
-      '__w2a02-excess-fields.probe.ts': [
-        "import type { ToolCallContext, ToolCallRequest, ToolRuntimeCallContext } from '../src/tools/kernel/index.js';",
-        'export const diagnostics: ToolRuntimeCallContext = { diagnostics: null };',
-        'export const policyValidator: ToolRuntimeCallContext = { policyValidator: null };',
-        'export const sessionToolCalls: ToolRuntimeCallContext = { sessionToolCalls: null };',
-        'export const currentRound: ToolRuntimeCallContext = { currentRound: 1 };',
-        'export const validator: ToolRuntimeCallContext = { validator: {} };',
-        'export const fileCache: ToolRuntimeCallContext = { fileCache: [] };',
-        "export const dataRoot: ToolRuntimeCallContext = { dataRoot: 'data' };",
-        'export const logger: ToolRuntimeCallContext = { logger: null };',
-        'export const governance: ToolCallRequest = {',
-        "  toolId: 't', args: {}, surface: 'runtime', actor: {}, source: { kind: 'runtime' },",
-        "  governance: { gatewayAction: 'dashboard:probe' },",
-        '};',
-        'export const serviceContracts: ToolCallContext = {',
-        "  callId: 'c', toolId: 't', surface: 'runtime', actor: {}, source: { kind: 'runtime' },",
-        "  projectRoot: 'p', services: { get: () => { throw new Error('probe'); } },",
-        '  serviceContracts: {},',
-        '};',
-        '',
-      ].join('\n'),
-      // 正对照：有宿主读取方的 runtime 字段（safetyPolicy、memoryCoordinator 等）与顶层 dataRoot 保留。
-      '__w2a02-retained-fields.probe.ts': [
-        "import type { ToolCallContext, ToolRuntimeCallContext } from '../src/tools/kernel/index.js';",
-        'export const kept: ToolRuntimeCallContext = {',
-        "  allowedTools: {}, agentId: 'a', resourceScope: { runId: 'r', viewId: 'v', revision: 0 },",
-        "  presetName: 'p', iteration: 1, evidenceLedger: null, aiProvider: null, safetyPolicy: null,",
-        '  lang: null, sharedState: null, dimensionMeta: null, projectLanguage: null,',
-        '  submittedTitles: null, submittedPatterns: null, submittedTriggers: null,',
-        '  bootstrapDedup: null, memoryCoordinator: null, dimensionScopeId: null,',
-        '};',
-        'export const context: ToolCallContext = {',
-        "  callId: 'c', toolId: 't', surface: 'runtime', actor: {}, source: { kind: 'runtime' },",
-        "  projectRoot: 'p', dataRoot: 'data', services: { get: () => { throw new Error('probe'); } },",
-        '};',
-        '',
-      ].join('\n'),
-      '__w2a02-member-sets.probe.ts': [
-        "import type { ToolResultMeta } from '../src/tools/kernel/registry.js';",
-        "import type { ToolRuntimePort } from '../src/agent/runtime/toolPipeline/contracts.js';",
-        'type MetaKeys = keyof ToolResultMeta;',
-        'type PortKeys = keyof ToolRuntimePort;',
-        "export const compression: 'compression' extends MetaKeys ? 'present' : 'absent' = 'absent';",
-        "export const portRegistry: 'toolRegistry' extends PortKeys ? 'picked' : 'narrowed' = 'narrowed';",
-        "export const portDataRoot: 'dataRoot' extends PortKeys ? 'picked' : 'narrowed' = 'narrowed';",
-        "export const portFileCache: 'fileCache' extends PortKeys ? 'picked' : 'narrowed' = 'narrowed';",
-        "export const portRouter: 'toolRouter' extends PortKeys ? 'picked' : 'missing' = 'picked';",
-        "export const portLogger: 'logger' extends PortKeys ? 'picked' : 'missing' = 'picked';",
-        '',
-      ].join('\n'),
-      // RuntimeConfig.toolRegistry 收窄为最小端口：两种目录实例都能传入，builder 选项与之同源。
-      '__w2a02-registry-port.probe.ts': [
-        "import type { RuntimeConfig } from '../src/agent/runtime/AgentRuntimeTypes.js';",
-        "import { AgentRuntimeBuilder } from '../src/agent/service/AgentRuntimeBuilder.js';",
-        "import { UnifiedToolCatalog } from '../src/tools/catalog/UnifiedToolCatalog.js';",
-        "import { RuntimeCapabilityCatalog } from '../src/tools/runtime/index.js';",
-        "type Port = RuntimeConfig['toolRegistry'];",
-        'export const unified: Port = new UnifiedToolCatalog();',
-        'export const runtimeCatalog: Port = new RuntimeCapabilityCatalog();',
-        'export const builder = new AgentRuntimeBuilder({',
-        '  container: {}, toolRegistry: new RuntimeCapabilityCatalog(), aiProvider: null,',
-        '});',
-        '',
-      ].join('\n'),
-      // 负对照：只挂 router 的旧目录形状不满足端口；构造器不再接受定义数组。
-      '__w2a02-registry-port-negative.probe.ts': [
-        "import type { RuntimeConfig } from '../src/agent/runtime/AgentRuntimeTypes.js';",
-        "import { UnifiedToolCatalog } from '../src/tools/catalog/UnifiedToolCatalog.js';",
-        "export const legacy: RuntimeConfig['toolRegistry'] = { getRouter: () => null };",
-        'export const legacyCatalog = new UnifiedToolCatalog([]);',
-        '',
-      ].join('\n'),
-    });
+    const diagnostics = readDiagnostics();
 
     const missingExports = diagnostics['__w2a02-removed-root-exports.probe.ts']
       // 名字与现存导出相近时 TS 会改用 “has no exported member named 'X'. Did you mean …” 的措辞。
@@ -1858,49 +1879,49 @@ describe('toolset and search cache narrowing (W2a-03 / L4-P33)', () => {
     expect(agentRoot.CapabilityRegistry.names).toContain('scan_analyze');
   });
 
+  const readDiagnostics = registerProbes({
+    '__w2a03-removed-exports.probe.ts': [
+      "import type { ScanAnalyze as RootScanAnalyze, System as RootSystem } from '../src/index.js';",
+      "import type { ScanAnalyze, System } from '../src/tools/runtime/index.js';",
+      'export type Removed = [RootScanAnalyze, RootSystem, ScanAnalyze, System];',
+      '',
+    ].join('\n'),
+    '__w2a03-removed-members.probe.ts': [
+      "import { CapabilityRegistry } from '../src/agent/index.js';",
+      "import { SearchCache, ToolRouter } from '../src/tools/runtime/index.js';",
+      'export const schemas = new ToolRouter().getSchemas();',
+      "export const key = SearchCache.makeKey('pattern');",
+      "export const present = new SearchCache().has('key');",
+      'export const table = CapabilityRegistry._registry;',
+      "export const registered = CapabilityRegistry.register('custom', class {} as never);",
+      '',
+    ].join('\n'),
+    '__w2a03-cache-entry.probe.ts': [
+      "import type { SearchCacheEntry } from '../src/tools/runtime/index.js';",
+      'export const entry: SearchCacheEntry = { result: 1, createdAt: 0 };',
+      '',
+    ].join('\n'),
+    // 正对照：保留的构造、读写、能力解析与解构调用都能通过编译。
+    '__w2a03-retained.probe.ts': [
+      "import { CapabilityRegistry } from '../src/agent/index.js';",
+      "import type { SearchCacheEntry } from '../src/tools/runtime/index.js';",
+      "import { ScanProduce, SearchCache, ToolRouter } from '../src/tools/runtime/index.js';",
+      'const cache = new SearchCache(1);',
+      "cache.set('key', { matches: 1 });",
+      "export const cached: unknown = cache.get('key');",
+      'cache.clear();',
+      'export const size: number = cache.size;',
+      'export const entry: SearchCacheEntry = { result: 1 };',
+      "export const parsed = new ToolRouter().parseToolCall('meta', { action: 'tools' });",
+      'const { create } = CapabilityRegistry;',
+      "export const capability = create('scan_analyze');",
+      'export const names: string[] = CapabilityRegistry.names;',
+      'export const produce = new ScanProduce();',
+      '',
+    ].join('\n'),
+  });
   it('narrows the removed members and the SearchCacheEntry type (compiler probes)', () => {
-    // tsconfig 只含 src、vitest 不做类型检查，所以收窄用真实编译器判定。
-    const diagnostics = typecheckRouterContractProbes({
-      '__w2a03-removed-exports.probe.ts': [
-        "import type { ScanAnalyze as RootScanAnalyze, System as RootSystem } from '../src/index.js';",
-        "import type { ScanAnalyze, System } from '../src/tools/runtime/index.js';",
-        'export type Removed = [RootScanAnalyze, RootSystem, ScanAnalyze, System];',
-        '',
-      ].join('\n'),
-      '__w2a03-removed-members.probe.ts': [
-        "import { CapabilityRegistry } from '../src/agent/index.js';",
-        "import { SearchCache, ToolRouter } from '../src/tools/runtime/index.js';",
-        'export const schemas = new ToolRouter().getSchemas();',
-        "export const key = SearchCache.makeKey('pattern');",
-        "export const present = new SearchCache().has('key');",
-        'export const table = CapabilityRegistry._registry;',
-        "export const registered = CapabilityRegistry.register('custom', class {} as never);",
-        '',
-      ].join('\n'),
-      '__w2a03-cache-entry.probe.ts': [
-        "import type { SearchCacheEntry } from '../src/tools/runtime/index.js';",
-        'export const entry: SearchCacheEntry = { result: 1, createdAt: 0 };',
-        '',
-      ].join('\n'),
-      // 正对照：保留的构造、读写、能力解析与解构调用都能通过编译。
-      '__w2a03-retained.probe.ts': [
-        "import { CapabilityRegistry } from '../src/agent/index.js';",
-        "import type { SearchCacheEntry } from '../src/tools/runtime/index.js';",
-        "import { ScanProduce, SearchCache, ToolRouter } from '../src/tools/runtime/index.js';",
-        'const cache = new SearchCache(1);',
-        "cache.set('key', { matches: 1 });",
-        "export const cached: unknown = cache.get('key');",
-        'cache.clear();',
-        'export const size: number = cache.size;',
-        'export const entry: SearchCacheEntry = { result: 1 };',
-        "export const parsed = new ToolRouter().parseToolCall('meta', { action: 'tools' });",
-        'const { create } = CapabilityRegistry;',
-        "export const capability = create('scan_analyze');",
-        'export const names: string[] = CapabilityRegistry.names;',
-        'export const produce = new ScanProduce();',
-        '',
-      ].join('\n'),
-    });
+    const diagnostics = readDiagnostics();
 
     const missingExports = diagnostics['__w2a03-removed-exports.probe.ts']
       .map((message) => /has no exported member (?:named )?'([^']+)'/.exec(message)?.[1] ?? message)
@@ -2002,59 +2023,59 @@ describe('profile compilation and strategy declaration narrowing (W2a-06 / L8-P0
     }
   });
 
+  const readDiagnostics = registerProbes({
+    '__w2a06-removed-exports.probe.ts': [
+      "import type { AgentProfile as RootAgentProfile } from '../src/index.js';",
+      "import type { AgentProfile as AgentEntryAgentProfile } from '../src/agent/index.js';",
+      "import type { AgentProfile as ServiceAgentProfile } from '../src/agent/service/index.js';",
+      "import type { StrategyMergeResult } from '../src/agent/profiles/presets/types.js';",
+      "import type { FanOutItem, ItemResult } from '../src/agent/strategies/index.js';",
+      "import { FanOutStrategy as RootFanOut } from '../src/index.js';",
+      "import { FanOutStrategy as AgentFanOut } from '../src/agent/index.js';",
+      ...[...WITHDRAWN_EVALUATION_DURABLE_BINDINGS, ...WITHDRAWN_EVALUATION_DURABLE_TYPES].map(
+        (name) => `import type { ${name} } from '../src/evaluation.js';`
+      ),
+      'export type Removed = [RootAgentProfile, AgentEntryAgentProfile, ServiceAgentProfile,',
+      '  StrategyMergeResult, FanOutItem, ItemResult];',
+      'export const removedClasses = [RootFanOut, AgentFanOut];',
+      '',
+    ].join('\n'),
+    '__w2a06-narrowed-fields.probe.ts': [
+      "import type { AgentConcurrencyPlan, AgentStrategyTemplate } from '../src/agent/service/AgentRunContracts.js';",
+      "import type { StrategyConfig } from '../src/agent/profiles/presets/types.js';",
+      "import type { RuntimeConfig } from '../src/agent/runtime/AgentRuntimeTypes.js';",
+      "import type { SystemPromptBuilder } from '../src/agent/runtime/SystemPromptBuilder.js';",
+      "type FanoutTemplate = Extract<AgentStrategyTemplate, { type: 'fanout' }>;",
+      'type PromptOptions = NonNullable<ConstructorParameters<typeof SystemPromptBuilder>[0]>;',
+      "export const fanoutTemplate: [Exclude<keyof FanoutTemplate, 'type'>] extends [never] ? 'marker-only' : 'has-fields' = 'marker-only';",
+      "export const abortPolicy: 'abortPolicy' extends keyof AgentConcurrencyPlan ? 'present' : 'absent' = 'absent';",
+      "export const runtimeMemory: 'memory' extends keyof RuntimeConfig ? 'present' : 'absent' = 'absent';",
+      "export const promptMemory: 'memoryConfig' extends keyof PromptOptions ? 'present' : 'absent' = 'absent';",
+      "type DeadStrategyKeys = 'itemStrategy' | 'tiers' | 'merge' | 'single' | 'pipeline' | 'fanOut';",
+      "export const strategyConfig: [Extract<keyof StrategyConfig, DeadStrategyKeys>] extends [never] ? 'narrowed' : 'dead-fields' = 'narrowed';",
+      '',
+    ].join('\n'),
+    // 正对照：保留的声明形状、运行时词汇与 ./evaluation 的 3 个运行时绑定照常可用。
+    '__w2a06-retained.probe.ts': [
+      "import type { AgentConcurrencyPlan, AgentStrategyTemplate, CompiledAgentProfile } from '../src/index.js';",
+      "import type { StrategyConfig } from '../src/agent/profiles/presets/types.js';",
+      "import { PipelineStrategy, SingleStrategy, Strategy } from '../src/agent/index.js';",
+      "import { createFrozenEvidenceProjection, IndependentValueReviewer, InvestigatedEmptyReviewer, type FrozenEvidenceProjectionV1, type ReviewerIdentityV1 } from '../src/evaluation.js';",
+      "import { createDurableSemanticReviewRuntime, DurableSemanticReviewRuntimeError, type SemanticReviewProviderV1 } from '../src/production.js';",
+      "export const marker: AgentStrategyTemplate = { type: 'fanout' };",
+      "export const pipelineTemplate: AgentStrategyTemplate = { type: 'pipeline', factory: 'scanPipeline' };",
+      "export const plan: AgentConcurrencyPlan = { mode: 'tiered', concurrency: { env: 'E', default: 2 },",
+      "  partitioner: 'generateSessionDimensions', childProfile: 'generate-dimension', merge: 'generateSessionResults' };",
+      "export const strategy: StrategyConfig = { type: 'pipeline', stages: [{ name: 'analyze' }], maxRetries: 1 };",
+      'export type Retained = [CompiledAgentProfile, FrozenEvidenceProjectionV1, ReviewerIdentityV1, SemanticReviewProviderV1];',
+      'export const runtime = [PipelineStrategy, SingleStrategy, Strategy, createFrozenEvidenceProjection,',
+      '  IndependentValueReviewer, InvestigatedEmptyReviewer, createDurableSemanticReviewRuntime,',
+      '  DurableSemanticReviewRuntimeError];',
+      '',
+    ].join('\n'),
+  });
   it('narrows the removed types and fields (compiler probes)', () => {
-    // tsconfig 只含 src、vitest 不做类型检查，类型收窄一律用真实编译器判定（一次建 Program）。
-    const diagnostics = typecheckRouterContractProbes({
-      '__w2a06-removed-exports.probe.ts': [
-        "import type { AgentProfile as RootAgentProfile } from '../src/index.js';",
-        "import type { AgentProfile as AgentEntryAgentProfile } from '../src/agent/index.js';",
-        "import type { AgentProfile as ServiceAgentProfile } from '../src/agent/service/index.js';",
-        "import type { StrategyMergeResult } from '../src/agent/profiles/presets/types.js';",
-        "import type { FanOutItem, ItemResult } from '../src/agent/strategies/index.js';",
-        "import { FanOutStrategy as RootFanOut } from '../src/index.js';",
-        "import { FanOutStrategy as AgentFanOut } from '../src/agent/index.js';",
-        ...[...WITHDRAWN_EVALUATION_DURABLE_BINDINGS, ...WITHDRAWN_EVALUATION_DURABLE_TYPES].map(
-          (name) => `import type { ${name} } from '../src/evaluation.js';`
-        ),
-        'export type Removed = [RootAgentProfile, AgentEntryAgentProfile, ServiceAgentProfile,',
-        '  StrategyMergeResult, FanOutItem, ItemResult];',
-        'export const removedClasses = [RootFanOut, AgentFanOut];',
-        '',
-      ].join('\n'),
-      '__w2a06-narrowed-fields.probe.ts': [
-        "import type { AgentConcurrencyPlan, AgentStrategyTemplate } from '../src/agent/service/AgentRunContracts.js';",
-        "import type { StrategyConfig } from '../src/agent/profiles/presets/types.js';",
-        "import type { RuntimeConfig } from '../src/agent/runtime/AgentRuntimeTypes.js';",
-        "import type { SystemPromptBuilder } from '../src/agent/runtime/SystemPromptBuilder.js';",
-        "type FanoutTemplate = Extract<AgentStrategyTemplate, { type: 'fanout' }>;",
-        'type PromptOptions = NonNullable<ConstructorParameters<typeof SystemPromptBuilder>[0]>;',
-        "export const fanoutTemplate: [Exclude<keyof FanoutTemplate, 'type'>] extends [never] ? 'marker-only' : 'has-fields' = 'marker-only';",
-        "export const abortPolicy: 'abortPolicy' extends keyof AgentConcurrencyPlan ? 'present' : 'absent' = 'absent';",
-        "export const runtimeMemory: 'memory' extends keyof RuntimeConfig ? 'present' : 'absent' = 'absent';",
-        "export const promptMemory: 'memoryConfig' extends keyof PromptOptions ? 'present' : 'absent' = 'absent';",
-        "type DeadStrategyKeys = 'itemStrategy' | 'tiers' | 'merge' | 'single' | 'pipeline' | 'fanOut';",
-        "export const strategyConfig: [Extract<keyof StrategyConfig, DeadStrategyKeys>] extends [never] ? 'narrowed' : 'dead-fields' = 'narrowed';",
-        '',
-      ].join('\n'),
-      // 正对照：保留的声明形状、运行时词汇与 ./evaluation 的 3 个运行时绑定照常可用。
-      '__w2a06-retained.probe.ts': [
-        "import type { AgentConcurrencyPlan, AgentStrategyTemplate, CompiledAgentProfile } from '../src/index.js';",
-        "import type { StrategyConfig } from '../src/agent/profiles/presets/types.js';",
-        "import { PipelineStrategy, SingleStrategy, Strategy } from '../src/agent/index.js';",
-        "import { createFrozenEvidenceProjection, IndependentValueReviewer, InvestigatedEmptyReviewer, type FrozenEvidenceProjectionV1, type ReviewerIdentityV1 } from '../src/evaluation.js';",
-        "import { createDurableSemanticReviewRuntime, DurableSemanticReviewRuntimeError, type SemanticReviewProviderV1 } from '../src/production.js';",
-        "export const marker: AgentStrategyTemplate = { type: 'fanout' };",
-        "export const pipelineTemplate: AgentStrategyTemplate = { type: 'pipeline', factory: 'scanPipeline' };",
-        "export const plan: AgentConcurrencyPlan = { mode: 'tiered', concurrency: { env: 'E', default: 2 },",
-        "  partitioner: 'generateSessionDimensions', childProfile: 'generate-dimension', merge: 'generateSessionResults' };",
-        "export const strategy: StrategyConfig = { type: 'pipeline', stages: [{ name: 'analyze' }], maxRetries: 1 };",
-        'export type Retained = [CompiledAgentProfile, FrozenEvidenceProjectionV1, ReviewerIdentityV1, SemanticReviewProviderV1];',
-        'export const runtime = [PipelineStrategy, SingleStrategy, Strategy, createFrozenEvidenceProjection,',
-        '  IndependentValueReviewer, InvestigatedEmptyReviewer, createDurableSemanticReviewRuntime,',
-        '  DurableSemanticReviewRuntimeError];',
-        '',
-      ].join('\n'),
-    });
+    const diagnostics = readDiagnostics();
 
     const missingExports = diagnostics['__w2a06-removed-exports.probe.ts']
       // 名字与现存导出相近时 TS 会改用 “has no exported member named 'X'. Did you mean …” 的措辞。
@@ -2221,67 +2242,67 @@ describe('context, prompts and conversation store narrowing (W2a-09 / L6-P25, L6
     expect('getQualityMetrics' in ExplorationTracker.prototype).toBe(false);
   });
 
+  const readDiagnostics = registerProbes({
+    '__w2a09-removed-exports.probe.ts': [
+      "import { SEARCH_TOOLS as ContextSearchTools, createGenerateStrategy as ContextGenerate } from '../src/agent/context/index.js';",
+      "import { SEARCH_TOOLS as RootSearchTools, createGenerateStrategy as RootGenerate, extractHighPriorityFindings as RootExtract, type DimensionFlushManifest as RootManifest } from '../src/index.js';",
+      "import { extractHighPriorityFindings as MemoryExtract, type DimensionFlushManifest as MemoryManifest } from '../src/agent/memory/index.js';",
+      "import { ANALYST_TOOLS, PRODUCER_TOOLS } from '../src/agent/prompts/index.js';",
+      'export type Removed = [RootManifest, MemoryManifest];',
+      'export const removed = [ContextSearchTools, ContextGenerate, RootSearchTools, RootGenerate,',
+      '  RootExtract, MemoryExtract, ANALYST_TOOLS, PRODUCER_TOOLS];',
+      '',
+    ].join('\n'),
+    '__w2a09-removed-members.probe.ts': [
+      "import type { ConversationStore, ExplorationTracker, PlanTracker } from '../src/agent/context/index.js';",
+      'type BudgetInput = ConstructorParameters<typeof ExplorationTracker>[1];',
+      `type RemovedStoreMembers = Extract<keyof ConversationStore, ${WITHDRAWN_CONVERSATION_STORE_MEMBERS.map((member) => `'${member}'`).join(' | ')}>;`,
+      "export const storeMembers: [RemovedStoreMembers] extends [never] ? 'narrowed' : 'present' = 'narrowed';",
+      "export const planQuality: 'getQualityMetrics' extends keyof PlanTracker ? 'present' : 'absent' = 'absent';",
+      "export const trackerQuality: 'getQualityMetrics' extends keyof ExplorationTracker ? 'present' : 'absent' = 'absent';",
+      "export const budgetSignalBus: 'signalBus' extends keyof BudgetInput ? 'present' : 'absent' = 'absent';",
+      '',
+    ].join('\n'),
+    // 构造参数对象字面量里再带 signalBus 应报多余属性，而不是被静默接受。
+    '__w2a09-signal-bus-excess.probe.ts': [
+      "import { ExplorationTracker, STRATEGY_ANALYST } from '../src/agent/context/index.js';",
+      'export const tracker = new ExplorationTracker(STRATEGY_ANALYST, { maxIterations: 4, signalBus: null });',
+      '',
+    ].join('\n'),
+    // 正对照：`./context` 保留的运行时名字与全部类型、memory 的 DistilledContext、宿主使用的
+    // ConversationStore 入口与 W2b 才处理的 prompts 名字照常可用。
+    '__w2a09-retained.probe.ts': [
+      'import {',
+      '  ContextWindow, ConversationStore, DEFAULT_REFLECTION_INTERVAL, DEFAULT_REPLAN_INTERVAL,',
+      '  ExplorationTracker, NudgeGenerator, PlanTracker, STRATEGY_ANALYST, STRATEGY_PRODUCER, SignalDetector,',
+      '  buildL4MemoryPackage, effectiveMemoryFindingCount, formatL4MemorySummary, isSearchAction,',
+      '  limitToolResult, renderL4MemoryPackage, targetMemoryFindingCount, targetProducerSubmitCount,',
+      '  validateL4Summary, type ExplorationBudget, type ExplorationMetrics, type ExplorationPhase,',
+      '  type ExplorationStrategy, type ExplorationTrace, type FullExplorationMetrics, type L4MemoryPackage,',
+      '  type L4MemoryPackageInput, type PipelineType, type TransitionEntry, type TransitionRule,',
+      "} from '../src/agent/context/index.js';",
+      "import type { DistilledContext } from '../src/agent/memory/index.js';",
+      "import type { DistilledContext as RootDistilled, ExplorationStrategy as RootStrategy } from '../src/index.js';",
+      "import { ANALYST_BUDGET, EVOLVER_TOOLS, PRODUCER_BUDGET, buildProducerPrompt } from '../src/agent/prompts/index.js';",
+      'declare const store: ConversationStore;',
+      "const id: string = store.create({ category: 'user', title: 'probe' });",
+      "store.append(id, { role: 'user', content: 'probe' });",
+      'export const history: Array<{ role: string; content: string }> = store.load(id, { tokenBudget: 100 });',
+      "export const tracker = ExplorationTracker.resolve({ source: 'system', strategy: 'analyst' }, { maxIterations: 4 });",
+      "export const search: boolean = isSearchAction('code', { action: 'search' });",
+      'export type Retained = [ExplorationBudget, ExplorationMetrics, ExplorationPhase, ExplorationStrategy,',
+      '  ExplorationTrace, FullExplorationMetrics, L4MemoryPackage, L4MemoryPackageInput, PipelineType,',
+      '  TransitionEntry, TransitionRule, DistilledContext, RootDistilled, RootStrategy];',
+      'export const runtime = [ContextWindow, DEFAULT_REFLECTION_INTERVAL, DEFAULT_REPLAN_INTERVAL, NudgeGenerator,',
+      '  PlanTracker, STRATEGY_ANALYST, STRATEGY_PRODUCER, SignalDetector, buildL4MemoryPackage,',
+      '  effectiveMemoryFindingCount, formatL4MemorySummary, limitToolResult, renderL4MemoryPackage,',
+      '  targetMemoryFindingCount, targetProducerSubmitCount, validateL4Summary, ANALYST_BUDGET, EVOLVER_TOOLS,',
+      '  PRODUCER_BUDGET, buildProducerPrompt];',
+      '',
+    ].join('\n'),
+  });
   it('narrows the removed exports, members and the signalBus budget field (compiler probes)', () => {
-    // tsconfig 只含 src、vitest 不做类型检查，类型收窄一律用真实编译器判定（一次建 Program）。
-    const diagnostics = typecheckRouterContractProbes({
-      '__w2a09-removed-exports.probe.ts': [
-        "import { SEARCH_TOOLS as ContextSearchTools, createGenerateStrategy as ContextGenerate } from '../src/agent/context/index.js';",
-        "import { SEARCH_TOOLS as RootSearchTools, createGenerateStrategy as RootGenerate, extractHighPriorityFindings as RootExtract, type DimensionFlushManifest as RootManifest } from '../src/index.js';",
-        "import { extractHighPriorityFindings as MemoryExtract, type DimensionFlushManifest as MemoryManifest } from '../src/agent/memory/index.js';",
-        "import { ANALYST_TOOLS, PRODUCER_TOOLS } from '../src/agent/prompts/index.js';",
-        'export type Removed = [RootManifest, MemoryManifest];',
-        'export const removed = [ContextSearchTools, ContextGenerate, RootSearchTools, RootGenerate,',
-        '  RootExtract, MemoryExtract, ANALYST_TOOLS, PRODUCER_TOOLS];',
-        '',
-      ].join('\n'),
-      '__w2a09-removed-members.probe.ts': [
-        "import type { ConversationStore, ExplorationTracker, PlanTracker } from '../src/agent/context/index.js';",
-        'type BudgetInput = ConstructorParameters<typeof ExplorationTracker>[1];',
-        `type RemovedStoreMembers = Extract<keyof ConversationStore, ${WITHDRAWN_CONVERSATION_STORE_MEMBERS.map((member) => `'${member}'`).join(' | ')}>;`,
-        "export const storeMembers: [RemovedStoreMembers] extends [never] ? 'narrowed' : 'present' = 'narrowed';",
-        "export const planQuality: 'getQualityMetrics' extends keyof PlanTracker ? 'present' : 'absent' = 'absent';",
-        "export const trackerQuality: 'getQualityMetrics' extends keyof ExplorationTracker ? 'present' : 'absent' = 'absent';",
-        "export const budgetSignalBus: 'signalBus' extends keyof BudgetInput ? 'present' : 'absent' = 'absent';",
-        '',
-      ].join('\n'),
-      // 构造参数对象字面量里再带 signalBus 应报多余属性，而不是被静默接受。
-      '__w2a09-signal-bus-excess.probe.ts': [
-        "import { ExplorationTracker, STRATEGY_ANALYST } from '../src/agent/context/index.js';",
-        'export const tracker = new ExplorationTracker(STRATEGY_ANALYST, { maxIterations: 4, signalBus: null });',
-        '',
-      ].join('\n'),
-      // 正对照：`./context` 保留的运行时名字与全部类型、memory 的 DistilledContext、宿主使用的
-      // ConversationStore 入口与 W2b 才处理的 prompts 名字照常可用。
-      '__w2a09-retained.probe.ts': [
-        'import {',
-        '  ContextWindow, ConversationStore, DEFAULT_REFLECTION_INTERVAL, DEFAULT_REPLAN_INTERVAL,',
-        '  ExplorationTracker, NudgeGenerator, PlanTracker, STRATEGY_ANALYST, STRATEGY_PRODUCER, SignalDetector,',
-        '  buildL4MemoryPackage, effectiveMemoryFindingCount, formatL4MemorySummary, isSearchAction,',
-        '  limitToolResult, renderL4MemoryPackage, targetMemoryFindingCount, targetProducerSubmitCount,',
-        '  validateL4Summary, type ExplorationBudget, type ExplorationMetrics, type ExplorationPhase,',
-        '  type ExplorationStrategy, type ExplorationTrace, type FullExplorationMetrics, type L4MemoryPackage,',
-        '  type L4MemoryPackageInput, type PipelineType, type TransitionEntry, type TransitionRule,',
-        "} from '../src/agent/context/index.js';",
-        "import type { DistilledContext } from '../src/agent/memory/index.js';",
-        "import type { DistilledContext as RootDistilled, ExplorationStrategy as RootStrategy } from '../src/index.js';",
-        "import { ANALYST_BUDGET, EVOLVER_TOOLS, PRODUCER_BUDGET, buildProducerPrompt } from '../src/agent/prompts/index.js';",
-        'declare const store: ConversationStore;',
-        "const id: string = store.create({ category: 'user', title: 'probe' });",
-        "store.append(id, { role: 'user', content: 'probe' });",
-        'export const history: Array<{ role: string; content: string }> = store.load(id, { tokenBudget: 100 });',
-        "export const tracker = ExplorationTracker.resolve({ source: 'system', strategy: 'analyst' }, { maxIterations: 4 });",
-        "export const search: boolean = isSearchAction('code', { action: 'search' });",
-        'export type Retained = [ExplorationBudget, ExplorationMetrics, ExplorationPhase, ExplorationStrategy,',
-        '  ExplorationTrace, FullExplorationMetrics, L4MemoryPackage, L4MemoryPackageInput, PipelineType,',
-        '  TransitionEntry, TransitionRule, DistilledContext, RootDistilled, RootStrategy];',
-        'export const runtime = [ContextWindow, DEFAULT_REFLECTION_INTERVAL, DEFAULT_REPLAN_INTERVAL, NudgeGenerator,',
-        '  PlanTracker, STRATEGY_ANALYST, STRATEGY_PRODUCER, SignalDetector, buildL4MemoryPackage,',
-        '  effectiveMemoryFindingCount, formatL4MemorySummary, limitToolResult, renderL4MemoryPackage,',
-        '  targetMemoryFindingCount, targetProducerSubmitCount, validateL4Summary, ANALYST_BUDGET, EVOLVER_TOOLS,',
-        '  PRODUCER_BUDGET, buildProducerPrompt];',
-        '',
-      ].join('\n'),
-    });
+    const diagnostics = readDiagnostics();
 
     const missingExports = diagnostics['__w2a09-removed-exports.probe.ts']
       // 名字与现存导出相近时 TS 会改用 “has no exported member named 'X'. Did you mean …” 的措辞。
@@ -2369,87 +2390,87 @@ describe('AI provider and transport narrowing (W2a-11 / L2-P21, L2-P22)', () => 
     }
   });
 
+  const providerClasses = [
+    'AiProvider',
+    'OpenAiProvider',
+    'ClaudeProvider',
+    'DeepSeekProvider',
+    'GoogleGeminiProvider',
+    'OllamaProvider',
+  ];
+  const transportClasses = [
+    'LLMTransport',
+    'OpenAiTransport',
+    'ClaudeTransport',
+    'DeepSeekTransport',
+    'GoogleTransport',
+  ];
+  const readDiagnostics = registerProbes({
+    '__w2a11-removed-exports.probe.ts': [
+      "import { getLLMGateway as RootGet, resetLLMGateway as RootReset, type ApiResponse as RootApi, type FileContentEntry as RootFile, type LanguageProfile as RootLang } from '../src/index.js';",
+      "import { getLLMGateway as AiGet, resetLLMGateway as AiReset, type ApiResponse as AiApi, type FileContentEntry as AiFile, type LanguageProfile as AiLang } from '../src/ai/index.js';",
+      'export type Removed = [RootApi, RootFile, RootLang, AiApi, AiFile, AiLang];',
+      'export const removed = [RootGet, RootReset, AiGet, AiReset];',
+      '',
+    ].join('\n'),
+    '__w2a11-removed-members.probe.ts': [
+      `import type { ${[...providerClasses, ...transportClasses].join(', ')}, AiProviderManager, LLMGateway, ManagedAiProvider } from '../src/ai/index.js';`,
+      'type Absent<T, K extends PropertyKey> = [Extract<keyof T, K>] extends [never] ? true : false;',
+      `export const providers: [${providerClasses
+        .map(
+          (name) =>
+            `Absent<${name}, 'supportsNativeToolCalling' | 'summarize' | '_detectLanguageProfile' | '_fallbackFrom'>`
+        )
+        .join(', ')}] = [${providerClasses.map(() => 'true').join(', ')}];`,
+      `export const transports: [${transportClasses
+        .map((name) => `Absent<${name}, 'chat' | 'chatStructured'>`)
+        .join(', ')}] = [${transportClasses.map(() => 'true').join(', ')}];`,
+      "export const gateway: Absent<LLMGateway, 'probe' | 'resolveWithFallback' | 'getModelDef'> = true;",
+      "export const manager: Absent<AiProviderManager, 'embedProvider' | 'rawEmbedProvider' | 'setEmbedProvider'> = true;",
+      "export const managed: Absent<ManagedAiProvider, 'apiKey' | '_fallbackFrom'> = true;",
+      "type SyncHook = Parameters<AiProviderManager['_bindDiSync']>[0];",
+      "export const syncArity: Parameters<SyncHook>['length'] extends 1 ? 'single' : 'multi' = 'single';",
+      '',
+    ].join('\n'),
+    // 负对照：protected 的 summarizeMaxTokens 不在 keyof 里，只能经子类访问确认已删除；
+    // ManagedAiProvider 对象字面量再带 apiKey 应报多余属性，而不是被静默接受。
+    '__w2a11-negative.probe.ts': [
+      "import { AiProvider, type ManagedAiProvider } from '../src/ai/index.js';",
+      'export class SummaryBudgetProbe extends AiProvider {',
+      '  read(): number { return this.summarizeMaxTokens; }',
+      '}',
+      "export const managed: ManagedAiProvider = { name: 'probe', model: 'probe-model', apiKey: 'probe' };",
+      '',
+    ].join('\n'),
+    // 正对照：保留项（AiProvider.probe、chatWithStructuredOutput、supportsEmbedding、
+    // LLMGateway.chatStructured、AiProviderManager.isMock 与单参数 _bindDiSync、Transport.chatWithTools、
+    // ModelRegistry 查询 API、宿主使用的工厂入口）照常可用。
+    '__w2a11-retained.probe.ts': [
+      'import {',
+      '  type AiProvider, type AiProviderManager, type LLMGateway, type LLMTransport, type ManagedAiProvider,',
+      '  type ProviderInfo, PROVIDER_CONFIGS, autoDetectProvider, createProvider, getAiConfigInfo,',
+      '  getModelRegistry, getProviderWithFallback,',
+      "} from '../src/ai/index.js';",
+      'declare const provider: AiProvider;',
+      'export const probed: Promise<boolean> = provider.probe();',
+      "export const structured: Promise<unknown> = provider.chatWithStructuredOutput('p');",
+      'export const embedding: boolean = provider.supportsEmbedding();',
+      'declare const gateway: LLMGateway;',
+      "export const gatewayStructured: Promise<unknown> = gateway.chatStructured({ modelRef: 'openai:gpt-4o', prompt: 'p' });",
+      'declare const manager: AiProviderManager;',
+      'export const mock: boolean = manager.isMock;',
+      'manager._bindDiSync((next: ManagedAiProvider) => { void next; });',
+      'declare const transport: LLMTransport;',
+      "export const tools = transport.chatWithTools({ model: 'm', messages: [] });",
+      'const registry = getModelRegistry();',
+      "export const listed = [registry.listByProvider('openai'), registry.listActive(), registry.size];",
+      "export const infoMock: ProviderInfo['isMock'] = false;",
+      'export const host = [createProvider, PROVIDER_CONFIGS, autoDetectProvider, getAiConfigInfo, getProviderWithFallback];',
+      '',
+    ].join('\n'),
+  });
   it('narrows the removed types and members while keeping the retained AI surface (compiler probes)', () => {
-    // tsconfig 只含 src、vitest 不做类型检查，类型与成员收窄一律用真实编译器判定（一次建 Program）。
-    const providerClasses = [
-      'AiProvider',
-      'OpenAiProvider',
-      'ClaudeProvider',
-      'DeepSeekProvider',
-      'GoogleGeminiProvider',
-      'OllamaProvider',
-    ];
-    const transportClasses = [
-      'LLMTransport',
-      'OpenAiTransport',
-      'ClaudeTransport',
-      'DeepSeekTransport',
-      'GoogleTransport',
-    ];
-    const diagnostics = typecheckRouterContractProbes({
-      '__w2a11-removed-exports.probe.ts': [
-        "import { getLLMGateway as RootGet, resetLLMGateway as RootReset, type ApiResponse as RootApi, type FileContentEntry as RootFile, type LanguageProfile as RootLang } from '../src/index.js';",
-        "import { getLLMGateway as AiGet, resetLLMGateway as AiReset, type ApiResponse as AiApi, type FileContentEntry as AiFile, type LanguageProfile as AiLang } from '../src/ai/index.js';",
-        'export type Removed = [RootApi, RootFile, RootLang, AiApi, AiFile, AiLang];',
-        'export const removed = [RootGet, RootReset, AiGet, AiReset];',
-        '',
-      ].join('\n'),
-      '__w2a11-removed-members.probe.ts': [
-        `import type { ${[...providerClasses, ...transportClasses].join(', ')}, AiProviderManager, LLMGateway, ManagedAiProvider } from '../src/ai/index.js';`,
-        'type Absent<T, K extends PropertyKey> = [Extract<keyof T, K>] extends [never] ? true : false;',
-        `export const providers: [${providerClasses
-          .map(
-            (name) =>
-              `Absent<${name}, 'supportsNativeToolCalling' | 'summarize' | '_detectLanguageProfile' | '_fallbackFrom'>`
-          )
-          .join(', ')}] = [${providerClasses.map(() => 'true').join(', ')}];`,
-        `export const transports: [${transportClasses
-          .map((name) => `Absent<${name}, 'chat' | 'chatStructured'>`)
-          .join(', ')}] = [${transportClasses.map(() => 'true').join(', ')}];`,
-        "export const gateway: Absent<LLMGateway, 'probe' | 'resolveWithFallback' | 'getModelDef'> = true;",
-        "export const manager: Absent<AiProviderManager, 'embedProvider' | 'rawEmbedProvider' | 'setEmbedProvider'> = true;",
-        "export const managed: Absent<ManagedAiProvider, 'apiKey' | '_fallbackFrom'> = true;",
-        "type SyncHook = Parameters<AiProviderManager['_bindDiSync']>[0];",
-        "export const syncArity: Parameters<SyncHook>['length'] extends 1 ? 'single' : 'multi' = 'single';",
-        '',
-      ].join('\n'),
-      // 负对照：protected 的 summarizeMaxTokens 不在 keyof 里，只能经子类访问确认已删除；
-      // ManagedAiProvider 对象字面量再带 apiKey 应报多余属性，而不是被静默接受。
-      '__w2a11-negative.probe.ts': [
-        "import { AiProvider, type ManagedAiProvider } from '../src/ai/index.js';",
-        'export class SummaryBudgetProbe extends AiProvider {',
-        '  read(): number { return this.summarizeMaxTokens; }',
-        '}',
-        "export const managed: ManagedAiProvider = { name: 'probe', model: 'probe-model', apiKey: 'probe' };",
-        '',
-      ].join('\n'),
-      // 正对照：保留项（AiProvider.probe、chatWithStructuredOutput、supportsEmbedding、
-      // LLMGateway.chatStructured、AiProviderManager.isMock 与单参数 _bindDiSync、Transport.chatWithTools、
-      // ModelRegistry 查询 API、宿主使用的工厂入口）照常可用。
-      '__w2a11-retained.probe.ts': [
-        'import {',
-        '  type AiProvider, type AiProviderManager, type LLMGateway, type LLMTransport, type ManagedAiProvider,',
-        '  type ProviderInfo, PROVIDER_CONFIGS, autoDetectProvider, createProvider, getAiConfigInfo,',
-        '  getModelRegistry, getProviderWithFallback,',
-        "} from '../src/ai/index.js';",
-        'declare const provider: AiProvider;',
-        'export const probed: Promise<boolean> = provider.probe();',
-        "export const structured: Promise<unknown> = provider.chatWithStructuredOutput('p');",
-        'export const embedding: boolean = provider.supportsEmbedding();',
-        'declare const gateway: LLMGateway;',
-        "export const gatewayStructured: Promise<unknown> = gateway.chatStructured({ modelRef: 'openai:gpt-4o', prompt: 'p' });",
-        'declare const manager: AiProviderManager;',
-        'export const mock: boolean = manager.isMock;',
-        'manager._bindDiSync((next: ManagedAiProvider) => { void next; });',
-        'declare const transport: LLMTransport;',
-        "export const tools = transport.chatWithTools({ model: 'm', messages: [] });",
-        'const registry = getModelRegistry();',
-        "export const listed = [registry.listByProvider('openai'), registry.listActive(), registry.size];",
-        "export const infoMock: ProviderInfo['isMock'] = false;",
-        'export const host = [createProvider, PROVIDER_CONFIGS, autoDetectProvider, getAiConfigInfo, getProviderWithFallback];',
-        '',
-      ].join('\n'),
-    });
+    const diagnostics = readDiagnostics();
 
     const missingExports = diagnostics['__w2a11-removed-exports.probe.ts']
       // 名字与现存导出相近时 TS 会改用 “has no exported member named 'X'. Did you mean …” 的措辞。

@@ -23,7 +23,7 @@ import {
   sourcePolicyRulesFor,
 } from '../src/agent/utils/redaction/sourcePolicy.js';
 import { redactDeveloperText as redactAtB60a61e } from './fixtures/redaction-baselines/redaction-at-b60a61e.js';
-import { bestOf, interleavedBest } from './helpers/redactionTiming.js';
+import { bestOf } from './helpers/redactionTiming.js';
 
 /** 阶段 1 的硬门禁（相对 HEAD）。 */
 const ADVERSARIAL_GATE = 8;
@@ -55,7 +55,11 @@ const REVIEW_SHAPES: ReadonlyArray<{ name: string; build: (count: number) => str
 const PEM_LINE = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCSYNTHETICPEMONEAAAAAAAAAAAAAAAAA';
 
 /** 阶段 1 门禁的三种对抗形态（redaction-floor-performance），这里走带来源的入口。 */
-const FLOOR_SHAPES: ReadonlyArray<{ name: string; build: (count: number) => string }> = [
+const FLOOR_SHAPES: ReadonlyArray<{
+  name: string;
+  build: (count: number) => string;
+  checkGrowth?: boolean;
+}> = [
   {
     name: 'legacy-only value on every line',
     build: (count) =>
@@ -63,6 +67,7 @@ const FLOOR_SHAPES: ReadonlyArray<{ name: string; build: (count: number) => stri
   },
   {
     name: 'mixed carrier',
+    checkGrowth: true,
     build: (count) =>
       JSON.stringify({
         stdout: Array.from(
@@ -133,18 +138,6 @@ const DENSE_SHAPES: ReadonlyArray<{
     build: (count) =>
       Array.from({ length: count }, (_, index) => `SVC_TOKEN_${index}=tok${index}x`).join('\n'),
   },
-  {
-    name: 'mixed carrier (terminal)',
-    context: { tool: 'terminal.exec' },
-    totalGate: false,
-    build: (count) => FLOOR_SHAPES[1]?.build(count) ?? '',
-  },
-  {
-    name: 'mixed carrier (secret-bearing)',
-    context: { tool: 'code.read', file: 'deploy/.env' },
-    totalGate: false,
-    build: (count) => FLOOR_SHAPES[1]?.build(count) ?? '',
-  },
 ];
 
 /** 扫描器的对抗形态（字符数约为 size）。 */
@@ -161,45 +154,65 @@ const SCANNER_SHAPES: ReadonlyArray<{ name: string; build: (size: number) => str
 
 const CONTEXT_CASES = Object.keys(CONTEXTS) as Array<keyof typeof CONTEXTS>;
 
-describe('source policy performance (D13 gates on the ledger entry)', () => {
-  test.for(REVIEW_SHAPES.flatMap((shape) => CONTEXT_CASES.map((source) => ({ ...shape, source }))))(
-    '$name in $source context stays within the gate and grows linearly',
-    ({ build, source }, context) => {
-      const redact = (text: string) => redactDeveloperTextInContext(text, CONTEXTS[source]);
-      const small = build(3_200);
-      const large = build(12_800);
-      interleavedBest([small], redactAtB60a61e, redact, 1);
-      const smallTiming = interleavedBest([small], redactAtB60a61e, redact, 7);
-      const largeTiming = interleavedBest([large], redactAtB60a61e, redact, 7);
-      const ratio = largeTiming.candidate / largeTiming.baseline;
-      const growth = largeTiming.candidate / smallTiming.candidate;
-      void context.annotate(
-        `${source}: ${ratio.toFixed(2)}x HEAD (gate ${ADVERSARIAL_GATE}x), 4x input -> ${growth.toFixed(2)}x CPU time`
-      );
-      expect(ratio).toBeLessThanOrEqual(ADVERSARIAL_GATE);
-      expect(growth).toBeLessThanOrEqual(GROWTH_GATE);
-    },
-    180_000
-  );
+// 每个输入 × 来源只跑一次大样本。混合载体同时属于阶段 1 和密集命中，两种来源各测一次，
+// 不能按名称重复计时。只对原来要求线性的行补测小输入，所有行都核对台账额外开销。
+const LEDGER_CASES = [
+  ...REVIEW_SHAPES.flatMap((shape) =>
+    CONTEXT_CASES.map((source) => ({
+      ...shape,
+      source,
+      scoped: CONTEXTS[source],
+      count: 12_800,
+      checkGrowth: true,
+      totalGate: true,
+    }))
+  ),
+  ...FLOOR_SHAPES.flatMap((shape) =>
+    CONTEXT_CASES.map((source) => ({
+      ...shape,
+      source,
+      scoped: CONTEXTS[source],
+      count: 8_000,
+      checkGrowth: shape.checkGrowth === true,
+      totalGate: false,
+    }))
+  ),
+  ...DENSE_SHAPES.map((shape) => ({
+    ...shape,
+    source: shape.context.file ?? shape.context.tool,
+    scoped: shape.context,
+    count: 8_000,
+    checkGrowth: true,
+  })),
+];
 
-  test.for(DENSE_SHAPES)(
-    'dense T3 shape $name grows linearly (and stays within the gate where the facade leaves room)',
-    ({ build, context: source, totalGate }, context) => {
-      const redact = (text: string) => redactDeveloperTextInContext(text, source);
-      const small = build(2_000);
-      const large = build(8_000);
-      interleavedBest([small], redactAtB60a61e, redact, 1);
-      const smallTiming = interleavedBest([small], redactAtB60a61e, redact, 7);
-      const largeTiming = interleavedBest([large], redactAtB60a61e, redact, 7);
-      const ratio = largeTiming.candidate / largeTiming.baseline;
-      const growth = largeTiming.candidate / smallTiming.candidate;
+describe('source policy performance (D13 gates on the ledger entry)', () => {
+  test.for(LEDGER_CASES)(
+    '$name in $source context stays within its ledger budgets',
+    ({ build, scoped, count, checkGrowth, totalGate }, context) => {
+      const redact = (text: string) => redactDeveloperTextInContext(text, scoped);
+      const input = build(count);
+      const implementations = [redactAtB60a61e, redactDeveloperText, redact];
+      bestOf([input], implementations, 1);
+      // 同一组 9 轮交错样本给出总倍率和增量，兼顾廉价基线上的计时精度。
+      const [head, facade, ledger] = bestOf([input], implementations, 9);
+      const ratio = ledger / head;
+      const extra = (ledger - facade) / head;
       void context.annotate(
-        `${ratio.toFixed(2)}x HEAD (${totalGate ? `gate ${ADVERSARIAL_GATE}x` : 'reported only per the 2026-10-22 ruling; 4x accepted in RED-P4f'}), 4x input -> ${growth.toFixed(2)}x CPU time`
+        `ledger ${ratio.toFixed(2)}x HEAD (${totalGate ? `gate ${ADVERSARIAL_GATE}x` : 'reported only'}), facade ${(facade / head).toFixed(2)}x HEAD, extra ${extra.toFixed(2)} HEAD (gate ${EXTRA_GATE})`
       );
+      expect.soft(extra, 'ledger overhead').toBeLessThanOrEqual(EXTRA_GATE);
       if (totalGate) {
-        expect(ratio).toBeLessThanOrEqual(ADVERSARIAL_GATE);
+        expect.soft(ratio, 'total CPU ratio').toBeLessThanOrEqual(ADVERSARIAL_GATE);
       }
-      expect(growth).toBeLessThanOrEqual(GROWTH_GATE);
+      if (checkGrowth) {
+        const small = build(count / 4);
+        bestOf([small], [redact], 1);
+        const [smallLedger] = bestOf([small], [redact], 7);
+        const growth = ledger / smallLedger;
+        void context.annotate(`4x input -> ${growth.toFixed(2)}x CPU time`);
+        expect(growth, 'ledger growth').toBeLessThanOrEqual(GROWTH_GATE);
+      }
     },
     180_000
   );
@@ -223,41 +236,6 @@ describe('source policy performance (D13 gates on the ledger entry)', () => {
         );
         expect(growth, source).toBeLessThanOrEqual(GROWTH_GATE);
       }
-    },
-    180_000
-  );
-
-  test.for([
-    ...[
-      ...REVIEW_SHAPES.map((shape) => ({ ...shape, count: 12_800 })),
-      // 与阶段 1 门禁的大输入同一规模。
-      ...FLOOR_SHAPES.map((shape) => ({ ...shape, count: 8_000 })),
-    ].flatMap((shape) =>
-      CONTEXT_CASES.map((source) => ({ ...shape, source, scoped: CONTEXTS[source] }))
-    ),
-    ...DENSE_SHAPES.map((shape) => ({
-      ...shape,
-      count: 8_000,
-      source: 'dense',
-      scoped: shape.context,
-    })),
-  ])(
-    '$name in $source context adds bounded overhead over the unknown-source facade',
-    ({ build, source, scoped, count }, context) => {
-      const redact = (text: string) => redactDeveloperTextInContext(text, scoped);
-      const input = build(count);
-      bestOf([input], [redactAtB60a61e, redactDeveloperText, redact], 1);
-      // 9 轮取最小：HEAD 很便宜的形态（.env）上几毫秒的调度抖动按 HEAD 计会放大成一个以上的单位。
-      const [head = 0, facade = 0, ledger = 0] = bestOf(
-        [input],
-        [redactAtB60a61e, redactDeveloperText, redact],
-        9
-      );
-      const extra = (ledger - facade) / head;
-      void context.annotate(
-        `${source}: ledger entry ${(ledger / head).toFixed(2)}x HEAD, facade ${(facade / head).toFixed(2)}x HEAD, extra ${extra.toFixed(2)} HEAD (gate ${EXTRA_GATE})`
-      );
-      expect(extra).toBeLessThanOrEqual(EXTRA_GATE);
     },
     180_000
   );

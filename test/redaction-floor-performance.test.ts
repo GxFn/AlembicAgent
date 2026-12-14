@@ -34,7 +34,7 @@ import {
   applyRedactionFloor,
 } from '../src/agent/utils/redaction/legacyFloor.js';
 import { redactDeveloperText as redactAtB60a61e } from './fixtures/redaction-baselines/redaction-at-b60a61e.js';
-import { interleavedBest } from './helpers/redactionTiming.js';
+import { bestOf, interleavedBest } from './helpers/redactionTiming.js';
 
 /** 阶段 1 的硬门禁；阶段 4 的 4× 目标见文件头与 notes。 */
 const ADVERSARIAL_GATE = 8;
@@ -294,76 +294,50 @@ describe('performance budget (D13)', () => {
     expect(timing.candidate / timing.baseline).toBeLessThanOrEqual(2.5);
   }, 120_000);
 
-  test.for(ADVERSARIAL)(
-    'adversarial $name stays within the gate and grows linearly',
-    ({ build, reportAlignment }, context) => {
+  // 每种形态只生成一对大小输入。增量和线性使用同一组大样本，既有的 8 倍门禁和
+  // 延至 4f 的只报告项目仍单独标识。小样本仅参与增长率，不额外跑未使用的历史基线。
+  test.for([
+    ...ADVERSARIAL.map((form) => ({ ...form, gate: 'adversarial' })),
+    ...FLOOR_DOMINATED.map((form) => ({ ...form, gate: 'floor-dominated' })),
+    ...DEFERRED_TO_4F.map((form) => ({ ...form, gate: 'deferred to 4f' })),
+  ])(
+    '$gate: $name grows linearly and respects applicable budgets',
+    ({ name, build, gate, reportAlignment }, context) => {
       const small = build(2_000);
       const large = build(8_000);
-      interleavedBest([small], redactAtB60a61e, redactDeveloperText, 1);
-      const smallTiming = interleavedBest([small], redactAtB60a61e, redactDeveloperText, 7);
-      const largeTiming = interleavedBest([large], redactAtB60a61e, redactDeveloperText, 7);
-      const ratio = largeTiming.candidate / largeTiming.baseline;
-      const fallback =
-        reportAlignment === true
-          ? interleavedBest([large], redactAtB60a61e, alignmentFloor, 3)
-          : null;
+      const checkIncrement = CLOSED_URL_GROUPS.some((form) => form.name === name);
+      if (gate === 'floor-dominated') {
+        expect(checkIncrement).toBe(true);
+      }
+      const implementations = [redactAtB60a61e, redactDeveloperText];
+      if (checkIncrement) {
+        implementations.push(floorWithoutDetectors);
+      }
+      bestOf([small], implementations, 1);
+      const [smallTime] = bestOf([small], [redactDeveloperText], 7);
+      const [head, candidate, floor] = bestOf([large], implementations, 7);
+      const ratio = candidate / head;
+      const growth = candidate / smallTime;
+      const limit =
+        gate === 'adversarial' ? `gate ${ADVERSARIAL_GATE}x` : 'reported only until RED-P4f';
       void context.annotate(
-        `adversarial: tracked replay CPU ${ratio.toFixed(2)}x HEAD (stage-4 target ${STAGE4_TARGET}x, gate ${ADVERSARIAL_GATE}x)${fallback === null ? '' : `; alignment fallback ${(fallback.candidate / fallback.baseline).toFixed(2)}x`}`
+        `tracked replay CPU ${ratio.toFixed(2)}x HEAD (${limit}, stage-4 target ${STAGE4_TARGET}x), 4x input -> ${growth.toFixed(2)}x CPU time`
       );
-      expect(ratio).toBeLessThanOrEqual(ADVERSARIAL_GATE);
-      // 输入放大 4 倍，耗时应近似放大 4 倍；留出噪声余量，但远低于平方级的 16 倍。
-      expect(largeTiming.candidate / smallTiming.candidate).toBeLessThanOrEqual(7);
-    },
-    180_000
-  );
-
-  test.for(CLOSED_URL_GROUPS)(
-    'closed URL brace groups: $name keeps the detector increment over the floor bounded',
-    ({ build }, context) => {
-      const large = build(8_000);
-      interleavedBest([large], floorWithoutDetectors, redactDeveloperText, 1);
-      const timing = interleavedBest([large], floorWithoutDetectors, redactDeveloperText, 7);
-      const increment = timing.candidate / timing.baseline;
-      void context.annotate(
-        `detector increment: ${increment.toFixed(2)}x the floor without detectors (gate ${DETECTOR_INCREMENT_GATE}x)`
-      );
-      expect(increment).toBeLessThanOrEqual(DETECTOR_INCREMENT_GATE);
-    },
-    180_000
-  );
-
-  test.for(FLOOR_DOMINATED)(
-    'floor-dominated: $name grows linearly (ratio to v3 reported only)',
-    ({ name, build }, context) => {
-      // 底线主导形态的检测器开销必须仍受增量门禁约束（裁定要求两者同时断言）。
-      expect(CLOSED_URL_GROUPS.map((form) => form.name)).toContain(name);
-      const small = build(2_000);
-      const large = build(8_000);
-      interleavedBest([small], redactAtB60a61e, redactDeveloperText, 1);
-      const smallTiming = interleavedBest([small], redactAtB60a61e, redactDeveloperText, 7);
-      const largeTiming = interleavedBest([large], redactAtB60a61e, redactDeveloperText, 7);
-      const floor = interleavedBest([large], redactAtB60a61e, floorWithoutDetectors, 7);
-      void context.annotate(
-        `floor-dominated: tracked replay ${(largeTiming.candidate / largeTiming.baseline).toFixed(2)}x HEAD; floor without detectors ${(floor.candidate / floor.baseline).toFixed(2)}x HEAD (floor-dominated: gate ${ADVERSARIAL_GATE}x and target ${STAGE4_TARGET}x accepted in RED-P4f)`
-      );
-      expect(largeTiming.candidate / smallTiming.candidate).toBeLessThanOrEqual(7);
-    },
-    180_000
-  );
-
-  test.for(DEFERRED_TO_4F)(
-    'deferred to 4f: $name grows linearly (ratio reported only)',
-    ({ build }, context) => {
-      const small = build(2_000);
-      const large = build(8_000);
-      interleavedBest([small], redactAtB60a61e, redactDeveloperText, 1);
-      const smallTiming = interleavedBest([small], redactAtB60a61e, redactDeveloperText, 7);
-      const largeTiming = interleavedBest([large], redactAtB60a61e, redactDeveloperText, 7);
-      const ratio = largeTiming.candidate / largeTiming.baseline;
-      void context.annotate(
-        `deferred to 4f: tracked replay ${ratio.toFixed(2)}x HEAD (gate ${ADVERSARIAL_GATE}x not asserted in 4b; ${STAGE4_TARGET}x accepted in 4f)`
-      );
-      expect(largeTiming.candidate / smallTiming.candidate).toBeLessThanOrEqual(7);
+      if (gate === 'adversarial') {
+        expect.soft(ratio, 'total CPU ratio').toBeLessThanOrEqual(ADVERSARIAL_GATE);
+      }
+      if (checkIncrement) {
+        const increment = candidate / floor;
+        void context.annotate(
+          `floor ${(floor / head).toFixed(2)}x HEAD, detector increment ${increment.toFixed(2)}x floor`
+        );
+        expect.soft(increment, 'detector increment').toBeLessThanOrEqual(DETECTOR_INCREMENT_GATE);
+      }
+      if (reportAlignment) {
+        const [fallback] = bestOf([large], [alignmentFloor], 3);
+        void context.annotate(`alignment fallback ${(fallback / head).toFixed(2)}x HEAD`);
+      }
+      expect(growth, 'growth').toBeLessThanOrEqual(7);
     },
     180_000
   );

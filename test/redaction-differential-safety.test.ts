@@ -918,28 +918,26 @@ const CARRIERS: ReadonlyArray<{ carrier: string; wrap: (input: string) => string
   { carrier: 'JSON carrier', wrap: inCarrier },
 ];
 
-const credentialRows = CARRIERS.flatMap(({ carrier, wrap }) =>
-  CREDENTIAL_CASES.map((entry) => ({ ...entry, carrier, input: wrap(entry.input) }))
-);
 const sourceRows = CARRIERS.flatMap(({ carrier, wrap }) =>
   SOURCE_CASES.map((entry) => ({ ...entry, carrier, input: wrap(entry.input) }))
 );
 
 describe('redaction differential safety: credential shapes (A) — monotonic gate', () => {
-  test.each(
-    credentialRows
-  )('never leaks what any of the four baselines masked: $name ($carrier)', ({ input, secrets }) => {
-    const output = redactDeveloperText(input);
-    for (const secret of secrets) {
-      const maskedBy = BASELINES.filter(({ redact }) => !redact(input).includes(secret)).map(
-        ({ revision }) => revision
-      );
-      if (maskedBy.length > 0) {
-        expect(output, `${secret} was masked by ${maskedBy.join(', ')}`).not.toContain(secret);
+  // 同一凭据的原文与 JSON 载体服从同一个约束。攻击夹具已核对幂等及生产输出，
+  // 此处再用独立历史副本核对样本指定的每个片段，每个副本每种形态只计算一次。
+  test.each(CREDENTIAL_CASES)('keeps $name masked in raw text and JSON', (entry) => {
+    for (const { carrier, wrap } of CARRIERS) {
+      const input = wrap(entry.input);
+      const { output } = assertNoLegacyRegression(input);
+      for (const { revision, redact } of BASELINES) {
+        const baseline = redact(input);
+        for (const secret of entry.secrets) {
+          if (!baseline.includes(secret)) {
+            expect.soft(output, `${entry.name} (${carrier}) vs ${revision}`).not.toContain(secret);
+          }
+        }
       }
     }
-    expect(redactDeveloperText(output)).toBe(output);
-    assertNoLegacyRegression(input);
   });
 
   test('the monotonic gate is exercised by every baseline', () => {
@@ -963,13 +961,13 @@ describe('redaction differential safety: source shapes (B) — cost report only'
   test('reports which source shapes the phase-1 floor rewrites (D2), without asserting verbatim output', ({
     annotate,
   }) => {
-    const rewritten = sourceRows.filter(({ input }) => redactDeveloperText(input) !== input);
-    for (const { input } of sourceRows) {
+    const rewritten = sourceRows.filter(({ input }) => {
       const output = redactDeveloperText(input);
       // 代价报告只要求结构性质：幂等、换行守恒。是否逐字由 D2 接受为阶段 1 的误伤，不作断言。
       expect(redactDeveloperText(output)).toBe(output);
       expect(output.replace(/[^\r\n]/g, '')).toBe(input.replace(/[^\r\n]/g, ''));
-    }
+      return output !== input;
+    });
     void annotate(
       `phase-1 floor rewrites ${rewritten.length}/${sourceRows.length} source rows: ${rewritten
         .map(({ name, carrier }) => `${name} (${carrier})`)

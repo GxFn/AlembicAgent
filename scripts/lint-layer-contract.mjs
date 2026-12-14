@@ -18,7 +18,6 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CONFIG_PATH = path.join(REPO_ROOT, 'config/layer-contract.json');
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.cts']);
 
 // '#alias/*' → src/<area>/* per package.json imports (alembic-dev condition).
@@ -29,8 +28,8 @@ const ALIAS_TO_AREA = {
   '#tools': 'tools',
 };
 
-function loadConfig() {
-  const config = JSON.parse(readFileSync(CONFIG_PATH, 'utf8'));
+function loadConfig(root) {
+  const config = JSON.parse(readFileSync(path.join(root, 'config/layer-contract.json'), 'utf8'));
   if (config.schemaVersion !== 1 || !config.allowedRuntimeImports) {
     throw new Error(
       'config/layer-contract.json must have schemaVersion 1 and allowedRuntimeImports'
@@ -179,13 +178,13 @@ function isRequiredBoundary(file, boundaries) {
   });
 }
 
-function main() {
-  const reportMode = process.argv.includes('--report');
+// 命令行与边界夹具共用同一套扫描和报告逻辑。每次从给定根目录读配置，不缓存上次扫描。
+export function checkLayerContract(root, reportMode = false) {
   // Report mode derives the as-is graph and must work before the contract
   // file exists (it is how the contract gets authored in the first place).
   let config;
   try {
-    config = loadConfig();
+    config = loadConfig(root);
   } catch (error) {
     if (!reportMode) {
       throw error;
@@ -199,13 +198,13 @@ function main() {
   const edgeCounts = new Map();
   let runtimeEdges = 0;
   let typeOnlyEdges = 0;
-  const files = collectSourceFiles(path.join(REPO_ROOT, 'src'));
+  const files = collectSourceFiles(path.join(root, 'src'));
   const relativeFiles = new Set(
-    files.map((file) => path.relative(REPO_ROOT, file).split(path.sep).join('/'))
+    files.map((file) => path.relative(root, file).split(path.sep).join('/'))
   );
 
   for (const absolute of files) {
-    const relative = path.relative(REPO_ROOT, absolute).split(path.sep).join('/');
+    const relative = path.relative(root, absolute).split(path.sep).join('/');
     const fromArea = areaOf(relative);
     if (!fromArea) {
       continue;
@@ -292,28 +291,35 @@ function main() {
   }
 
   if (reportMode) {
-    process.stdout.write('Observed cross-area runtime edges (as-is graph):\n');
-    for (const [edge, count] of [...edgeCounts.entries()].sort()) {
-      process.stdout.write(`  ${edge}: ${count}\n`);
-    }
-    process.stdout.write(
-      `Total: ${runtimeEdges} runtime edges, ${typeOnlyEdges} type-only bridges.\n`
-    );
-    return;
+    const lines = [
+      'Observed cross-area runtime edges (as-is graph):',
+      ...[...edgeCounts.entries()].sort().map(([edge, count]) => `  ${edge}: ${count}`),
+      `Total: ${runtimeEdges} runtime edges, ${typeOnlyEdges} type-only bridges.`,
+    ];
+    return { status: 0, stdout: `${lines.join('\n')}\n`, stderr: '' };
   }
 
   if (violations.length > 0) {
-    process.stderr.write(`Layer contract failed: ${violations.length} violation(s).\n`);
-    for (const violation of violations) {
-      process.stderr.write(`- ${violation.file}:${violation.line} ${violation.message}\n`);
-    }
-    process.exitCode = 1;
-    return;
+    const lines = [
+      `Layer contract failed: ${violations.length} violation(s).`,
+      ...violations.map(({ file, line, message }) => `- ${file}:${line} ${message}`),
+    ];
+    return { status: 1, stdout: '', stderr: `${lines.join('\n')}\n` };
   }
 
-  process.stdout.write(
-    `Layer contract OK: ${runtimeEdges} cross-area runtime imports within the allowed matrix; ${typeOnlyEdges} type-only bridges exempt.\n`
-  );
+  return {
+    status: 0,
+    stdout: `Layer contract OK: ${runtimeEdges} cross-area runtime imports within the allowed matrix; ${typeOnlyEdges} type-only bridges exempt.\n`,
+    stderr: '',
+  };
 }
 
-main();
+if (import.meta.main) {
+  const result = checkLayerContract(REPO_ROOT, process.argv.includes('--report'));
+  if (result.stderr) {
+    process.stderr.write(result.stderr);
+  } else {
+    process.stdout.write(result.stdout);
+  }
+  process.exitCode = result.status;
+}

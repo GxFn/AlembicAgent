@@ -32,6 +32,7 @@ import {
   exactHidden,
   frozenRedact,
   gapsFromTracked,
+  hiddenFromTracked,
   originTracked,
   type ReplayResult,
   replayTracked,
@@ -94,8 +95,8 @@ function replayMismatches(inputs: readonly string[]): string[] {
         problems.push(`${revision} self-check ${result.failure} on ${JSON.stringify(input)}`);
         continue;
       }
-      const runtime = exactHidden(revision, input);
-      if (runtime === null || !sameMarks(runtime, fixtureExactHidden(revision, input))) {
+      const runtime = hiddenFromTracked(result.tracked, input.length);
+      if (!sameMarks(runtime, fixtureExactHidden(revision, input))) {
         problems.push(`${revision} hidden set differs on ${JSON.stringify(input)}`);
       }
     }
