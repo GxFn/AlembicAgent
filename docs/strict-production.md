@@ -63,3 +63,11 @@ Agent优先使用对应显式端口。只有该字段为`undefined`时才使用�
 - `recipe-production-profile-adapter`：真实knowledge入口、受控输入、Core仓储合并、部分写入、取消和缺端口。
 - `tool-system`：真实ToolRouterAdapter到知识handler的显式端口优先级、缺能力不回落、legacy兼容、错误和取消回执。
 - `layer-contract`、公开签名及实际strict consumer：分层方向和消费者兼容。
+
+## 独立价值评审与单模型复核
+
+普通 Chat、扫描和候选生成沿用默认模型。单模型自查可显式传入 `mode: 'advisory'`。这类结果带有 `reviewMode: 'advisory'`，即使评分通过也不能投影成严格 G2 凭证。
+
+严格评审是 `IndependentValueReviewer` 的默认行为。宿主需传入生产调用凭证 `producerInvocation`、授权的 `reviewerRoute`，并由评审回调返回 `{ reply, invocation }`。调用前核对生产凭证与两份授权，调用后核对实际服务模型、调用身份、输入输出摘要及准入编号。不同角色、方法、提示词或连接不能证明模型不同。缺少证据直接拒绝，不能用历史身份字符串推断独立性。
+
+AI 适配器在 `captureModelIdentity` 打开时从服务端响应外壳提取模型标识，缺失时停止。默认调用不增加返回字段。G2 V3 把独立性凭证纳入裁决和回执摘要。已完成的历史决策可用 `assertHistoricalDecision` 只读复验，不能换发新写入权限。

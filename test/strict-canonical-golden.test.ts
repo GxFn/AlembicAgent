@@ -232,14 +232,27 @@ function reviewInput(
 }
 
 describe('IndependentValueReviewer decisionHash golden', () => {
-  it('keeps the pass decision hash byte-identical', async () => {
+  it('retains historical decision bytes without granting advisory reviews publication authority', async () => {
     const reviewer = new IndependentValueReviewer({
+      mode: 'advisory',
       identity: REVIEWER_IDENTITY,
       chat: async () => PASS_REVIEW,
     });
     const decision = await reviewer.review(reviewInput());
     expect(decision.verdict).toBe('pass');
-    expect(decision.decisionHash).toBe(IVR_GOLDEN.pass);
+    const { reviewMode, decisionHash: _current, ...historical } = decision;
+    expect(reviewMode).toBe('advisory');
+    expect(hashCanonical(historical)).toBe(IVR_GOLDEN.pass);
+    IndependentValueReviewer.assertHistoricalDecision(
+      { ...historical, decisionHash: IVR_GOLDEN.pass },
+      0
+    );
+    expect(() => IndependentValueReviewer.assertHistoricalDecision(decision, 0)).toThrow(
+      'STRICT_REVIEW_DECISION_BINDING_INVALID'
+    );
+    expect(() =>
+      IndependentValueReviewer.projectG2Review({ ...historical, decisionHash: IVR_GOLDEN.pass }, 0)
+    ).toThrow('STRICT_REVIEW_MODEL_EVIDENCE_REQUIRED');
     expect(decision.decisionHash).toBe(hashCanonical(withoutField(decision, 'decisionHash')));
   });
 

@@ -54,6 +54,7 @@ export class OpenAiTransport extends LLMTransport {
     const context: SdkCallContext = {
       provider: this.providerId,
       model: request.model,
+      ...(request.captureModelIdentity ? { routeEndpoint: this.baseUrl } : {}),
       protocol: this.#apiStyle,
       connection: this.#connection,
     };

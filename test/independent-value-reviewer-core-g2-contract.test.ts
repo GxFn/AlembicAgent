@@ -7,6 +7,7 @@ import {
   createStrictG2ReceiptV1,
   STRICT_G1_HARD_AXES_V1,
   type StrictG2ReceiptV1,
+  strictG2ActorFromInvocationV1,
 } from '@alembic/core/knowledge';
 import Logger from '@alembic/core/logging';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,10 +21,8 @@ import {
 
 // 使用宿主实际调用的投影与 Core 包入口。独立评审意见、准入查重是两份证据。
 // 既要断言可编码，也要检查裁决、修复权限与回执重放，避免“没有抛错但错误放行”。
-// C05 Core 侧现状：producer/sha256:<hash> 与 provider/model/method 两种坐标在 Core 的
-//      identity 全等检查里同样恒不相等，同模型自评可被编码为独立 G2 回执；Agent 过渡期只发诊断。
+import { producerBinding, producerInvocation, reviewBinding } from './helpers/strictModel.js';
 
-const UNCOMPARABLE_LOG_MESSAGE = '[IndependentValueReviewer] reviewer independence uncomparable';
 const AXES: readonly IndependentReviewAxisV1['axis'][] = [
   'entailment',
   'contradiction-free',
@@ -34,7 +33,6 @@ const AXES: readonly IndependentReviewAxisV1['axis'][] = [
 ];
 const REVIEWER_IDENTITY = { provider: 'reviewer', model: 'independent', method: 'review' };
 const FINGERPRINT = `sha256:${'a'.repeat(64)}`;
-const PRODUCER_MODEL_HASH = `sha256:${'d'.repeat(64)}`;
 
 const content = '1|export function handler() {\n2|  return wrapResult(run);\n3|}';
 const contentHash = createHash('sha256').update(content).digest('hex');
@@ -108,8 +106,8 @@ function baseInput(
     authored,
     evidence,
     expectedSourceRevisionVectorHash: 'vector-1',
-    producerIdentity: `producer/${PRODUCER_MODEL_HASH}`,
-    admissionReceiptId: 'admission-1',
+    ...producerBinding,
+    admissionReceiptId: admissionReceipt.admissionId,
     calibrationReceiptHash: 'calibration-1',
     repairAttempt: 0,
     ...overrides,
@@ -122,7 +120,7 @@ async function review(
 ): Promise<IndependentReviewDecisionV1> {
   const reviewer = new IndependentValueReviewer({
     identity: REVIEWER_IDENTITY,
-    chat: async () => raw,
+    ...reviewBinding(async () => raw),
   });
   return reviewer.review(baseInput(overrides));
 }
@@ -164,7 +162,6 @@ const admissionReceipt = createStrictAdmissionReceiptV1({
 /** 夹具只补宿主持有的身份和准入信息。评分、意见、权限与版本使用真实投影。 */
 function encodeAsHostG2(
   decision: IndependentReviewDecisionV1,
-  producerModelHash = PRODUCER_MODEL_HASH,
   repairAttempt = 0
 ): StrictG2ReceiptV1 {
   const projected = IndependentValueReviewer.projectG2Review(decision, repairAttempt);
@@ -176,18 +173,14 @@ function encodeAsHostG2(
     g1Receipt,
     admissionReceipt,
     reviewedFingerprint: FINGERPRINT,
-    producer: {
-      identity: `producer/${producerModelHash}`,
-      method: 'strict-producer-expression-v1',
-      modelHash: producerModelHash,
-      promptHash: 'reason-hash-1',
-    },
-    reviewer: {
-      identity: `${decision.reviewerIdentity.provider}/${decision.reviewerIdentity.model}/${decision.reviewerIdentity.method}`,
-      method: decision.reviewerIdentity.method,
-      modelHash: sha256(JSON.stringify(decision.reviewerIdentity)),
-      promptHash: decision.calibrationReceiptHash,
-    },
+    producer: strictG2ActorFromInvocationV1(
+      projected.fields.independentReview.modelEvidence.producer,
+      'strict-producer-expression-v1'
+    ),
+    reviewer: strictG2ActorFromInvocationV1(
+      projected.fields.independentReview.modelEvidence.reviewer,
+      decision.reviewerIdentity.method
+    ),
     ...projected.fields,
     duplicate: {
       decision: 'no-match',
@@ -211,10 +204,6 @@ function thrownMessage(operation: () => unknown): string | null {
   } catch (err: unknown) {
     return err instanceof Error ? err.message : String(err);
   }
-}
-
-function sha256(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
 }
 
 afterEach(() => {
@@ -355,7 +344,7 @@ describe('IndependentValueReviewer × Core — 拒绝优先于收窄，查重意
   it('只给未耗尽的收窄授权；复验不能换绑决策或修复轮次', async () => {
     const raw = rawReview({ axisOverrides: narrow });
     const last = await review(raw, { repairAttempt: 1 });
-    expect(encodeAsHostG2(last, PRODUCER_MODEL_HASH, 1)).toMatchObject({
+    expect(encodeAsHostG2(last, 1)).toMatchObject({
       verdict: 'revise',
       permittedRepairFields: ['authored-projection'],
     });
@@ -370,7 +359,7 @@ describe('IndependentValueReviewer × Core — 拒绝优先于收窄，查重意
       verdict: 'reject',
       reasonCode: 'independent-repair-exhausted',
     });
-    expect(encodeAsHostG2(exhausted, PRODUCER_MODEL_HASH, 2)).toMatchObject({
+    expect(encodeAsHostG2(exhausted, 2)).toMatchObject({
       verdict: 'reject',
       permittedRepairFields: [],
     });
@@ -426,7 +415,7 @@ describe('IndependentValueReviewer × Core — 拒绝优先于收窄，查重意
   }, 60000);
 });
 
-describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — 独立性身份坐标（C05 Core 侧现状）', () => {
+describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — 独立性身份坐标（C05）', () => {
   it('同格式坐标全等时 Core 守卫有效：producer.identity === reviewer.identity → STRICT_G2_REVIEWER_NOT_INDEPENDENT', async () => {
     vi.spyOn(Logger.getInstance(), 'warn').mockImplementation(() => Logger.getInstance());
     const decision = await review(rawReview());
@@ -442,29 +431,19 @@ describe('IndependentValueReviewer × Core createStrictG2ReceiptV1 — 独立性
     expect(message).toBe('STRICT_G2_REVIEWER_NOT_INDEPENDENT');
   });
 
-  it('宿主格式下同模型自评：Agent 只发不可比诊断（verdict 不变），Core 的 identity 全等检查同样放行并产出 pass 回执（现状）', async () => {
-    const warnLog = vi
-      .spyOn(Logger.getInstance(), 'warn')
-      .mockImplementation(() => Logger.getInstance());
-    // producerModelHash 取 reviewer 坐标自身的 sha256：语义上就是同一模型，但 `producer/sha256:…`
-    // 与 `reviewer/independent/review` 两种坐标在 Agent 与 Core 的字符串全等里都恒不相等。
-    const producerModelHash = `sha256:${sha256('reviewer/independent')}`;
-    const decision = await review(rawReview(), {
-      producerIdentity: `producer/${producerModelHash}`,
+  it('同模型以哈希和别名表示时也不能成为独立评审', async () => {
+    const chat = vi.fn(async () => rawReview());
+    const reviewer = new IndependentValueReviewer({
+      identity: REVIEWER_IDENTITY,
+      ...reviewBinding(chat, {
+        ...producerInvocation.route,
+        modelId: REVIEWER_IDENTITY.model,
+        providerId: REVIEWER_IDENTITY.provider,
+      }),
     });
-    expect(decision.verdict).toBe('pass');
-    const diagnostics = (warnLog.mock.calls as readonly (readonly unknown[])[])
-      .filter((call) => call[0] === UNCOMPARABLE_LOG_MESSAGE)
-      .map((call) => call[1] as Record<string, unknown>);
-    expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]).toMatchObject({
-      reasonCode: 'reviewer-independence-uncomparable',
-      coordinateIssue: 'model-hash-coordinate',
-      verdictEffect: 'none',
-    });
-    // 现状断言（待跨仓结构化身份与共用规范化函数落地后改为期望 STRICT_G2_REVIEWER_NOT_INDEPENDENT）。
-    const g2 = encodeAsHostG2(decision, producerModelHash);
-    expect(g2.verdict).toBe('pass');
-    expect(g2.producer.identity).not.toBe(g2.reviewer.identity);
+    const decision = await reviewer.review(baseInput());
+    expect(decision.reasonCode).toBe('reviewer-not-independent');
+    expect(chat).not.toHaveBeenCalled();
+    expect(() => encodeAsHostG2(decision)).toThrow('reviewer-not-independent');
   });
 });

@@ -28,7 +28,7 @@
 | 宿主装配与运行结果 | [运行生命周期](../test/agent-lifecycle.test.ts)、[策略与任务](../test/agent-surface-floor.test.ts) | `AgentService` 调用构建器取得运行实例后再调用 `execute`。区分单次尝试超时、恢复后的整次结局和取消前已确认的回执 |
 | 模型请求与收尾 | [运行循环](../test/AgentRuntime.test.ts)、[协议](../test/transport-protocols.test.ts)、[摘要](../test/forced-summary.test.ts) | 不合法响应、流中断和取消不能生成虚假成功。摘要用例缩短重试等待，真实等待中的取消另由运行循环用例核对 |
 | 工具准入与执行 | [工具契约](../test/tool-runtime-contract.test.ts)、[终端策略](../test/runtime-terminal-safety.test.ts) | 区分拒绝、执行器被调用、返回部分输出和命中缓存。参数变体按规则汇报，失败保留具体输入 |
-| 结果消费 | [记忆](../test/memory-context.test.ts)、[证据](../test/evidence-collector-fidelity.test.ts)、[生产链路](../test/strict-production-chain.test.ts)、[G2](../test/independent-value-reviewer-core-g2-contract.test.ts) | 分开核对已消费的消息、可定位的源码证据和业务裁决。预期失败单列，跨仓裁决仍需联合验证 |
+| 结果消费 | [记忆](../test/memory-context.test.ts)、[证据](../test/evidence-collector-fidelity.test.ts)、[生产链路](../test/strict-production-chain.test.ts)、[G2](../test/independent-value-reviewer-core-g2-contract.test.ts) | 分开核对已消费的消息、可定位的源码证据和业务裁决。联合核对独立模型凭证、否决、修订权限与跨仓回执 |
 
 ## 全量组如何控制成本
 

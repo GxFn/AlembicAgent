@@ -38,6 +38,7 @@ export class GoogleTransport extends LLMTransport {
     const context: SdkCallContext = {
       provider: this.providerId,
       model: request.model,
+      ...(request.captureModelIdentity ? { routeEndpoint: this.baseUrl } : {}),
       protocol: 'google',
       connection: this.#connection,
     };

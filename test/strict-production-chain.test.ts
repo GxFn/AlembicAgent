@@ -44,6 +44,7 @@ import {
   createReview,
   STRICT_SOURCE_REVISION,
 } from './fixtures/strict-semantic-authority.js';
+import { producerBinding, reviewBinding } from './helpers/strictModel.js';
 import { installThrowingLogObserver } from './helpers/throwingLogObserver.js';
 
 function result(reply: string): AgentRunResult {
@@ -971,7 +972,7 @@ describe('production independent reviewers', () => {
   ])('fails closed on independent review %s', async (mutation) => {
     const reviewer = new IndependentValueReviewer({
       identity: { provider: 'reviewer', model: 'independent', method: 'review' },
-      chat: async () =>
+      ...reviewBinding(async () =>
         JSON.stringify({
           axes: [
             'entailment',
@@ -992,13 +993,14 @@ describe('production independent reviewers', () => {
           duplicateDecision: 'no-match',
           citedLines:
             mutation === 'mixed-citation' ? ['src/handler.ts:1', 99] : ['src/handler.ts:1'],
-        }),
+        })
+      ),
     });
     const result = await reviewer.review({
       authored,
       evidence,
       expectedSourceRevisionVectorHash: 'vector-1',
-      producerIdentity: 'producer/different',
+      ...producerBinding,
       admissionReceiptId: 'admission-1',
       calibrationReceiptHash: 'calibration-1',
       repairAttempt: 0,
@@ -1015,8 +1017,8 @@ describe('production independent reviewers', () => {
     expect(prompt).toContain('pass=2, narrow=1, fail=0');
 
     const reviewer = new IndependentValueReviewer({
-      identity: { provider: 'frozen', model: 'reviewer-v1', method: 'independent-value-v1' },
-      chat: async () =>
+      identity: { provider: 'reviewer', model: 'independent', method: 'independent-value-v1' },
+      ...reviewBinding(async () =>
         JSON.stringify({
           axes: [
             'entailment',
@@ -1035,24 +1037,26 @@ describe('production independent reviewers', () => {
           noveltyDecision: 'novel-project-specific',
           duplicateDecision: 'no-match',
           citedLines: ['src/handler.ts:2'],
-        }),
+        })
+      ),
     });
     const decision = await reviewer.review({
       authored,
       evidence,
       expectedSourceRevisionVectorHash: 'vector-1',
-      producerIdentity: 'frozen/producer-v1',
+      ...producerBinding,
       admissionReceiptId: 'admission-1',
       calibrationReceiptHash: 'calibration-1',
       repairAttempt: 0,
     });
     expect(decision.verdict).toBe('pass');
+    expect(decision.reviewMode).toBe('independent');
 
     const drifted = await reviewer.review({
       authored,
       evidence,
       expectedSourceRevisionVectorHash: 'vector-2',
-      producerIdentity: 'frozen/producer-v1',
+      ...producerBinding,
       admissionReceiptId: 'admission-1',
       calibrationReceiptHash: 'calibration-1',
       repairAttempt: 0,

@@ -8,19 +8,16 @@ import {
   type IndependentValueReviewInputV1,
 } from '../src/agent/evaluation/IndependentValueReviewer.js';
 
-// 背景（module-review L7 / P20，问题 C05）：review() 用 `${provider}/${model}` 与自由字符串
-// producerIdentity 做全等比较；唯一生产宿主（StrictPrivateCorpusRuntime）传入
-// `producer/${planning.modelHash}`，modelHash 是 `sha256:<64hex>` 的模型内容哈希，两种坐标
-// 没有任何规范化映射，独立性检查在生产中永远不会命中。结构化 {provider, model} 身份与双方共用
-// 的规范化函数属于跨仓决定②⑤，落地前本组测试锁定过渡期行为：
-//   1. producerIdentity 与 reviewer 坐标不可比时发出 reviewer-independence-uncomparable 诊断，
-//      记录不可比原因、两侧坐标与定位字段，并明确 verdict 不受影响；
-//   2. 诊断不改变 verdict、不进入 decision、不影响 decisionHash；
-//   3. 可比的 provider/model 坐标不发诊断；全等仍按 reviewer-not-independent 拒绝且不发诊断；
-//   4. 诊断只在独立性比较实际执行时发出：更早的拒绝分支不发，比较之后的拒绝照发。
+import {
+  critic,
+  identity,
+  invocation,
+  producerBinding,
+  producerInvocation,
+  reviewBinding,
+  writer,
+} from './helpers/strictModel.js';
 
-const REJECT_LOG_MESSAGE = '[IndependentValueReviewer] independent review rejected';
-const UNCOMPARABLE_LOG_MESSAGE = '[IndependentValueReviewer] reviewer independence uncomparable';
 const HEX64 = 'a1b2c3d4'.repeat(8);
 const HEX40 = 'f0e1d2c3'.repeat(5);
 const AXES: readonly IndependentReviewAxisV1['axis'][] = [
@@ -31,21 +28,6 @@ const AXES: readonly IndependentReviewAxisV1['axis'][] = [
   'scope-correctness',
   'retrieval-fitness',
 ];
-const DECISION_KEYS = [
-  'admissionReceiptId',
-  'axes',
-  'calibrationReceiptHash',
-  'citedLines',
-  'decisionHash',
-  'duplicateDecision',
-  'noveltyDecision',
-  'reasonCode',
-  'reviewerIdentity',
-  'schemaVersion',
-  'sourceRevisionVectorHash',
-  'verdict',
-];
-
 const content = '1|export function handler() {\n2|  return wrapResult(run);\n3|}';
 const contentHash = createHash('sha256').update(content).digest('hex');
 const evidence = createFrozenEvidenceProjection({
@@ -89,15 +71,6 @@ const passingReview = JSON.stringify({
   citedLines: ['src/handler.ts:1'],
 });
 
-function createReviewer(
-  chat: (prompt: string) => Promise<string> = async () => passingReview
-): IndependentValueReviewer {
-  return new IndependentValueReviewer({
-    identity: { provider: 'reviewer', model: 'independent', method: 'review' },
-    chat,
-  });
-}
-
 function baseInput(
   overrides: Partial<IndependentValueReviewInputV1> = {}
 ): IndependentValueReviewInputV1 {
@@ -113,154 +86,151 @@ function baseInput(
   };
 }
 
-function spyWarnLog() {
-  // winston 的 warn 返回 Logger 本身；mock 返回同一实例以满足签名，不触发真实输出。
-  return vi.spyOn(Logger.getInstance(), 'warn').mockImplementation(() => Logger.getInstance());
-}
+afterEach(() => vi.restoreAllMocks());
 
-function logsWithMessage(
-  warnLog: ReturnType<typeof spyWarnLog>,
-  message: string
-): Record<string, unknown>[] {
-  // 调用记录按 (message, meta) 读取；LeveledLogMethod 的重载元组类型对此不友好，故按 unknown 处理。
-  return (warnLog.mock.calls as readonly (readonly unknown[])[])
-    .filter((call) => call[0] === message)
-    .map((call) => call[1] as Record<string, unknown>);
-}
-
-function sha256(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
-describe('IndependentValueReviewer — producer/reviewer 身份坐标不可比诊断（P20/C05）', () => {
-  it('宿主格式 producer/sha256:<64hex>：发出不可比诊断，verdict 不变且仍调用模型', async () => {
-    const warnLog = spyWarnLog();
-    const chat = vi.fn(async () => passingReview);
-    const producerIdentity = `producer/sha256:${HEX64}`;
-    const input = baseInput({ producerIdentity });
-    const decision = await createReviewer(chat).review(input);
-    expect(decision).toMatchObject({ verdict: 'pass', reasonCode: 'all-value-axes-pass' });
-    expect(chat).toHaveBeenCalledTimes(1);
-    const logs = logsWithMessage(warnLog, UNCOMPARABLE_LOG_MESSAGE);
-    expect(logs).toHaveLength(1);
-    expect(logs[0]).toMatchObject({
-      reasonCode: 'reviewer-independence-uncomparable',
-      coordinateIssue: 'model-hash-coordinate',
-      producerIdentity,
-      reviewerIdentity: 'reviewer/independent',
-      admissionReceiptId: 'admission-1',
-      repairAttempt: 0,
-      sourceRevisionVectorHash: 'vector-1',
-      verdictEffect: 'none',
-    });
-    expect(logsWithMessage(warnLog, REJECT_LOG_MESSAGE)).toHaveLength(0);
-  });
-
-  it('同一模型自评：producer 哈希恰为 reviewer 坐标的 sha256 时仍放行（现状），诊断是唯一信号', async () => {
-    const warnLog = spyWarnLog();
-    const producerIdentity = `producer/sha256:${sha256('reviewer/independent')}`;
-    const decision = await createReviewer().review(baseInput({ producerIdentity }));
-    // 现状断言：字符串全等检查对哈希坐标是死分支，同模型自评带着“独立评审”的 reviewerIdentity 通过。
-    expect(decision.verdict).toBe('pass');
-    expect(logsWithMessage(warnLog, UNCOMPARABLE_LOG_MESSAGE)).toHaveLength(1);
-    expect(logsWithMessage(warnLog, UNCOMPARABLE_LOG_MESSAGE)[0]).toMatchObject({
-      coordinateIssue: 'model-hash-coordinate',
-      producerIdentity,
-    });
-  });
-
+describe('G2 身份边界与单模型复核', () => {
   it.each([
-    [`sha256:${HEX64}`, 'model-hash-coordinate'],
-    [HEX64, 'model-hash-coordinate'],
-    [`producer/${HEX64}`, 'model-hash-coordinate'],
-    [`producer/sha1:${HEX40}`, 'model-hash-coordinate'],
-    [`${HEX64}/independent`, 'model-hash-coordinate'],
-    ['gpt-4o', 'provider-model-shape-missing'],
-    ['', 'provider-model-shape-missing'],
-    ['   ', 'provider-model-shape-missing'],
-    ['/independent', 'provider-model-shape-missing'],
-    ['reviewer/', 'provider-model-shape-missing'],
-  ])('不可比形状 %j → coordinateIssue=%s，verdict 不变', async (producerIdentity, issue) => {
-    const warnLog = spyWarnLog();
-    const decision = await createReviewer().review(baseInput({ producerIdentity }));
-    expect(decision.verdict).toBe('pass');
-    const logs = logsWithMessage(warnLog, UNCOMPARABLE_LOG_MESSAGE);
-    expect(logs).toHaveLength(1);
-    expect(logs[0]).toMatchObject({
-      reasonCode: 'reviewer-independence-uncomparable',
-      coordinateIssue: issue,
-      producerIdentity,
-    });
-  });
-
-  it.each([
-    'producer/different',
-    'frozen/producer-v1',
-    'openai/gpt-4o',
+    '',
+    'unknown',
+    'name/',
+    '/model',
+    null,
+    HEX64,
+    `sha256:${HEX64}`,
+    `producer/sha256:${HEX64}`,
+    `producer/sha1:${HEX40}`,
+    `producer/${HEX64}`,
+    `${HEX64}/independent`,
+    'reviewer/different',
     'openrouter/meta/llama-3',
-  ])('可比的 provider/model 坐标 %s：不发诊断，正常评审', async (producerIdentity) => {
-    const warnLog = spyWarnLog();
-    const decision = await createReviewer().review(baseInput({ producerIdentity }));
-    expect(decision.verdict).toBe('pass');
-    expect(logsWithMessage(warnLog, UNCOMPARABLE_LOG_MESSAGE)).toHaveLength(0);
-  });
-
-  it('坐标全等：仍按 reviewer-not-independent 拒绝、不调用模型，也不发不可比诊断', async () => {
-    const warnLog = spyWarnLog();
+    ' reviewer/independent ',
+    'REVIEWER/independent',
+  ])('仅有旧式坐标 %j 不能授予独立资格', async (producer) => {
     const chat = vi.fn(async () => passingReview);
-    const decision = await createReviewer(chat).review(
+    const result = await new IndependentValueReviewer({ identity, chat }).review(
+      baseInput({ producerIdentity: producer as string })
+    );
+    expect(result).toMatchObject({
+      verdict: 'reject',
+      reasonCode: 'reviewer-independence-uncomparable',
+      axes: [],
+    });
+    expect(chat).not.toHaveBeenCalled();
+  });
+  it('同一文字坐标仍直接否决，即使日志不可用', async () => {
+    vi.spyOn(Logger.getInstance(), 'warn').mockImplementation(() => {
+      throw new Error('observer failed');
+    });
+    const chat = vi.fn(async () => passingReview);
+    const decision = await new IndependentValueReviewer({ identity, chat }).review(
       baseInput({ producerIdentity: 'reviewer/independent' })
     );
-    expect(decision).toMatchObject({ verdict: 'reject', reasonCode: 'reviewer-not-independent' });
+    expect(decision.reasonCode).toBe('reviewer-not-independent');
     expect(chat).not.toHaveBeenCalled();
-    expect(logsWithMessage(warnLog, UNCOMPARABLE_LOG_MESSAGE)).toHaveLength(0);
-    expect(logsWithMessage(warnLog, REJECT_LOG_MESSAGE)).toHaveLength(1);
   });
-
-  it('诊断不进入 decision：可比与不可比的 producerIdentity 得到逐字节相同的 decision', async () => {
-    spyWarnLog();
-    const comparable = await createReviewer().review(baseInput());
-    const uncomparable = await createReviewer().review(
-      baseInput({ producerIdentity: `producer/sha256:${HEX64}` })
+  it('显式同模型复核可运行但不能升级为独立裁决', async () => {
+    const chat = vi.fn(async () => passingReview);
+    const decision = await new IndependentValueReviewer({
+      mode: 'advisory',
+      identity,
+      chat,
+    }).review(baseInput({ producerIdentity: 'reviewer/independent' }));
+    expect(chat).toHaveBeenCalledOnce();
+    expect(decision).toMatchObject({ verdict: 'pass', reviewMode: 'advisory' });
+    expect(() => IndependentValueReviewer.projectG2Review(decision, 0)).toThrow(
+      'STRICT_REVIEW_ADVISORY_NOT_AUTHORITY'
     );
-    expect(Object.keys(uncomparable).sort()).toEqual(DECISION_KEYS);
-    expect(uncomparable).toEqual(comparable);
-    expect(uncomparable.decisionHash).toBe(comparable.decisionHash);
   });
-
+  it('来源漂移与次数耗尽先于任何模型调用', async () => {
+    const chat = vi.fn(async () => passingReview);
+    const subject = new IndependentValueReviewer({ identity, chat });
+    expect((await subject.review(baseInput({ repairAttempt: 3 }))).reasonCode).toBe(
+      'semantic-repair-limit'
+    );
+    expect(
+      (await subject.review(baseInput({ expectedSourceRevisionVectorHash: 'other' }))).reasonCode
+    ).toBe('source-drift');
+    expect(chat).not.toHaveBeenCalled();
+  });
+  it('声明冲突、别名指向相同模型或生产证据被改写时，调用前拒绝', async () => {
+    const chat = vi.fn(async () => passingReview);
+    for (const [route, producer] of [
+      [critic, { ...producerInvocation, runId: 'changed' }],
+      [{ ...critic, modelId: 'other' }, producerInvocation],
+      [{ ...critic, canonicalModelId: writer.canonicalModelId }, producerInvocation],
+      [{ ...critic, artifactHash: writer.artifactHash }, producerInvocation],
+    ] as const) {
+      const decision = await new IndependentValueReviewer({
+        identity,
+        ...reviewBinding(chat, route),
+      }).review(baseInput({ ...producerBinding, producerInvocation: producer }));
+      expect(decision.verdict).toBe('reject');
+    }
+    expect(chat).not.toHaveBeenCalled();
+  });
   it.each([
-    ['semantic-repair-limit', { repairAttempt: 3 }],
-    ['source-drift', { expectedSourceRevisionVectorHash: 'vector-2' }],
-  ] as const)('比较之前的拒绝分支 %s：不发不可比诊断（比较未执行）', async (reasonCode, overrides) => {
-    const warnLog = spyWarnLog();
-    const decision = await createReviewer().review(
-      baseInput({ ...overrides, producerIdentity: `producer/sha256:${HEX64}` })
+    'missing',
+    'fallback',
+    'hot-switch',
+    'prompt',
+    'output',
+    'wrong-run',
+    'reused-call',
+  ])('响应证据 %s 不匹配时不消费评审正文', async (fault) => {
+    const chat = async (prompt: string) => {
+      if (fault === 'missing') {
+        return passingReview;
+      }
+      const route =
+        fault === 'fallback'
+          ? writer
+          : fault === 'hot-switch'
+            ? { ...critic, deploymentHash: writer.artifactHash }
+            : critic;
+      const call = invocation(
+        'reviewer',
+        route,
+        fault === 'prompt' ? 'changed' : prompt,
+        fault === 'output' ? 'changed' : passingReview
+      );
+      return {
+        reply: passingReview,
+        invocation:
+          fault === 'wrong-run'
+            ? { ...call, runId: 'other' }
+            : fault === 'reused-call'
+              ? { ...call, invocationId: producerInvocation.invocationId }
+              : call,
+      };
+    };
+    const decision = await new IndependentValueReviewer({
+      identity,
+      reviewerRoute: critic,
+      chat,
+    }).review(baseInput(producerBinding));
+    expect(decision.verdict).toBe('reject');
+    expect(decision.reasonCode).toBe(
+      fault === 'missing' ? 'reviewer-independence-uncomparable' : 'reviewer-model-binding-mismatch'
     );
-    expect(decision).toMatchObject({ verdict: 'reject', reasonCode });
-    expect(logsWithMessage(warnLog, UNCOMPARABLE_LOG_MESSAGE)).toHaveLength(0);
   });
-
-  it('比较之后的拒绝（review-output-invalid）：不可比诊断照发，拒绝日志独立记录', async () => {
-    const warnLog = spyWarnLog();
-    const decision = await createReviewer(async () => 'not json at all').review(
-      baseInput({ producerIdentity: `producer/sha256:${HEX64}` })
-    );
-    expect(decision).toMatchObject({ verdict: 'reject', reasonCode: 'review-output-invalid' });
-    expect(logsWithMessage(warnLog, UNCOMPARABLE_LOG_MESSAGE)).toHaveLength(1);
-    expect(logsWithMessage(warnLog, REJECT_LOG_MESSAGE)).toHaveLength(1);
-  });
-
-  it('日志观察者抛错不影响评审：诊断失败被吞咽，verdict 照常产出', async () => {
-    vi.spyOn(Logger.getInstance(), 'warn').mockImplementation(() => {
-      throw new Error('logger fixture failure');
+  it('同一提供方的两个受信模型可以独立评审，证据改变必改变决策摘要', async () => {
+    const review = async (modelVersion: string) => {
+      const reviewerRoute = { ...critic, providerId: writer.providerId, modelVersion };
+      return new IndependentValueReviewer({
+        identity: { ...identity, provider: writer.providerId },
+        ...reviewBinding(async () => passingReview, reviewerRoute),
+      }).review(baseInput(producerBinding));
+    };
+    const first = await review('critic-2');
+    const next = await review('critic-3');
+    expect(first).toMatchObject({
+      verdict: 'pass',
+      reviewMode: 'independent',
+      modelEvidence: { verdict: 'different' },
     });
-    const decision = await createReviewer().review(
-      baseInput({ producerIdentity: `producer/sha256:${HEX64}` })
-    );
-    expect(decision).toMatchObject({ verdict: 'pass', reasonCode: 'all-value-axes-pass' });
+    expect(next.decisionHash).not.toBe(first.decisionHash);
+    expect(() =>
+      IndependentValueReviewer.projectG2Review({ ...first, modelEvidence: next.modelEvidence }, 0)
+    ).toThrow('STRICT_REVIEW_DECISION_BINDING_INVALID');
   });
 });

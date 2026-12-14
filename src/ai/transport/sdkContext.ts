@@ -4,6 +4,8 @@ import { stableStringify } from '#shared/serialization.js';
 import type { LlmContinuation, UnifiedMessage } from '../contracts.js';
 
 export interface SdkCallContext {
+  /** 仅供传输层计算部署摘要，绝不投影到消息。 */
+  routeEndpoint?: string;
   provider: string;
   model: string;
   connection: string;

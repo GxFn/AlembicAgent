@@ -1,10 +1,19 @@
 import { createHash } from 'node:crypto';
 import Logger from '@alembic/core/logging';
 import {
+  assertStrictModelIndependenceV1,
+  assertStrictModelInvocationV1,
+  canonicalModelProviderV1,
+  compareStrictModelsV1,
+  createStrictModelIndependenceV1,
+  normalizeStrictModelRouteV1,
   resolveStrictG2ReviewV1,
-  STRICT_G2_INDEPENDENT_RULE_V2,
+  STRICT_G2_INDEPENDENT_RULE_V3,
   type StrictG2AxisResultV1,
   type StrictG2NoveltyDecisionV1,
+  type StrictModelIndependenceV1,
+  type StrictModelInvocationV1,
+  type StrictModelRouteV1,
 } from '@alembic/core/production';
 import { observeSafely } from '#shared/observers.js';
 import type { FullAuthoredProjectionV1 } from '../production/StrictProductionPipeline.js';
@@ -22,27 +31,6 @@ const logger = () => Logger.getInstance();
 
 /** 拒绝诊断统一消息；测试与宿主日志过滤都以这条消息定位独立评审的拒绝事件。 */
 const REJECT_LOG_MESSAGE = '[IndependentValueReviewer] independent review rejected';
-
-/**
- * 独立性不可比诊断统一消息，与拒绝日志分开过滤：它不是拒绝，verdict 不受影响。
- * 诊断 reasonCode 固定为 `reviewer-independence-uncomparable`，coordinateIssue 说明不可比的形状。
- */
-const INDEPENDENCE_UNCOMPARABLE_LOG_MESSAGE =
-  '[IndependentValueReviewer] reviewer independence uncomparable';
-
-/**
- * 摘要形状的身份段：可选算法标签加 40–128 位十六进制（sha1/sha256/sha384/sha512），
- * 覆盖宿主 StrictAuthorization 校验的 `sha256:<64hex>` modelHash。这样的段标识模型内容哈希，
- * 不是 provider/model 字面坐标，无法与 reviewer 的 `${provider}/${model}` 比较。
- */
-const DIGEST_SEGMENT_PATTERN = /^(?:[a-z0-9-]+:)?[0-9a-f]{40,128}$/iu;
-
-/**
- * producerIdentity 与 reviewer 坐标不可比的原因：
- * - `model-hash-coordinate`：某一段是摘要（宿主生产格式 `producer/sha256:<64hex>`）；
- * - `provider-model-shape-missing`：缺少 `<provider>/<model>` 两段（空串、无分隔符、某段为空）。
- */
-type ProducerCoordinateIssueV1 = 'model-hash-coordinate' | 'provider-model-shape-missing';
 
 export interface FrozenEvidenceEntryV1 {
   readonly evidenceEntryId: string;
@@ -99,7 +87,7 @@ export interface IndependentReviewDecisionV1 {
   readonly calibrationReceiptHash: string;
   readonly sourceRevisionVectorHash: string;
   /**
-   * 模型评审后的六轴裁决。七种整体拒绝（repair limit、source drift、reviewer 不独立、authored
+   * 模型评审后的六轴裁决。整体拒绝（repair limit、source drift、reviewer 不独立、authored
    * 证据缺失、输出/citation/rubric 无效）固定为空数组且 citedLines 为空：这些拒绝没有发生过逐轴
    * 评分，不伪造六轴 fail/0。Core createStrictG2ReceiptV1 要求恰好六行，宿主遇 verdict=reject 且
    * axes 为空时必须在构造 G2 之前直接终结并带上 reasonCode（P20 方案 A）；契约由
@@ -109,12 +97,20 @@ export interface IndependentReviewDecisionV1 {
   readonly noveltyDecision: 'novel-project-specific' | 'known-general' | 'not-novel';
   readonly duplicateDecision: 'no-match' | 'merge' | 'duplicate';
   readonly citedLines: readonly string[];
+  /** 历史决策不带这些字段，仍可核对旧摘要，但不能作为新的严格放行证据。 */
+  readonly reviewMode?: 'advisory' | 'independent';
+  readonly modelEvidence?: StrictModelIndependenceV1;
   readonly decisionHash: string;
 }
 
 export interface IndependentValueReviewerOptionsV1 {
   readonly identity: ReviewerIdentityV1;
-  readonly chat: (prompt: string) => Promise<string>;
+  /** 仅显式选择 advisory 才允许无第二模型的自查，结果不能进入严格 G2。 */
+  readonly mode?: 'advisory' | 'independent';
+  readonly reviewerRoute?: StrictModelRouteV1;
+  readonly chat: (
+    prompt: string
+  ) => Promise<string | { readonly reply: string; readonly invocation: StrictModelInvocationV1 }>;
 }
 
 export interface IndependentValueReviewInputV1 {
@@ -122,6 +118,7 @@ export interface IndependentValueReviewInputV1 {
   readonly evidence: FrozenEvidenceProjectionV1;
   readonly expectedSourceRevisionVectorHash: string;
   readonly producerIdentity: string;
+  readonly producerInvocation?: StrictModelInvocationV1;
   readonly admissionReceiptId: string;
   readonly calibrationReceiptHash: string;
   readonly repairAttempt: number;
@@ -241,6 +238,7 @@ export function createFrozenEvidenceProjection(input: {
 export function buildIndependentReviewPrompt(input: {
   readonly authored: FullAuthoredProjectionV1;
   readonly evidence: FrozenEvidenceProjectionV1;
+  readonly advisory?: boolean;
 }): string {
   const authored = JSON.stringify(input.authored, null, 2);
   const evidence = input.evidence.entries
@@ -251,7 +249,9 @@ export function buildIndependentReviewPrompt(input: {
     )
     .join('\n\n');
   return [
-    'You are the independent production value reviewer.',
+    input.advisory
+      ? 'You are providing an advisory review only. This assessment cannot authorize publication.'
+      : 'You are the independent production value reviewer.',
     'Use only the immutable evidence projection below. Refute first and fail closed on uncertainty.',
     'Review the COMPLETE authored projection: title, kind, doClause, dontClause, markdown, usageGuide, retrievalProfile, negativeIntent, scope, and evidenceEntryIds.',
     `Return JSON with exactly six axes (${REQUIRED_AXES.join(', ')}). Each axis has axis, verdict(pass|narrow|fail), score(0|1|2), reasonCode, evidenceEntryIds.`,
@@ -313,12 +313,51 @@ function resolveReview(
 
 export class IndependentValueReviewer {
   readonly #identity: ReviewerIdentityV1;
+  readonly #mode: 'advisory' | 'independent';
+  readonly #route?: StrictModelRouteV1;
   readonly #chat: IndependentValueReviewerOptionsV1['chat'];
 
   constructor(options: IndependentValueReviewerOptionsV1) {
     validateIdentity(options.identity);
     this.#identity = freeze({ ...options.identity });
     this.#chat = options.chat;
+    this.#mode = options.mode === 'advisory' ? 'advisory' : 'independent';
+    this.#route = options.reviewerRoute
+      ? normalizeStrictModelRouteV1(options.reviewerRoute)
+      : undefined;
+  }
+
+  /** 仅为已完成的旧批次复验原摘要。此入口不产生 G2 字段或写入权限。 */
+  static assertHistoricalDecision(
+    decision: IndependentReviewDecisionV1,
+    repairAttempt: number
+  ): void {
+    const { decisionHash, ...semantic } = decision;
+    if (
+      decision.schemaVersion !== 1 ||
+      decision.modelEvidence !== undefined ||
+      decision.reviewMode !== undefined ||
+      decisionHash !== hashCanonical(semantic) ||
+      !Number.isSafeInteger(repairAttempt) ||
+      repairAttempt < 0
+    ) {
+      throw new Error('STRICT_REVIEW_DECISION_BINDING_INVALID');
+    }
+    if (decision.axes.length === 0) {
+      if (
+        decision.verdict !== 'reject' ||
+        decision.citedLines.length !== 0 ||
+        decision.duplicateDecision !== 'no-match' ||
+        decision.noveltyDecision !== 'not-novel'
+      ) {
+        throw new Error('STRICT_REVIEW_EMPTY_AXES_INVALID');
+      }
+      return;
+    }
+    const resolved = resolveReview(decision.axes, decision, repairAttempt);
+    if (resolved.verdict !== decision.verdict || resolved.reasonCode !== decision.reasonCode) {
+      throw new Error('STRICT_REVIEW_DECISION_VERDICT_MISMATCH');
+    }
   }
 
   /**
@@ -335,6 +374,9 @@ export class IndependentValueReviewer {
     ) {
       throw new Error('STRICT_REVIEW_DECISION_BINDING_INVALID');
     }
+    if (decision.reviewMode === 'advisory') {
+      throw new Error('STRICT_REVIEW_ADVISORY_NOT_AUTHORITY');
+    }
     if (decision.axes.length === 0) {
       if (
         decision.verdict !== 'reject' ||
@@ -346,6 +388,19 @@ export class IndependentValueReviewer {
       }
       return { kind: 'unscored', reasonCode: decision.reasonCode, decisionHash } as const;
     }
+    const proof = decision.modelEvidence;
+    if (decision.reviewMode !== 'independent' || !proof) {
+      throw new Error('STRICT_REVIEW_MODEL_EVIDENCE_REQUIRED');
+    }
+    assertStrictModelIndependenceV1(proof);
+    if (
+      proof.admissionId !== decision.admissionReceiptId ||
+      proof.reviewer.route.providerId !==
+        canonicalModelProviderV1(decision.reviewerIdentity.provider) ||
+      proof.reviewer.route.modelId !== decision.reviewerIdentity.model
+    ) {
+      throw new Error('STRICT_REVIEW_MODEL_BINDING_INVALID');
+    }
     const result = resolveReview(decision.axes, decision, repairAttempt);
     if (decision.verdict !== result.verdict || decision.reasonCode !== result.reasonCode) {
       throw new Error('STRICT_REVIEW_DECISION_VERDICT_MISMATCH');
@@ -353,7 +408,7 @@ export class IndependentValueReviewer {
     return {
       kind: 'scored',
       fields: {
-        ruleVersion: STRICT_G2_INDEPENDENT_RULE_V2,
+        ruleVersion: STRICT_G2_INDEPENDENT_RULE_V3,
         rows: result.rows,
         novelty: {
           decision: result.novelty,
@@ -362,6 +417,7 @@ export class IndependentValueReviewer {
         },
         independentReview: {
           schemaVersion: 1,
+          modelEvidence: proof,
           decisionHash,
           duplicateDecision: decision.duplicateDecision,
           verdict: result.resolution.verdict,
@@ -387,32 +443,46 @@ export class IndependentValueReviewer {
         evidenceSourceRevisionVectorHash: input.evidence.sourceRevisionVectorHash,
       });
     }
-    const reviewerIdentity = `${this.#identity.provider}/${this.#identity.model}`;
-    if (input.producerIdentity === reviewerIdentity) {
-      return this.#reject(input, 'reviewer-not-independent', {
-        producerIdentity: input.producerIdentity,
-      });
-    }
-    // 过渡期诊断（P20/C05）：上面的全等比较只对同一坐标系的 `<provider>/<model>` 有意义。
-    // 唯一生产宿主传入的是 `producer/${planning.modelHash}`（模型内容哈希），与 reviewer 坐标
-    // 没有规范化映射，比较必然不相等、独立性守卫形同虚设。这里只识别“比较无意义”的形状并
-    // 记录诊断，verdict 与 decision 均不变；结构化身份与双方共用的规范化函数属于跨仓决定②⑤。
-    const coordinateIssue = classifyProducerCoordinate(input.producerIdentity);
-    if (coordinateIssue !== null) {
-      observeSafely(
-        () =>
-          logger().warn(INDEPENDENCE_UNCOMPARABLE_LOG_MESSAGE, {
-            reasonCode: 'reviewer-independence-uncomparable',
-            coordinateIssue,
-            producerIdentity: input.producerIdentity,
-            reviewerIdentity,
-            admissionReceiptId: input.admissionReceiptId,
-            repairAttempt: input.repairAttempt,
-            sourceRevisionVectorHash: input.evidence.sourceRevisionVectorHash,
-            verdictEffect: 'none',
-          }),
-        () => undefined
-      );
+    // 旧式字符串只能提供否决线索，绝不据“不相等”推断独立。调用前校验生产回执与授权路由。
+    const producer = input.producerInvocation;
+    const route = this.#route;
+    if (this.#mode === 'independent') {
+      if (input.producerIdentity === `${this.#identity.provider}/${this.#identity.model}`) {
+        return this.#reject(input, 'reviewer-not-independent', {
+          producerIdentity: input.producerIdentity,
+        });
+      }
+      if (!producer || !route) {
+        return this.#reject(input, 'reviewer-independence-uncomparable', {
+          stage: 'preflight',
+          missingProducer: !producer,
+          missingReviewer: !route,
+        });
+      }
+      try {
+        assertStrictModelInvocationV1(producer);
+      } catch (err: unknown) {
+        return this.#reject(input, 'reviewer-independence-uncomparable', {
+          stage: 'producer-proof',
+          error: err instanceof Error ? err.name : 'invalid',
+        });
+      }
+      if (
+        producer.role !== 'producer' ||
+        input.producerIdentity !== `producer/${producer.route.artifactHash}` ||
+        route.providerId !== canonicalModelProviderV1(this.#identity.provider) ||
+        route.modelId !== this.#identity.model
+      ) {
+        return this.#reject(input, 'reviewer-model-binding-mismatch', { stage: 'preflight' });
+      }
+      const comparison = compareStrictModelsV1(producer.route, route);
+      if (comparison !== 'different') {
+        return this.#reject(
+          input,
+          comparison === 'same' ? 'reviewer-not-independent' : 'reviewer-independence-uncomparable',
+          { stage: 'preflight', comparison }
+        );
+      }
     }
     const authoredEvidenceIds = new Set(input.authored.evidenceEntryIds);
     const suppliedEvidenceIds = new Set(
@@ -428,9 +498,42 @@ export class IndependentValueReviewer {
       });
     }
 
-    const raw = await this.#chat(
-      buildIndependentReviewPrompt({ authored: input.authored, evidence: input.evidence })
-    );
+    const prompt = buildIndependentReviewPrompt({
+      authored: input.authored,
+      evidence: input.evidence,
+      advisory: this.#mode === 'advisory',
+    });
+    const response = await this.#chat(prompt);
+    if (typeof response !== 'string' && (!response || typeof response.reply !== 'string')) {
+      return this.#reject(input, 'review-output-invalid', { stage: 'response-envelope' });
+    }
+    const raw = typeof response === 'string' ? response : response.reply;
+    let modelEvidence: StrictModelIndependenceV1 | undefined;
+    if (this.#mode === 'independent') {
+      if (!producer || !route || typeof response === 'string' || !response.invocation) {
+        return this.#reject(input, 'reviewer-independence-uncomparable', { stage: 'response' });
+      }
+      const actual = response.invocation;
+      try {
+        modelEvidence = createStrictModelIndependenceV1({
+          producer,
+          reviewer: actual,
+          admissionId: input.admissionReceiptId,
+        });
+        if (
+          hashCanonical(actual.route) !== hashCanonical(route) ||
+          actual.promptHash !== `sha256:${sha256(prompt)}` ||
+          actual.outputHash !== `sha256:${sha256(raw)}`
+        ) {
+          return this.#reject(input, 'reviewer-model-binding-mismatch', { stage: 'response' });
+        }
+      } catch (err: unknown) {
+        return this.#reject(input, 'reviewer-model-binding-mismatch', {
+          stage: 'response-proof',
+          error: err instanceof Error ? err.name : 'invalid',
+        });
+      }
+    }
     // chat 之后的拒绝都带 raw 的 sha256 与长度：能把拒绝对应回宿主侧保存的原始输出，
     // 又不把可能含证据原文的模型输出写进日志。
     const rawDigest = describeRawOutput(raw);
@@ -498,11 +601,13 @@ export class IndependentValueReviewer {
       noveltyDecision: parsed.review.noveltyDecision,
       duplicateDecision: parsed.review.duplicateDecision,
       citedLines: parsed.review.citedLines,
+      reviewMode: this.#mode,
+      ...(modelEvidence ? { modelEvidence } : {}),
     });
   }
 
   /**
-   * 七种整体拒绝的唯一出口。拒绝分类、admissionReceiptId、repairAttempt 与各分支的定位
+   * 整体拒绝的唯一出口。拒绝分类、admissionReceiptId、repairAttempt 与各分支的定位
    * 信息（缺失轴、越界证据引用、越界 citation、raw 摘要等）只进入 Core Logger，
    * 不写入 decision：decision 的字段集合与 decisionHash 与此前逐字节一致，宿主回放与
    * 历史回执不受影响。日志观察者自身失败只做吞咽（observeSafely），不改变拒绝裁决。
@@ -538,7 +643,14 @@ export class IndependentValueReviewer {
     input: IndependentValueReviewInputV1,
     result: Pick<
       IndependentReviewDecisionV1,
-      'verdict' | 'reasonCode' | 'axes' | 'noveltyDecision' | 'duplicateDecision' | 'citedLines'
+      | 'verdict'
+      | 'reasonCode'
+      | 'axes'
+      | 'noveltyDecision'
+      | 'duplicateDecision'
+      | 'citedLines'
+      | 'reviewMode'
+      | 'modelEvidence'
     >
   ): IndependentReviewDecisionV1 {
     const semantic = {
@@ -682,42 +794,6 @@ function describeRawOutput(raw: unknown): {
     return { rawSha256: null, rawLength: null, rawType: typeof raw };
   }
   return { rawSha256: sha256(raw), rawLength: raw.length, rawType: 'string' };
-}
-
-/**
- * 判断 producerIdentity 能否与 reviewer 坐标比较；返回 null 表示形状可比（字符串全等有意义）。
- *
- * 两种坐标的来源：
- * - reviewer：`ReviewerIdentityV1.provider/model`，宿主取自授权回执 `planning.reviewer.identity`
- *   的自由符号，比较串为 `${provider}/${model}`（Core G2 actor 再追加 `/${method}`）；
- * - producer：`IndependentValueReviewInputV1.producerIdentity` 自由字符串。唯一生产宿主
- *   StrictPrivateCorpusRuntime 传入 `producer/${planning.modelHash}`，modelHash 是
- *   StrictAuthorization 校验为 `sha256:<64hex>` 的模型内容哈希，不含 provider/model 字面值。
- *
- * 因此只有 reviewer.provider 字面量为 'producer' 且 model 恰为该哈希的人为配置才会全等命中，
- * 生产中独立性检查实际是死分支；Core createStrictG2ReceiptV1 的 identity 全等检查同样如此。
- * 本函数只按形状判断（摘要段、缺段），不猜测 provider 名称的合法集合：形如 `producer/different`
- * 这类字面 `<provider>/<model>` 仍视为可比。
- */
-function classifyProducerCoordinate(producerIdentity: unknown): ProducerCoordinateIssueV1 | null {
-  // 非字符串违反类型契约，同样无法比较；按缺段归类而不抛错，保持 review() 的原有失败形态。
-  if (typeof producerIdentity !== 'string') {
-    return 'provider-model-shape-missing';
-  }
-  const trimmed = producerIdentity.trim();
-  const separator = trimmed.indexOf('/');
-  if (separator <= 0 || separator === trimmed.length - 1) {
-    return DIGEST_SEGMENT_PATTERN.test(trimmed)
-      ? 'model-hash-coordinate'
-      : 'provider-model-shape-missing';
-  }
-  const provider = trimmed.slice(0, separator);
-  // model 段允许再含 '/'（例如 openrouter/meta/llama-3），只按首个分隔符切分。
-  const model = trimmed.slice(separator + 1);
-  if (DIGEST_SEGMENT_PATTERN.test(provider) || DIGEST_SEGMENT_PATTERN.test(model)) {
-    return 'model-hash-coordinate';
-  }
-  return null;
 }
 
 /**

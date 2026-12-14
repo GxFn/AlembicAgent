@@ -50,6 +50,46 @@ afterEach(() => {
 });
 
 describe('OpenAI SDK transport contract', () => {
+  it('binds a strict call to the wire model even when the request used an alias', async () => {
+    const response = {
+      ...chatReply('{"model":"forged-in-text"}'),
+      model: 'response-snapshot-2026',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(response))
+    );
+    const provider = new OpenAiProvider({
+      model: 'request-alias',
+      apiKey: 'test-key',
+      baseUrl: 'https://fixture.invalid/v1',
+      maxRetries: 0,
+    });
+    const normal = await provider.chatWithTools('hello');
+    expect(normal).not.toHaveProperty('executionModel');
+    const strict = await provider.chatWithTools('hello', { captureModelIdentity: true });
+    expect(strict.executionModel).toEqual({
+      providerId: 'openai',
+      requestModelId: 'request-alias',
+      servedModelId: 'response-snapshot-2026',
+      deploymentHash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
+    });
+    expect(JSON.stringify(strict.executionModel)).not.toContain('test-key');
+  });
+
+  it('never substitutes the requested model when a strict response omits its actual model', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply({ ...chatReply('valid ordinary reply'), model: undefined }))
+    );
+    const provider = new OpenAiProvider({ model: 'gpt-4o', apiKey: 'test-key', maxRetries: 0 });
+    await expect(provider.chatWithTools('hello')).resolves.toMatchObject({
+      text: 'valid ordinary reply',
+    });
+    await expect(provider.chatWithTools('hello', { captureModelIdentity: true })).rejects.toThrow(
+      'STRICT_MODEL_RESPONSE_IDENTITY_MISSING'
+    );
+  });
   it('does not replay stored reasoning across different provider connections', async () => {
     const bodies: Record<string, unknown>[] = [];
     vi.stubGlobal(

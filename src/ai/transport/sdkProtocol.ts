@@ -5,6 +5,7 @@ import type {
   LanguageModelV4Prompt,
 } from '@ai-sdk/provider';
 import Logger from '@alembic/core/logging';
+import { modelDeploymentHashV1 } from '@alembic/core/production';
 import type { TokenUsage, UnifiedMessage } from '../contracts.js';
 import { LlmResponseError } from '../errors.js';
 import { prepareStructuredValidation } from '../shared/schemaValidation.js';
@@ -144,6 +145,24 @@ export function sdkResponse(
       };
     });
   const raw = result.response?.body;
+  // 必须来自响应外壳。不能借用请求模型、SDK 默认值或助手正文来证明实际路由。
+  let executionModel: TransportResponse['executionModel'];
+  if (request.captureModelIdentity) {
+    const served = isRecord(raw)
+      ? context.protocol === 'google'
+        ? raw.modelVersion
+        : raw.model
+      : null;
+    if (typeof served !== 'string' || !served.trim() || !context.routeEndpoint) {
+      throw new LlmResponseError('STRICT_MODEL_RESPONSE_IDENTITY_MISSING', usage);
+    }
+    executionModel = Object.freeze({
+      providerId: context.provider,
+      requestModelId: request.model,
+      servedModelId: served,
+      deploymentHash: modelDeploymentHashV1(context.provider, context.routeEndpoint),
+    });
+  }
   // 保持 Responses 原有 completed/incomplete 词汇；chat 终于完整转发 stop/length/tool_calls。
   const finishReason =
     context.protocol === 'responses' && isRecord(raw) && typeof raw.status === 'string'
@@ -161,6 +180,7 @@ export function sdkResponse(
   });
   return {
     ...(continuation ? { continuation } : {}),
+    ...(executionModel ? { executionModel } : {}),
     text,
     functionCalls: functionCalls.length ? functionCalls : null,
     usage,

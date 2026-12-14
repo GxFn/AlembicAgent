@@ -104,6 +104,7 @@
         "src/ai/transport/sdkContext.ts"
       ],
       "src/ai/transport/sdkProtocol.ts": [
+        "@alembic/core/production",
         "@alembic/core/logging",
         "src/ai/errors.ts",
         "src/ai/shared/schemaValidation.ts",

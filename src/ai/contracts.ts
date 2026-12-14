@@ -89,6 +89,8 @@ export interface ToolSchema {
 
 /** chatWithTools 选项 */
 export interface ChatWithToolsOptions extends LlmCallOptions {
+  /** 严格生产要求传输层报告真实响应模型，普通调用不改变返回形状。 */
+  captureModelIdentity?: boolean;
   messages?: UnifiedMessage[];
   toolSchemas?: ToolSchema[];
   toolChoice?: string;
@@ -107,6 +109,12 @@ export interface FunctionCallResult {
 
 /** chatWithTools 返回值 */
 export interface ChatWithToolsResult {
+  executionModel?: {
+    readonly providerId: string;
+    readonly requestModelId: string;
+    readonly servedModelId: string;
+    readonly deploymentHash: string;
+  };
   text: string | null;
   functionCalls: FunctionCallResult[] | null;
   usage?: TokenUsage | null;

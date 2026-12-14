@@ -832,6 +832,8 @@ function createFactExecutionReceipt(input) {
 
 async function reviewNormal(fixture, producer) {
   const reviewer = new IndependentValueReviewer({
+    // 离线合成评分没有独立执行凭证，不能生成生产 G2。
+    mode: 'advisory',
     identity: reviewerIdentity,
     chat: async () =>
       JSON.stringify({

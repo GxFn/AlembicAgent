@@ -499,6 +499,7 @@ export class AiProvider {
       maxTokens: opts.maxTokens ?? 4096,
       abortSignal: opts.abortSignal,
       usageSource: 'tools',
+      ...(opts.captureModelIdentity ? { captureModelIdentity: true } : {}),
     });
   }
 

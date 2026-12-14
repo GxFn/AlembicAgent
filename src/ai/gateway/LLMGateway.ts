@@ -59,6 +59,7 @@ type DeferredConfigLog = { level: 'debug' | 'info' | 'warn' | 'error'; message: 
 // ─── Gateway Request ────────────────────────────────────
 
 export interface GatewayRequest {
+  captureModelIdentity?: boolean;
   /** 模型引用: 'provider:model' 或 纯 model id */
   modelRef: string;
   messages: UnifiedMessage[];
@@ -185,6 +186,7 @@ export class LLMGateway {
     const transport = this.#getTransport(providerId);
     const transportReq: TransportRequest = {
       model: apiModelId,
+      ...(request.captureModelIdentity ? { captureModelIdentity: true } : {}),
       messages: request.messages,
       systemPrompt: request.systemPrompt,
       // none 是调用者的能力边界；厂商 wire 参数不支持不能把禁用意图过滤掉。
@@ -600,6 +602,7 @@ export class LLMGateway {
       usage: response.usage,
       reasoningContent: response.reasoningContent ?? undefined,
       continuation: response.continuation,
+      ...(response.executionModel ? { executionModel: response.executionModel } : {}),
       finishReason: response.finishReason ?? undefined,
     };
   }

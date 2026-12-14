@@ -368,6 +368,7 @@ function invalidResponseBodyError(
 // ─── Transport Request ──────────────────────────────────
 
 export interface TransportRequest {
+  captureModelIdentity?: boolean;
   model: string;
   messages: UnifiedMessage[];
   systemPrompt?: string;

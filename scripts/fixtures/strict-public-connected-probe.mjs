@@ -45,11 +45,15 @@ import {
   createStrictFactWitnessAuthorityV1,
   createStrictG1ReceiptV1,
   createStrictG2ReceiptV1,
+  createStrictModelIndependenceV1,
+  createStrictModelInvocationV1,
   executeStrictFactScheduleV1,
   hashKnowledgeClusterV1,
   hashKnowledgeDispositionProposalV1,
   STRICT_G1_HARD_AXES_V1,
   STRICT_G2_HARD_AXES_V1,
+  STRICT_G2_INDEPENDENT_RULE_V3,
+  strictG2ActorFromInvocationV1,
 } from '@alembic/core/production';
 import { createProjectContextFileRef } from '@alembic/core/project-context';
 import {
@@ -1830,21 +1834,41 @@ function createContentReadyTerminalEvidence({ analysisFixpointHash, authoredFing
     },
     algorithmVersion: 'agent-public-connected-probe-admission-v1',
   });
+  const makeCall = (role) =>
+    createStrictModelInvocationV1({
+      role,
+      runId: admissionReceipt.runId,
+      invocationId: `probe-${role}`,
+      servedModelId: `${role}-v1`,
+      route: {
+        providerId: 'fixture',
+        modelId: role,
+        canonicalModelId: role,
+        modelVersion: `${role}-v1`,
+        artifactHash: hashCanonicalJson({ model: role }),
+        deploymentHash: hashCanonicalJson({ deployment: role }),
+      },
+      promptHash: hashCanonicalJson({ prompt: role }),
+      outputHash: hashCanonicalJson({ answer: role }),
+    });
+  const producerCall = makeCall('producer');
+  const reviewerCall = makeCall('reviewer');
   const g2Receipt = createStrictG2ReceiptV1({
     g1Receipt,
     admissionReceipt,
     reviewedFingerprint: authoredFingerprint,
-    producer: {
-      identity: 'probe-terminal-producer',
-      method: 'deterministic-terminal-fixture',
-      modelHash: hashCanonicalJson({ actor: 'probe-terminal-producer' }),
-      promptHash: hashCanonicalJson({ prompt: 'probe-terminal-producer' }),
-    },
-    reviewer: {
-      identity: 'probe-terminal-independent-reviewer',
-      method: 'deterministic-terminal-fixture',
-      modelHash: hashCanonicalJson({ actor: 'probe-terminal-independent-reviewer' }),
-      promptHash: hashCanonicalJson({ prompt: 'probe-terminal-independent-reviewer' }),
+    producer: strictG2ActorFromInvocationV1(producerCall, 'deterministic-terminal-fixture'),
+    reviewer: strictG2ActorFromInvocationV1(reviewerCall, 'deterministic-terminal-fixture'),
+    independentReview: {
+      schemaVersion: 1,
+      decisionHash: hashCanonicalJson({ authoredFingerprint }).slice(7),
+      verdict: 'pass',
+      duplicateDecision: 'no-match',
+      modelEvidence: createStrictModelIndependenceV1({
+        producer: producerCall,
+        reviewer: reviewerCall,
+        admissionId: admissionReceipt.admissionId,
+      }),
     },
     rows: STRICT_G2_HARD_AXES_V1.map((axis) => ({
       axis,
@@ -1875,7 +1899,7 @@ function createContentReadyTerminalEvidence({ analysisFixpointHash, authoredFing
       kind: 'agent-public-g2-calibration',
       analysisFixpointHash,
     }),
-    ruleVersion: 'agent-public-connected-probe-g2-v1',
+    ruleVersion: STRICT_G2_INDEPENDENT_RULE_V3,
     permittedRepairFields: [],
   });
   return {

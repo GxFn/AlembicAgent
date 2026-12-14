@@ -9,6 +9,7 @@ import {
   IndependentValueReviewer,
   type IndependentValueReviewInputV1,
 } from '../src/agent/evaluation/IndependentValueReviewer.js';
+import { producerBinding, reviewBinding } from './helpers/strictModel.js';
 
 // 背景（module-review L7 / P21，问题 C01 轴配对部分与 C15）：parseReview 之前只分别校验
 // verdict 与 score 的枚举，不校验配对，{pass,1} 这类轴会原样进入 decision，宿主按
@@ -124,7 +125,7 @@ function rawReview(
 function createReviewer(chat: (prompt: string) => Promise<string>): IndependentValueReviewer {
   return new IndependentValueReviewer({
     identity: { provider: 'reviewer', model: 'independent', method: 'review' },
-    chat,
+    ...reviewBinding(chat),
   });
 }
 
@@ -135,7 +136,7 @@ function baseInput(
     authored,
     evidence,
     expectedSourceRevisionVectorHash: 'vector-1',
-    producerIdentity: 'producer/different',
+    ...producerBinding,
     admissionReceiptId: 'admission-1',
     calibrationReceiptHash: 'calibration-1',
     repairAttempt: 0,
