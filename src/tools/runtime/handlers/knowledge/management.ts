@@ -293,7 +293,7 @@ function orderByStagingDeadline<T>(queue: readonly T[]): { ordered: T[]; undated
  * status 一律保持 success（截断是契约内行为，不 degraded、不抬升 diagnosticWarnings）；
  * 诊断只走日志：缺省截断记 debug（常规路径），超上限记 warn（调用方输入越过契约上限）。
  * 带内提示只推荐「写回复核结论后再取」：已复核条目在 grace 期内仍留在 staging，但下一次无界读就会被
- * 剔除，所以这条路一定能拿到下一批；显式 limit 由 Core 先取后剔除，可能少返回且不带 total，不作为取更多的做法。
+ * 剔除。显式 limit 同样只包含待复核条目，但保留原响应结构，不带 total。
  */
 function projectReviewQueueResult<T>(
   plan: ReviewQueueLimitPlan,
@@ -327,7 +327,7 @@ function projectReviewQueueResult<T>(
   const message =
     plan.mode === 'clamped'
       ? `Review queue truncated: returned the ${kept.length} of ${total} pending entries with the earliest staging deadlines (entries without a deadline sort last) because the requested limit ${plan.requestedLimit} exceeds the ceiling ${REVIEW_QUEUE_MAX_LIMIT}. ${drainHint}: reviewed entries drop out of the queue, so the next call returns the next pending ones.`
-      : `Review queue truncated: returned the ${kept.length} of ${total} pending entries with the earliest staging deadlines (default limit ${REVIEW_QUEUE_DEFAULT_LIMIT}; entries without a deadline sort last). ${drainHint} without limit: reviewed entries drop out of the queue, so the next call returns the next pending ones. An explicit limit is not a paging tool: Core applies it before excluding reviewed entries, so it can return fewer and carries no total.`;
+      : `Review queue truncated: returned the ${kept.length} of ${total} pending entries with the earliest staging deadlines (default limit ${REVIEW_QUEUE_DEFAULT_LIMIT}; entries without a deadline sort last). ${drainHint} without limit: reviewed entries drop out of the queue, so the next call returns the next pending ones. An explicit limit caps pending entries and carries no total.`;
   return {
     queue: kept,
     count: kept.length,
@@ -417,7 +417,9 @@ export async function handleManage(
         ...(reason ? { notes: reason } : {}),
       });
       if (!recorded) {
-        return fail(`Staging review rejected: entry ${id} is not in staging`);
+        return fail(
+          `Staging review rejected: entry ${id} is not in staging or changed during review`
+        );
       }
       return ok({ id, outcome, recorded: true }, completedMutationMeta(ctx, 'manage(review)'));
     } catch (err: unknown) {

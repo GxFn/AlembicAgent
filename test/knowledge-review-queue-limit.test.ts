@@ -7,14 +7,9 @@
  * 3. 显式 limit 超过上限 → 按上限截断、带内标注 requestedLimit，并记 warn 诊断。
  * 三条路径都保持 status=success（不 degraded、无 diagnosticWarnings），取消/失败语义不变。
  *
- * L3-P6e（第五轮审计补修）：Core 无界读不带 ORDER BY，返回 SQLite 物理行序，所以「最旧 N 条」的说法
- * 不成立；同时缺省截断提示把调用方引向「先取 limit 条再剔除已复核条目」的显式路径。下方第二组用例用
- * 忠实复刻 Core 语义的端口（无界读=物理行序；显式 limit=createdAt 升序取前 limit 条后才剔除已复核）
- * 固定修复后的行为：缺省/超上限路径本地按 stagingDeadline 排序后切片，提示改为「复核写回后再取」。
- *
- * L3-P6f（第六轮审计补修，只补测试）：L3-P6e 的用例里 deadline 两两不同、无 deadline 条目的物理行序恰好
- * 就是 id 序，V8 的稳定排序让「有没有同 deadline 按 id 打破并列」得到同样结果；负 deadline 与日志里的
- * undated=N 计数也没有断言。第三组用例让物理行序与 id 序相反、引入负 deadline，并精确断言 undated 计数。
+ * 缺省与超上限路径兼容旧宿主的任意行序，按 deadline 和 id 排序。
+ * 显式 limit 路径直接使用 Core 过滤已复核项后的队列。
+ * 排序覆盖同 deadline 并列、无 deadline、负 deadline 和日志 undated 计数。
  */
 import { readFileSync } from 'node:fs';
 import Logger from '@alembic/core/logging';
@@ -382,11 +377,7 @@ function idsOf(queue: unknown[]): string[] {
 }
 
 /**
- * 忠实复刻 Core 语义的端口（KnowledgeRepositoryImpl.findAllByLifecycles + StagingManager.listReviewQueue）：
- * - 不传 limit：无 ORDER BY，按物理行序（physicalOrder）返回；
- * - 传 limit：createdAt 升序取前 limit 条，之后才剔除已有 pass/fail 结论的条目；
- * - recordReview 只登记结论，条目留在 staging，下一次无界读会把它剔除。
- * 队列项与 Core StagingReviewQueueItem 同形，不含 createdAt。
+ * 无界路径模拟旧宿主的任意行序。显式 limit 模拟 Core 先剔除已复核项再按截止时间取数。
  */
 function coreFaithfulPort(physicalOrder: FakeStagingEntry[]) {
   const reviewed = new Set<string>();
@@ -401,11 +392,18 @@ function coreFaithfulPort(physicalOrder: FakeStagingEntry[]) {
     stagingDeadline: entry.stagingDeadline,
   });
   const listReviewQueue = vi.fn(async (limit?: number) => {
-    const rows =
-      limit === undefined
-        ? [...physicalOrder]
-        : [...physicalOrder].sort((a, b) => a.createdAt - b.createdAt).slice(0, limit);
-    return rows.filter((entry) => !reviewed.has(entry.id)).map(toItem);
+    const rows = physicalOrder.filter((entry) => !reviewed.has(entry.id));
+    if (limit === undefined) {
+      return rows.map(toItem);
+    }
+    return rows
+      .sort(
+        (a, b) =>
+          (a.stagingDeadline || Infinity) - (b.stagingDeadline || Infinity) ||
+          a.id.localeCompare(b.id)
+      )
+      .slice(0, limit)
+      .map(toItem);
   });
   const recordReview = vi.fn(async (id: string) => {
     if (!physicalOrder.some((entry) => entry.id === id)) {
@@ -530,7 +528,7 @@ describe('knowledge.manage(review-queue) ordering and drain hint against Core se
     const first = (await handleKnowledge('manage', { operation: 'review-queue' }, ctx))
       .data as ReviewQueueData;
     expect(first).toMatchObject({ count: DEFAULT_LIMIT, total: 120, truncated: true });
-    // 不再建议「传 limit（≤500）一次取更多」：显式 limit 由 Core 先取后剔除已复核条目，可能少返回且无 total。
+    // 显式上限不附带 total，继续推荐写回复核结论后再次获取。
     expect(first.message).not.toMatch(/pass limit/i);
     expect(first.message).not.toContain(`up to ${MAX_LIMIT}`);
     expect(first.message).not.toContain('fetch more in one call');
@@ -554,8 +552,8 @@ describe('knowledge.manage(review-queue) ordering and drain hint against Core se
     expect(idsOf(third.queue)).toEqual(entries.slice(100).map((entry) => entry.id));
   });
 
-  it('keeps the explicit-limit path unchanged even when Core under-returns after reviews', async () => {
-    // 用户决定（第 14 问）：显式 limit 行为不变。这里只把已知的少返回现象钉住，文档如实描述它。
+  it('returns the remaining pending entries for an explicit limit after reviews', async () => {
+    // 显式 limit 仍直通 Core，已复核记录不再消耗查询额度。
     const entries = fakeEntries(70);
     const port = coreFaithfulPort(entries);
     for (const entry of entries.slice(0, 50)) {
@@ -570,7 +568,10 @@ describe('knowledge.manage(review-queue) ordering and drain hint against Core se
     );
 
     expect(port.listReviewQueue).toHaveBeenCalledWith(50);
-    expect(result.data).toEqual({ queue: [], count: 0 });
+    expect(result.data).toEqual({ queue: expect.any(Array), count: 20 });
+    expect(idsOf((result.data as ReviewQueueData).queue)).toEqual(
+      entries.slice(50).map((entry) => entry.id)
+    );
     expect(logs.debug).not.toHaveBeenCalled();
     expect(logs.warn).not.toHaveBeenCalled();
   });
@@ -580,15 +581,15 @@ describe('knowledge.manage(review-queue) ordering and drain hint against Core se
     const description = String(limitSchema?.description);
     expect(description).not.toMatch(/oldest/i);
     expect(description).toContain('stagingDeadline');
-    // 显式路径：Core 先取后剔除，可能少返回，且没有带内 total/truncated。
-    expect(description).toContain('before excluding reviewed ones');
+    // 显式路径先排除已复核项，保留原有返回字段。
+    expect(description).toContain('after excluding reviewed entries');
     expect(description).toContain('no total/truncated');
 
     const doc = readFileSync(new URL('../docs/strict-production.md', import.meta.url), 'utf8');
     const paragraph = doc.split('\n').find((line) => line.includes('review-queue limit')) ?? '';
     expect(paragraph).not.toContain('最旧');
     expect(paragraph).toContain('stagingDeadline');
-    expect(paragraph).toContain('先取后剔除');
+    expect(paragraph).toContain('先排除已复核项');
   });
 });
 
@@ -598,7 +599,7 @@ describe('knowledge.manage(review-queue) ordering and drain hint against Core se
 
 const TIE_DEADLINE = FAKE_BASE_TIME + FAKE_GRACE_MS;
 
-/** 指定 id 与 deadline 的条目；createdAt 只影响显式 limit 路径，这里给确定值即可。 */
+/** 指定 id 与 deadline 的条目；createdAt 用固定值，队列顺序仅依赖截止时间和 id。 */
 function entryWith(id: string, stagingDeadline: number, createdAtOffset = 0): FakeStagingEntry {
   return { id, createdAt: FAKE_BASE_TIME + createdAtOffset, stagingDeadline };
 }

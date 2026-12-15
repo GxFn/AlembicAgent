@@ -94,16 +94,9 @@ export function validateManagementInput(params: Record<string, unknown>): string
  * 日志与带内标注由 management.ts 按 plan.mode 落实。
  *
  * - 缺省 → 取 REVIEW_QUEUE_DEFAULT_LIMIT 条。50 条足够宿主 LLM 一轮「断言 vs 源码」复核，单次响应体积可控。
- * - 显式且 ≤ REVIEW_QUEUE_MAX_LIMIT → 原样直通 Core（行为不变；validateManagementInput 已保证正安全整数）。
- *   Core 此时按 createdAt 升序先取 limit 条、再剔除已有复核结论的条目，所以可能少于 limit 甚至为 0 而仍有
- *   待复核条目，结果也不带 total/truncated；由此显式 500 可能比超上限的 501（走下面的无界路径）返回得少。
- * - 显式 > 上限 → 按上限截断并带内标注。500 既挡住用超大 limit 绕开体积控制，也保留 400 条规模的
- *   adapter 宽结果回归探针（L3-C01）可以显式整批取回。
- * - 缺省与截断两条路径都让 Core 做无界读、再由 handler 本地排序后切片：Core 的 limit 作用在「过滤已复核
- *   条目」之前，直接传上限可能少返回而不自知；无界读是本包之前就有的成本，切片后才能给出准确的 total。
- *   Core 无界读不带 ORDER BY（物理行序），所以 management.ts 先按 stagingDeadline 升序排序（无 deadline 的
- *   排最后）再切片，选出的是最先到期的条目，而不是「最旧」的条目（队列项不含 createdAt）。
- *   Core 没有 offset；取下一批的可靠做法是先复核写回、再不带 limit 调用（已复核条目会被剔除）。
+ * - 显式且 ≤ REVIEW_QUEUE_MAX_LIMIT → 原样直通 Core，按截止时间取尚无复核结论的条目。
+ * - 超过上限按 500 截断。缺省和截断路径保留无界读取，以维持准确的 total 与 truncated 提示。
+ *   handler 本地排序仍兼容未按截止时间排序的旧宿主。写回复核结论后再取即可读取下一批。
  */
 export const REVIEW_QUEUE_DEFAULT_LIMIT = 50;
 export const REVIEW_QUEUE_MAX_LIMIT = 500;
